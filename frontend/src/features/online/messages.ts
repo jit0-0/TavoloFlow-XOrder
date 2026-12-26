@@ -26,7 +26,7 @@ const zh = {
   scheduledOnly: "只接预约",
   notOffered: "不接单",
   suspended: "服务已暂停",
-  openHint: (time: string) => `顾客现在可以线上下单；本时段 ${time} 停止接单。`,
+  openHint: (time: string) => `本时段接单至 ${time}。`,
   busyHint: "已有 20 个线上订单待接单，顾客暂时无法下单。",
   pausedHint: (time: string) => `线上接单已暂停，${time} 自动恢复。`,
   closedHint: (when: string) => `现在不在营业时间内，${when} 开始接单。`,
@@ -42,12 +42,12 @@ const zh = {
   paymentLine: (mode: PaymentMode, prepay: boolean) =>
     `顾客付款：${{ OFFLINE_ONLY: "只线下", ONLINE_ONLY: "只线上", EITHER: "两者都可" }[mode]}${mode === "EITHER" && prepay ? "，预约必须在线付款" : ""}`,
   paymentTestMode: "Stripe 为测试模式：只能用测试卡付款，不会真实扣款。",
-  paymentByPlatform: "付款方式由平台设置，要修改请联系平台。",
+  paymentByPlatform: "更改付款方式请联系平台。",
   pauseSlot: (time: string) => `暂停到本时段结束（${time}）`,
   pauseSlotUnavailable: "暂停到本时段结束",
-  pauseSlotHint: "高峰时用：本时段结束后自动恢复，不会忘记打开。",
+  pauseSlotHint: "本时段结束后自动恢复。",
   pauseToday: "今天不再接单",
-  pauseTodayHint: "临时休息时用：到今天结束自动恢复。多天休假请修改营业时间。",
+  pauseTodayHint: "午夜自动恢复。",
   resume: "恢复接单",
   // Link and QR
   linkTitle: "线上链接",
@@ -248,7 +248,7 @@ export const onlineMessages: Record<Language, typeof zh> = {
     scheduledOnly: "Solo prenotazioni",
     notOffered: "Non attivi",
     suspended: "Servizio sospeso",
-    openHint: (time) => `I clienti possono ordinare online; questa fascia chiude alle ${time}.`,
+    openHint: (time) => "Ordini fino alle " + time + ".",
     busyHint: "Ci sono già 20 ordini online in attesa: per ora i clienti non possono ordinare.",
     pausedHint: (time) => `Ordini online in pausa fino alle ${time}, poi riprendono da soli.`,
     closedHint: (when) => `Ora siamo fuori orario: gli ordini riaprono ${when}.`,
@@ -265,14 +265,12 @@ export const onlineMessages: Record<Language, typeof zh> = {
       `Pagamento dei clienti: ${{ OFFLINE_ONLY: "solo di persona", ONLINE_ONLY: "solo online", EITHER: "entrambi" }[mode]}${mode === "EITHER" && prepay ? ", prenotazioni pagate online" : ""}`,
     paymentTestMode:
       "Stripe è in modalità test: si paga solo con le carte di test, senza addebiti reali.",
-    paymentByPlatform: "Il pagamento lo imposta la piattaforma: per cambiarlo, contattala.",
+    paymentByPlatform: "Per modifiche contatta la piattaforma.",
     pauseSlot: (time) => `Pausa fino a fine fascia (${time})`,
     pauseSlotUnavailable: "Pausa fino a fine fascia",
-    pauseSlotHint:
-      "Per i momenti di punta: riprende da sola a fine fascia, senza doverselo ricordare.",
+    pauseSlotHint: "Ripresa automatica a fine fascia.",
     pauseToday: "Basta ordini per oggi",
-    pauseTodayHint:
-      "Per una chiusura improvvisa: riprende da sola a fine giornata. Per più giorni modifica gli orari.",
+    pauseTodayHint: "Ripresa a mezzanotte.",
     resume: "Riprendi gli ordini",
     linkTitle: "Link online",
     linkHint:
@@ -473,7 +471,7 @@ export const onlineMessages: Record<Language, typeof zh> = {
     scheduledOnly: "Bookings only",
     notOffered: "Not open",
     suspended: "Service suspended",
-    openHint: (time) => `Customers can order online; this slot stops taking orders at ${time}.`,
+    openHint: (time) => "Taking orders until " + time + ".",
     busyHint: "20 online orders are already waiting, so customers can’t order for now.",
     pausedHint: (time) => `Online orders are paused until ${time}, then resume on their own.`,
     closedHint: (when) => `Outside the hours right now: orders open ${when}.`,
@@ -489,13 +487,12 @@ export const onlineMessages: Record<Language, typeof zh> = {
     paymentLine: (mode, prepay) =>
       `Customer payment: ${{ OFFLINE_ONLY: "in person only", ONLINE_ONLY: "online only", EITHER: "both" }[mode]}${mode === "EITHER" && prepay ? ", reservations paid online" : ""}`,
     paymentTestMode: "Stripe is in test mode: only test cards work and nothing is charged.",
-    paymentByPlatform: "The platform sets how customers pay; contact it to change this.",
+    paymentByPlatform: "Contact the platform to change this.",
     pauseSlot: (time) => `Pause until this slot ends (${time})`,
     pauseSlotUnavailable: "Pause until this slot ends",
-    pauseSlotHint: "For rush hours: it resumes on its own when the slot ends, so nobody forgets.",
+    pauseSlotHint: "Resumes automatically at the end of this slot.",
     pauseToday: "No more orders today",
-    pauseTodayHint:
-      "For an unexpected break: it resumes on its own at the end of the day. For several days, change the hours.",
+    pauseTodayHint: "Resumes at midnight.",
     resume: "Resume orders",
     linkTitle: "Online link",
     linkHint:
@@ -679,10 +676,10 @@ const ordersZh = {
   readError: "线上订单暂时无法更新，请检查网络后刷新。",
   stale: "列表正在同步或已过期，暂时不能接单或拒单。",
   loading: "正在读取线上订单…",
-  pendingTitle: (count: number) => `待接单 · ${count}`,
+  pendingTitle: (count: number | null) => `待接单 · ${count ?? "–"}`,
   noPending: "没有待接单的线上订单",
   noPendingHint: "顾客提交后会出现在这里，所有员工页面也会响铃提醒。",
-  activeTitle: (count: number) => `进行中 · ${count}`,
+  activeTitle: (count: number | null) => `进行中 · ${count ?? "–"}`,
   noActive: "没有进行中的线上订单",
   noActiveHint: "接单后、结账前的订单留在这里，方便查看顾客电话。",
   // Requests that ended without acceptance in the last day: read only, the only action is a call.
@@ -691,7 +688,7 @@ const ordersZh = {
   outcome: { EXPIRED: "超时未接", REJECTED: "已拒绝" },
   endedTimes: (submitted: string, ended: string, outcome: "EXPIRED" | "REJECTED") =>
     `${submitted} 下单 · ${ended} ${outcome === "EXPIRED" ? "超时" : "拒绝"}`,
-  notAcceptedPaid: "已在线付款，金额会自动退回顾客。",
+  notAcceptedPaid: "预授权会自动解除。如已扣款，款项会自动退回。",
   itemSeparator: "、",
   fulfillment: { PICKUP: "自取", DELIVERY: "配送" },
   waited: (minutes: number) => `已等 ${minutes} 分钟`,
@@ -716,8 +713,6 @@ const ordersZh = {
   free: "免费",
   noTiers: "餐厅没有配送档位，选不了配送费：请打电话和顾客商量，或拒单。",
   quotedFee: (fee: string, distance: string) => `配送费 ${fee} · 约 ${distance} · 已向顾客报价`,
-  deliveryTotal: (subtotal: string, fee: string, total: string) =>
-    `小计 ${subtotal} + 配送费 ${fee} = 合计 ${total}`,
   belowBandMinimum: (minimum: string, short: string) =>
     `低于这一档的起送金额 ${minimum}，差 ${short}。`,
   doorbell: (notes: string) => `门铃、楼层：${notes}`,
@@ -725,8 +720,6 @@ const ordersZh = {
   feeIncluded: (amount: string) => `含配送费 ${amount}`,
   coupon: (code: string, percent: number, amount: string) =>
     `优惠券 ${code}（−${percent}%）：−${amount}`,
-  deliveryTotalWithCoupon: (subtotal: string, discount: string, fee: string, total: string) =>
-    `小计 ${subtotal} − 优惠 ${discount} + 配送费 ${fee} = 合计 ${total}`,
   couponIncluded: (code: string, percent: number) => `已减优惠券 ${code}（−${percent}%）`,
   reject: "拒单",
   rejectTitle: (number: number) => `拒绝订单 #${number}`,
@@ -749,11 +742,11 @@ const ordersZh = {
   unknown: "结果待确认，列表已刷新：订单还在待接单里，就请再操作一次。",
   estimated: (time: string) => `预计 ${time}`,
   progress: { preparing: "还在做", ready: "已做好", cancelled: "已全部取消" },
-  // The banner shares its line with the paid pill and "View" on a 360px phone: keep it short.
+  // The banner shares its line with the hold count and "View" on a 360px phone: keep it short.
   banner: (count: number) => `${count} 单待接`,
-  bannerFull: (count: number) => `${count} 单待接，顾客暂时不能下单`,
-  bannerPaid: (count: number) => `${count} 单已付`,
-  paid: "已付款",
+  bannerFull: "待接单已满，顾客暂时不能下单。",
+  bannerHolds: (count: number) => count + " 单已预授权",
+  cardHold: "已预授权",
   view: "查看",
   heldAmount: (amount: string) => `已冻结 ${amount}，接单时扣款`,
   paidOnline: (amount: string) => `已在线付款 ${amount}`,
@@ -773,10 +766,10 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     readError: "Impossibile aggiornare gli ordini online: controlla la connessione e aggiorna.",
     stale: "Elenco in aggiornamento o non recente: per ora non puoi accettare né rifiutare.",
     loading: "Caricamento ordini online…",
-    pendingTitle: (count) => `Da accettare · ${count}`,
+    pendingTitle: (count) => `Da accettare · ${count ?? "–"}`,
     noPending: "Nessun ordine online da accettare",
     noPendingHint: "I nuovi ordini compaiono qui e suonano su tutte le pagine dello staff.",
-    activeTitle: (count) => `In corso · ${count}`,
+    activeTitle: (count) => `In corso · ${count ?? "–"}`,
     noActive: "Nessun ordine online in corso",
     noActiveHint:
       "Gli ordini accettati restano qui fino alla chiusura, con il telefono del cliente.",
@@ -785,7 +778,8 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     outcome: { EXPIRED: "Scaduto", REJECTED: "Rifiutato" },
     endedTimes: (submitted, ended, outcome) =>
       `Ordinato ${submitted} · ${outcome === "EXPIRED" ? "scaduto" : "rifiutato"} ${ended}`,
-    notAcceptedPaid: "Pagato online: l’importo torna al cliente in automatico.",
+    notAcceptedPaid:
+      "La preautorizzazione viene annullata. Eventuali addebiti vengono rimborsati in automatico.",
     itemSeparator: ", ",
     fulfillment: { PICKUP: "Ritiro", DELIVERY: "Consegna" },
     waited: (minutes) => `In attesa da ${minutes} min`,
@@ -808,16 +802,12 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     noTiers:
       "Il ristorante non ha fasce di consegna, quindi non c’è un costo da scegliere: chiama il cliente o rifiuta l’ordine.",
     quotedFee: (fee, distance) => `Consegna ${fee} · circa ${distance} · già indicata al cliente`,
-    deliveryTotal: (subtotal, fee, total) =>
-      `Subtotale ${subtotal} + consegna ${fee} = totale ${total}`,
     belowBandMinimum: (minimum, short) =>
       `Sotto l’ordine minimo di questa fascia (${minimum}): mancano ${short}.`,
     doorbell: (notes) => `Citofono, piano: ${notes}`,
     toCollect: (amount) => `Da incassare ${amount}`,
     feeIncluded: (amount) => `consegna inclusa ${amount}`,
     coupon: (code, percent, amount) => `Codice ${code} (−${percent}%): −${amount}`,
-    deliveryTotalWithCoupon: (subtotal, discount, fee, total) =>
-      `Subtotale ${subtotal} − sconto ${discount} + consegna ${fee} = totale ${total}`,
     couponIncluded: (code, percent) => `Scontato con il codice ${code} (−${percent}%)`,
     reject: "Rifiuta",
     rejectTitle: (number) => `Rifiuta l’ordine #${number}`,
@@ -844,9 +834,9 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     estimated: (time) => `Previsto ${time}`,
     progress: { preparing: "In preparazione", ready: "Pronto", cancelled: "Tutto annullato" },
     banner: (count) => `${count} da accettare`,
-    bannerFull: (count) => `${count} da accettare: i clienti non possono ordinare`,
-    bannerPaid: (count) => (count === 1 ? "1 pagato" : `${count} pagati`),
-    paid: "Pagato",
+    bannerFull: "Limite raggiunto. Nuovi ordini sospesi.",
+    bannerHolds: (count) => (count === 1 ? "1 preautorizzato" : count + " preautorizzati"),
+    cardHold: "Preautorizzato",
     view: "Apri",
     heldAmount: (amount) => `${amount} bloccati, addebitati all’accettazione`,
     paidOnline: (amount) => `Pagato online ${amount}`,
@@ -863,10 +853,10 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     readError: "Can’t update online orders: check the connection and refresh.",
     stale: "The list is syncing or out of date: accepting and rejecting wait for it.",
     loading: "Loading online orders…",
-    pendingTitle: (count) => `To accept · ${count}`,
+    pendingTitle: (count) => `To accept · ${count ?? "–"}`,
     noPending: "No online orders to accept",
     noPendingHint: "New orders show up here and ring on every staff page.",
-    activeTitle: (count) => `In progress · ${count}`,
+    activeTitle: (count) => `In progress · ${count ?? "–"}`,
     noActive: "No online orders in progress",
     noActiveHint: "Accepted orders stay here until closed, with the customer’s phone.",
     notAcceptedTitle: (count) => `Not accepted in the last 24 hours · ${count}`,
@@ -874,7 +864,7 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     outcome: { EXPIRED: "Expired", REJECTED: "Rejected" },
     endedTimes: (submitted, ended, outcome) =>
       `Ordered ${submitted} · ${outcome === "EXPIRED" ? "expired" : "rejected"} ${ended}`,
-    notAcceptedPaid: "Paid online: the amount goes back to the customer automatically.",
+    notAcceptedPaid: "The hold is released automatically. Any charge is refunded.",
     itemSeparator: ", ",
     fulfillment: { PICKUP: "Pickup", DELIVERY: "Delivery" },
     waited: (minutes) => `Waiting ${minutes} min`,
@@ -898,16 +888,12 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
       "The restaurant has no delivery bands, so there is no fee to pick: call the customer or reject the order.",
     quotedFee: (fee, distance) =>
       `Delivery fee ${fee} · about ${distance} · quoted to the customer`,
-    deliveryTotal: (subtotal, fee, total) =>
-      `Subtotal ${subtotal} + delivery ${fee} = total ${total}`,
     belowBandMinimum: (minimum, short) =>
       `Below this band’s minimum order of ${minimum}: ${short} short.`,
     doorbell: (notes) => `Doorbell, floor: ${notes}`,
     toCollect: (amount) => `To collect ${amount}`,
     feeIncluded: (amount) => `incl. delivery ${amount}`,
     coupon: (code, percent, amount) => `Coupon ${code} (−${percent}%): −${amount}`,
-    deliveryTotalWithCoupon: (subtotal, discount, fee, total) =>
-      `Subtotal ${subtotal} − discount ${discount} + delivery ${fee} = total ${total}`,
     couponIncluded: (code, percent) => `Coupon ${code} taken off (−${percent}%)`,
     reject: "Reject",
     rejectTitle: (number) => `Reject order #${number}`,
@@ -934,9 +920,9 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     estimated: (time) => `Expected ${time}`,
     progress: { preparing: "Cooking", ready: "Ready", cancelled: "All cancelled" },
     banner: (count) => `${count} to accept`,
-    bannerFull: (count) => `${count} to accept: customers can’t order`,
-    bannerPaid: (count) => `${count} paid`,
-    paid: "Paid",
+    bannerFull: "Queue full. Customers can’t order.",
+    bannerHolds: (count) => (count === 1 ? "1 card hold" : count + " card holds"),
+    cardHold: "Card hold",
     view: "View",
     heldAmount: (amount) => `${amount} held, charged on acceptance`,
     paidOnline: (amount) => `Paid online ${amount}`,

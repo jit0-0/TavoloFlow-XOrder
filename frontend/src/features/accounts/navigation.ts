@@ -4,14 +4,15 @@ import {
   BookOpen,
   CalendarClock,
   ChefHat,
-  Globe,
   HandPlatter,
   History,
   House,
   LayoutGrid,
   QrCode,
   Receipt,
+  Settings2,
   ShoppingBag,
+  TableProperties,
   UserCog,
 } from "lucide-react";
 import { staffManagementRoutes, staffNavRoutes, type NavAccount, type StaffRoute } from "./state";
@@ -48,14 +49,19 @@ function destination(to: StaffRoute, account: NavAccount, language: Language): S
     case "/staff/tables":
       return {
         to,
-        label: nav.tables.label,
+        label: owner ? nav.tables.label : nav.tables.staffLabel,
         description: owner ? nav.tables.ownerDescription : nav.tables.staffDescription,
-        icon: QrCode,
+        icon: owner ? QrCode : TableProperties,
       };
     case "/staff/online":
       return { to, ...nav.onlineOrders, icon: ShoppingBag };
     case "/staff/online-settings":
-      return { to, ...nav.online, icon: Globe };
+      return {
+        to,
+        label: nav.online.label,
+        description: owner ? nav.online.ownerDescription : nav.online.staffDescription,
+        icon: Settings2,
+      };
     case "/staff/history":
       return { to, ...nav.history, icon: History };
     case "/staff/settings":

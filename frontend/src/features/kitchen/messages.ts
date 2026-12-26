@@ -11,9 +11,6 @@ const zh = {
   item: { NEW: "待出餐", READY: "已出餐", CANCELLED: "已取消" },
   orderedAt: (time: string, _includesDate: boolean) => `${time} 下单`,
   itemsWaiting: (waiting: number, total: number) => `待出餐 ${waiting} 项／共 ${total} 项`,
-  waitMinutes: (minutes: number, compact = false) => `${minutes} ${compact ? "分" : "分钟"}`,
-  waitHours: (hours: number) => `${hours} 小时`,
-  waitDays: (days: number) => `${days} 天`,
   estimated: (time: string) => `预计 ${time}`,
   allCancelled: "全部已取消",
   processed: "已处理",
@@ -90,9 +87,6 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     orderedAt: (time, includesDate) =>
       includesDate ? `Ordine del ${time}` : `Ordine delle ${time}`,
     itemsWaiting: (waiting, total) => `Da fare ${waiting} di ${total}`,
-    waitMinutes: (minutes) => `${minutes} min`,
-    waitHours: (hours) => `${hours} h`,
-    waitDays: (days) => `${days} ${days === 1 ? "g" : "gg"}`,
     estimated: (time) => `Previsto ${time}`,
     allCancelled: "Tutto annullato",
     processed: "Evaso",
@@ -171,9 +165,6 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     item: { NEW: "To do", READY: "Ready", CANCELLED: "Cancelled" },
     orderedAt: (time, includesDate) => (includesDate ? `Ordered ${time}` : `Ordered at ${time}`),
     itemsWaiting: (waiting, total) => `To do ${waiting} of ${total}`,
-    waitMinutes: (minutes) => `${minutes} min`,
-    waitHours: (hours) => `${hours} h`,
-    waitDays: (days) => `${days} d`,
     estimated: (time) => `Expected ${time}`,
     allCancelled: "All cancelled",
     processed: "Done",
@@ -241,25 +232,6 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     writeUnknown: "Result to check: check the original order. Nothing is resent automatically.",
   },
 };
-
-export function formatKitchenWait(minutes: number, language: Language) {
-  const m = kitchenMessages[language];
-  if (minutes < 60) return m.waitMinutes(minutes);
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    const remainingMinutes = minutes % 60;
-    return remainingMinutes === 0
-      ? m.waitHours(hours)
-      : `${m.waitHours(hours)} ${m.waitMinutes(remainingMinutes, true)}`;
-  }
-
-  const days = Math.floor(hours / 24);
-  const remainingHours = hours % 24;
-  return remainingHours === 0
-    ? m.waitDays(days)
-    : `${m.waitDays(days)} ${m.waitHours(remainingHours)}`;
-}
 
 export function formatKitchenOrderTime(at: string, today: string, language: Language) {
   const includesDate = calendarDate(at) !== today;

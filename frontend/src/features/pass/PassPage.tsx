@@ -21,7 +21,7 @@ import { minutesSince } from "@/lib/format";
 import { displayName } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { sessionTitle } from "@/lib/session-label";
-import { staffMessages } from "@/lib/staff-messages";
+import { formatQueueWait, staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { useWakeLock } from "@/lib/useWakeLock";
 import { passMessages } from "./messages";
@@ -31,11 +31,12 @@ import { usePass } from "./usePass";
 type Model = ReturnType<typeof usePass>;
 
 function DishWait({ item, model }: { item: PassTable["items"][number]; model: Model }) {
-  const m = passMessages[useStaffLanguage()];
+  const language = useStaffLanguage();
+  const m = passMessages[language];
   const minutes = minutesSince(item.readyAt, model.view.now);
   return (
     <WaitTime level={passWaitLevel(minutes)}>
-      {minutes === 0 ? m.justReady : m.waited(minutes)}
+      {minutes === 0 ? m.justReady : formatQueueWait(minutes, language)}
     </WaitTime>
   );
 }
@@ -51,10 +52,10 @@ function DishLines({ item, aside }: { item: PassTable["items"][number]; aside?: 
   const name = displayName(item, item.defaultLanguage, language);
   return (
     <>
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <p
           lang={name.language}
-          className="min-w-0 flex-1 text-lg leading-snug font-bold wrap-break-word"
+          className="min-w-0 grow basis-32 text-lg leading-snug font-bold wrap-break-word"
         >
           {item.itemCode && (
             <span className="mr-2 text-sm font-semibold text-muted-foreground">
@@ -83,8 +84,8 @@ function TableCard({ table, model }: { table: PassTable; model: Model }) {
     <QueueCard
       level={cardLevel(table, model)}
       header={
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="min-w-0 text-3xl leading-tight font-bold">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h3 className="min-w-0 grow basis-32 text-3xl leading-tight font-bold">
             <SessionName session={table} />
           </h3>
           <span className="shrink-0 text-sm font-medium text-muted-foreground">
@@ -127,8 +128,8 @@ function OnlineCard({ table, model }: { table: PassTable; model: Model }) {
     <QueueCard
       level={cardLevel(table, model)}
       header={
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="min-w-0 text-3xl leading-tight font-bold">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h3 className="min-w-0 grow basis-32 text-3xl leading-tight font-bold">
             <SessionName session={table} />
           </h3>
           <DishWait item={table.items[0]} model={model} />
@@ -260,7 +261,7 @@ export function PassPage() {
         account.services.dineIn ? (
           <PassContent key={`${account.restaurantId}:${account.userId}`} account={account} />
         ) : (
-          <ServiceNotOffered messages={passMessages} backToHome />
+          <ServiceNotOffered messages={passMessages} />
         )
       }
     </AuthBoundary>

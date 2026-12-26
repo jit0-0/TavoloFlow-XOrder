@@ -41,17 +41,19 @@ incomplete and offers load-more.
 
 Kitchen cards show no prices, amounts or order IDs: the kitchen needs the dishes, the session name and
 the times, and the bill lives on the bills page. In Orders and Processed, the order time includes the
-date if it falls on a different calendar day in the restaurant's time zone. Orders and Dishes show
+date if it falls on a different calendar day in the restaurant's time zone. Orders, Dishes and the pass show
 waiting time in minutes below one hour, hours and minutes below one day, and days and hours from one
-day onward, omitting a zero remainder. A terminal line's state carries its time ("Ready 10:24",
+day onward, omitting a zero remainder. In Dishes the first line's wait appears in the header.
+Further lines show their own waits. A terminal line's state carries its time ("Ready 10:24",
 "Cancelled 10:24"), and a processed card ends with "Processed 10:24".
 A pending-action notice still names the order and line IDs, because it is the reference for checking the
 result in history.
 
 The kitchen and the pass share one screen layout (`components/queue-card.tsx`, `queue-screen.tsx`). The
 header keeps the title, when the page last read the server (`SyncStatus`, a dot and the time on phones),
-the device's sound and keep-screen-on switches (icons, named beside them on wide screens) and the
-reread; the kitchen's view tabs join that row from `lg` and take their own row below it on narrower
+the device's sound and keep-screen-on switches and the refresh button. Keep-screen-on always has a
+text label. Sound gains a label on wide screens. The kitchen's view tabs join that row from `lg`
+and take their own row below it on narrower
 screens, with the count of NEW orders on Orders. A short line under the tabs says what is left to do
 (dishes and portions, and how many of them this screen shows when categories are hidden). Cards fill as
 many columns as fit, one on phones. A card's header takes the colour of its longest wait: soft saffron
@@ -193,7 +195,7 @@ Sound is enabled by default, but playback depends on browser permissions and Aud
 Page taps try to unlock audio; the UI requests a tap when necessary. Kitchen plays two rising tones;
 pass plays three short high tones through shared `useAlertSound`/`AlertAudio`. Sound, wake-lock and
 view settings are device preferences, not business state. The online order ringing (low-high pairs from
-the banner on every staff page, played twice in a row while a request paid online waits, see
+the banner on every staff page, played twice in a row while a request with a card hold waits, see
 [online ordering](online-ordering.md#banner-and-ringing)) is separate: the kitchen and pass sound
 switches never mute it.
 

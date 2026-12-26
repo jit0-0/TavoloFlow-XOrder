@@ -38,7 +38,7 @@ function LoginForm() {
   }
   return (
     <>
-      <AccountCardHeader title={m.loginTitle} description={m.loginDescription} />
+      <AccountCardHeader title={m.loginTitle} description={m.loginFootnote} />
       <form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending}>
         <FieldSet disabled={mutation.isPending} className="gap-5">
           <Field data-disabled={mutation.isPending}>
@@ -73,11 +73,7 @@ function LoginForm() {
             <VerifyIdentityButton />
           )}
       </form>
-      <p className="text-center text-xs leading-6 text-muted-foreground">
-        {m.loginFootnote}
-        <br />
-        {m.sessionNote}
-      </p>
+      <p className="text-center text-xs leading-6 text-muted-foreground">{m.sessionNote}</p>
     </>
   );
 }

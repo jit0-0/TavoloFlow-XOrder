@@ -1,3 +1,4 @@
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { History, SlidersHorizontal } from "lucide-react";
@@ -39,12 +40,8 @@ import {
   type HistorySearch,
 } from "./state";
 import { HistoricalBill } from "./BillViews";
-import { OwnerOnlyNotice } from "./OwnerOnlyNotice";
 
 const label = "space-y-2 text-sm font-medium";
-// A native date input needs about 160px for the date and its calendar button, more than half a
-// phone-width card, so on phones each date takes its own row, like a field left without a partner.
-const dateLabel = `${label} col-span-2 sm:col-span-1`;
 
 type Props = { search: HistorySearch; navigate: (search: HistorySearch) => void };
 function HistoryContent({ account, search, navigate }: Props & { account: CurrentAccount }) {
@@ -139,7 +136,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
         <form
           key={JSON.stringify(filters) + (head?.fromDate ?? "") + (head?.toDate ?? "")}
           id="history-filters"
-          className="surface mb-4 grid grid-cols-2 gap-3 p-4 lg:grid-cols-4"
+          className="surface mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
           onSubmit={(event) => {
             event.preventDefault();
             const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -147,7 +144,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
             navigate(historySearch(data));
           }}
         >
-          <label className={dateLabel}>
+          <label className={label}>
             <span className="block">{m.fromDate}</span>
             <Input
               name="fromDate"
@@ -156,7 +153,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
               defaultValue={search.fromDate ?? head?.fromDate ?? ""}
             />
           </label>
-          <label className={dateLabel}>
+          <label className={label}>
             <span className="block">{m.toDate}</span>
             <Input
               name="toDate"
@@ -165,14 +162,14 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
               defaultValue={search.toDate ?? head?.toDate ?? ""}
             />
           </label>
-          {/* Only dine-in bills have a table; without the table filter the reason takes its row. */}
+          {/* Only dine-in bills have a table. */}
           {account.services.dineIn && (
             <label className={label}>
               <span className="block">{m.tableLabel}</span>
               <Input name="tableLabel" maxLength={50} defaultValue={search.tableLabel ?? ""} />
             </label>
           )}
-          <label className={account.services.dineIn ? label : dateLabel}>
+          <label className={label}>
             <span className="block">{m.closeReason}</span>
             <NativeSelect
               id="history-close-reason"
@@ -188,7 +185,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
               ))}
             </NativeSelect>
           </label>
-          <div className="col-span-2 flex flex-wrap gap-2 lg:col-span-4">
+          <div className="col-span-full flex flex-wrap gap-2">
             <Button type="submit">{m.search}</Button>
             <Button type="button" variant="outline" onClick={clear}>
               {m.clearFilters}
@@ -310,6 +307,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
   );
 }
 export function HistoryPage(props: Props) {
+  const m = billingMessages[useStaffLanguage()];
   return (
     <AuthBoundary mode="account">
       {(account) =>
@@ -320,7 +318,7 @@ export function HistoryPage(props: Props) {
             {...props}
           />
         ) : (
-          <OwnerOnlyNotice />
+          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

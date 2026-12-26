@@ -1176,9 +1176,10 @@ transaction-scoped and release on commit or rollback.
 
 The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`; the cap and the
 ten-minute window keep it small, so it has no paging and no limit, and `now` is the server's clock for
-the page's countdown. It is ordered by `expires_at`, then ID: a paid request's ten minutes start at its
+the page's countdown. It is ordered by `expires_at`, then ID: a card request's ten minutes start at its
 hold, so submission order would misplace it. Each item carries `paid` (the hold is placed), shown as a
-green "Paid" badge beside the number, and `heldCents`, the held amount (null until the hold). Each pending item carries the number, fulfillment, name, phone, delivery address
+neutral "Card hold" badge beside the number, and `heldCents`, the held amount (null until the hold).
+Each pending item carries the number, fulfillment, name, phone, delivery address
 and notes, submission and expiry times, the default language, the submitted lines (the status page's
 line shape), the item total, `coupon` (`{ code, percentOff, discountCents }` on that total, or
 null) and, for an accepted automatic quote, `deliveryFeeCents` and `deliveryDistanceMeters` (both null
@@ -1266,13 +1267,12 @@ gets `ONLINE_REQUEST_CHANGED`, and the pending list itself shows whether a lost 
 With online ordering on, `StaffLayout` mounts `OnlinePendingBanner` for signed-in staff. It polls
 `GET /api/staff/online/pending` every 10 seconds while the page is visible and online (store key
 `["online-pending", restaurantId, userId]`, shared with the online orders page) and, while requests
-wait, shows one sticky line above every staff page: "N to accept · View" ("N 单待接"), or a warning
-once the 20-request cap stops customers ("N to accept: customers can't order"). The text wraps instead
-of being cut, so no language loses its key word at 360px. Paid requests are counted in a `success` pill beside the line
-("2 paid"), because green text on the saffron bar lacks contrast. On the online orders page itself it drops "View". It rings `onlineRing` (low-high pairs, unlike the kitchen's
-rising pair and the pass's three beeps), or `onlineRingTwice` (the same ring twice) while any waiting request is paid, every 3 seconds while the newest list is under 30 seconds old,
-has someone waiting and the shared `syncIsFresh` rule passes (no failed read, visible and online,
-and refreshed since resume). A failed, stale or paused view stops the ringing; cached counts remain
+wait, shows a sticky saffron banner with the total to accept, a neutral count of card holds where
+applicable and a "View" button. At the 20-request cap a separate line explains that customers
+cannot order. The online orders page omits "View". The banner sounds `onlineRing` (low-high pairs)
+or `onlineRingTwice` (the same ring twice) while any request has a card hold. It repeats every
+3 seconds while requests wait and the shared `syncIsFresh` rule passes (successful read under
+30 seconds old, visible and online, refreshed since resume). A failed, stale or paused view stops the ringing; cached counts remain
 visible without a separate unsynchronized state. There is no mute or device switch: `useAlertSound(null, …)` is always on, and the kitchen's sound switch does not
 touch it. The banner stays mounted at zero, so the first tap anywhere unlocks the browser's audio;
 until then it says "tap the page to turn on the ringing". The kitchen and pass pages show their own
@@ -1284,15 +1284,16 @@ detail column uses the banner's current height for its sticky top offset and ava
 
 ### Online orders page
 
-`/staff/online` (the last tab, so without a back link) lists the pending requests. Each card starts
-with its number, fulfillment and paid badges, and, in its last ten minutes (`showsCountdown`), the
-waited and remaining time on the server's clock (`requestTimes`, red under three minutes); before
-that, as for a booking waiting for the opening, when it was ordered and the time to confirm by
-("06:02 ordered · confirm by 11:10", `formatNearTime`: the weekday too when not today); then the name and phone as text, with a 44px call icon
-button beside them (`CallIcon`, outlined in the restaurant's primary colour, labelled "Call
-+39 …" for screen readers); a reservation's requested time; the lines with options and remarks, and
-the subtotal; with a coupon, its line and discount, and for pickup the amount to collect. A delivery
-then shows the address with the doorbell notes as text and a route icon button beside it (`RouteIcon`):
+`/staff/online` (the last tab, so without a back link) lists the pending requests. Counts show "–"
+until the first read. When only active orders remain, the pending count shows zero and the active
+orders follow immediately. Each pending card starts with its number, fulfillment and any card hold.
+In the last ten minutes (`showsCountdown`) the card shows elapsed and remaining time by the server's
+clock (`requestTimes`, red under three minutes). Earlier, a booking shows when it was placed and
+when to confirm it by. `formatNearTime` includes the weekday for dates other than today.
+The name and phone sit beside a 44px call button (`CallIcon`, outlined in the restaurant's primary
+colour, labelled "Call +39 …" for screen readers). The requested pickup time, dishes, options and
+remarks follow. Delivery and orders with coupons show the subtotal. Coupons show their code and
+discount. Pickup shows the amount to collect or the amount held. A delivery then shows the address with the doorbell notes as text and a route icon button beside it (`RouteIcon`):
 the driving route from the restaurant's coordinates (`routeUrl`, the customer's own text as
 destination, so Google Maps shows the road distance that decides the band) or, without coordinates, a
 plain search (`mapsUrl`, labelled "Open in Maps"), right above the band choice it decides. The line
@@ -1304,17 +1305,17 @@ customer", with no band to pick and its times enabled at once. Any other deliver
 picked from the restaurant's current ones (compact cells, four to a row, so eight bands fit two rows,
 "≤ 3 km" in every language over the calculated fee or "Free", under "Delivery band (by route
 distance)"; without bands the card says to call the customer or reject. Changes to the selected band
-clear the selection, and a conflict message appears in the card), then
-shows "subtotal + delivery fee = total" ("subtotal − discount + delivery fee = total" with a coupon).
+clear the selection, and a conflict message appears in the card). The card then shows one total
+after discounts, with the included delivery fee underneath.
 When the dishes after the coupon fall short of the picked band's minimum, a warning below says "below
 this band's minimum order X, Y short" (`bandMinOrderShortfall`); it never blocks, because the
 customer could only be held to the lowest band's minimum at submission, so staff accept anyway, call
 or reject with "below the minimum order". Only then are enabled 30, 45, 60 and
 90 minutes, two by two on phones (one tap accepts); until a band is picked, the line above the times
-says to pick the band first. A paid request shows "X € held, charged on acceptance" instead of the
+says to pick the band first. A card request shows "X € held, charged on acceptance" instead of the
 amount to collect, and a tap on its time opens `ConfirmDialog` ("Accept #12 and charge", naming the
 amount and the time) because it charges the card; offline requests keep one tap. A failed capture
-shows on its card, like a changed fee, with retry, reject or call as the ways on. Reject opens `ConfirmDialog` with an optional reason (a paid request's dialog adds that the hold
+shows on its card, like a changed fee, with retry, reject or call as the ways on. Reject opens `ConfirmDialog` with an optional reason (a card request's dialog adds that the hold
 on the customer's card is released automatically, and a reservation's asks staff to call the customer,
 who may not open the status page again); "outside the delivery area" and "below the minimum order"
 are offered for delivery only (`rejectReasons`). Writes are blocked while
@@ -1372,8 +1373,8 @@ table filter does not match them.
 
 ## Lock-screen push
 
-Staff devices can receive a system notification for every new online request (one paid online once
-its hold is recorded, see below), so a locked phone or
+Staff devices can receive a system notification for every new online request, including card
+requests once the hold is recorded, so a locked phone or
 a backgrounded app still hears about it; the page's own polling and ringing stay unchanged. Push is a
 reminder only: a lost notification is acceptable and nothing depends on delivery.
 
@@ -1451,7 +1452,7 @@ k=…`), aes128gcm encryption for that device, `TTL` the seconds left until `exp
 `Urgency: high`; the TTL is capped at 24 hours (`PushSender.MaxTtl`), because a booking can wait days
 for the opening and the pending list stays the reminder. The encrypted payload is only
 `{ "number": 12, "language": "zh" }`, plus `"paid": true` for a hold (the staff worker then adds
-"(paid)" to the title, same tag) and `"pickupAt"` for a scheduled pickup (the title becomes "New booking
+"(card hold)" to the title, same tag) and `"pickupAt"` for a scheduled pickup (the title becomes "New booking
 #12 · pickup Sat 12:30", in the restaurant's time zone): no name, phone, address or ID,
 because notifications pass through the browser vendors' push servers.
 The [subscription reminder worker](restaurant-subscriptions.md#notices-and-follow-up) shares this
@@ -1487,8 +1488,10 @@ again, because partial native date edits can leave the value empty without firin
 A missing phone or week is explained in one warning. The status card also says how customers pay, for both
 roles, and tells OWNER that the platform sets it. OWNER's page starts with a row of jump buttons
 (hours, scheduled pickup, delivery, coupons) that scroll to a card and focus it without adding
-a history entry; STAFF, with two cards, have none. The hours and delivery cards show a summary until
-their edit button opens the form: consecutive days with the same slots share a line (`hourRuns`), and
+a history entry. The jump accounts for the current banner height. STAFF have no jump buttons.
+Invalid phone numbers, hours and coupon fields receive focus, with hour errors by the relevant day.
+The hours and delivery cards show a summary until their edit button opens the form. Consecutive
+days with the same slots share a line (`hourRuns`), and
 delivery shows its bands as a table with their minimum orders and free-delivery thresholds. A save or Cancel
 (which discards the draft) folds the form again and returns focus to the edit button. Each card shows
 its own saved or failed result beside the button that sent it; editing the card again clears a saved result (a failure stays until

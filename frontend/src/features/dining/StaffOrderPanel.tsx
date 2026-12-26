@@ -87,7 +87,7 @@ export function StaffOrderPanel({
         <ArrowLeft aria-hidden="true" /> {m.back}
       </Button>
       {menu && cart.lines.length > 0 && !cart.pending && !closed && !ended && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-2 border-y bg-card py-2">
+        <div className="sticky top-0 z-10 short:static flex flex-wrap items-center justify-between gap-x-2 border-y bg-card py-2">
           <Button
             variant="ghost"
             onClick={() => {
@@ -150,7 +150,7 @@ export function StaffOrderPanel({
               return (
                 <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <p lang={name.language} className="font-medium wrap-break-word">
+                    <p lang={name.language} className="text-base font-semibold wrap-break-word">
                       {item.itemCode && (
                         <span className="mr-2 text-muted-foreground">{item.itemCode}</span>
                       )}
@@ -166,7 +166,7 @@ export function StaffOrderPanel({
                       {formatMoney(dishPriceCents(item), language)}
                     </DishPrice>
                     {unavailable && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {item.isAvailable ? m.needsReview : m.soldOut}
                       </p>
                     )}

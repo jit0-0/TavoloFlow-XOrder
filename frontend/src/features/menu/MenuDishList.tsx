@@ -62,6 +62,16 @@ export function MenuDishList({
     <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {items.map((item) => {
         const name = displayName(item, menu.defaultLanguage, language).text;
+        const state = (
+          <span
+            className={cn(
+              "text-sm font-medium",
+              item.isAvailable ? "text-success" : "text-muted-foreground",
+            )}
+          >
+            {item.isAvailable ? m.available : m.soldOut}
+          </span>
+        );
         const toggle = (
           <Switch
             aria-label={m.availability(name)}
@@ -93,14 +103,13 @@ export function MenuDishList({
                     </span>
                   )}
                 </h2>
-                {!owner && !item.isAvailable && <p className="text-sm font-medium">{m.soldOut}</p>}
                 {showCategory && (
                   <p className="text-xs text-muted-foreground wrap-break-word">
                     {categoryNames.get(item.categoryId)}
                   </p>
                 )}
                 {item.allergenReviewed ? (
-                  <p className="text-xs leading-5 text-muted-foreground">
+                  <p className="text-xs leading-5 wrap-break-word text-muted-foreground">
                     {item.allergenCodes.length > 0
                       ? m.allergenLine(allergenNames(item.allergenCodes))
                       : m.reviewedEmpty}
@@ -120,23 +129,23 @@ export function MenuDishList({
                 >
                   {formatMoney(dishPriceCents(item), language)}
                 </DishPrice>
-                {!owner && toggle}
+                {!owner && (
+                  <label className="flex min-h-11 cursor-pointer flex-col items-end gap-2">
+                    {toggle}
+                    {state}
+                  </label>
+                )}
               </div>
             </div>
             {owner && (
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-2">
-                {toggle}
-                <span
-                  className={cn(
-                    "text-sm font-medium",
-                    item.isAvailable ? "text-success" : "text-muted-foreground",
-                  )}
-                >
-                  {item.isAvailable ? m.available : m.soldOut}
-                </span>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                  {toggle}
+                  {state}
+                </label>
                 <Button
                   variant="ghost"
-                  className="ml-auto px-2 sm:px-4"
+                  className="ml-auto min-w-11 px-2 sm:px-4"
                   disabled={disabled}
                   aria-label={m.editOf(name)}
                   onClick={() => open({ kind: "item", value: item, categoryId: item.categoryId })}

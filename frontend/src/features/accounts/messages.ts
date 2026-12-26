@@ -3,13 +3,12 @@ import type { Language } from "@/lib/language";
 const zh = {
   brandCaption: "餐厅管理",
   loginTitle: "登录你的店铺",
-  loginDescription: "使用店铺账号，开始今天的工作。",
   username: "用户名",
   password: "密码",
   login: "登录",
   loggingIn: "正在登录…",
   loginFootnote: "请使用管理员提供的老板或员工账号。",
-  sessionNote: "登录保留 30 天，关闭浏览器后仍有效。请在共用设备上及时退出。",
+  sessionNote: "登录保留 30 天。使用共用设备后请退出账号。",
   // The home page's live numbers; three tiles share a 360px row, so each label takes two short lines at most.
   now: { title: "现在", tables: "用餐中桌台", kitchen: "厨房待做单", online: "线上待接单" },
   management: "管理",
@@ -19,7 +18,7 @@ const zh = {
   language: "界面语言",
   changeTitle: "修改密码",
   firstChangeTitle: "设置你的新密码",
-  firstChangeDescription: "首次登录需要更换初始密码，完成后即可进入店铺。",
+  firstChangeDescription: "首次登录，请先更换初始密码。",
   changeDescription: "更新后当前浏览器继续登录，其他设备需要重新登录。",
   currentPassword: "当前密码",
   newPassword: "新密码",
@@ -47,8 +46,7 @@ const zh = {
   goToAccount: "返回首页",
   mainNav: "主导航",
   installSection: "安装到本设备",
-  installDescription:
-    "安装后可从主屏幕或桌面图标直接打开，不用再找网址。已安装的设备请从图标打开。",
+  installDescription: "安装后，从主屏幕或桌面图标直接打开。",
   install: "安装应用",
   installed: "已安装，之后请从主屏幕或桌面图标打开。",
   installIos:
@@ -67,16 +65,21 @@ const zh = {
     menu: {
       label: "菜单",
       ownerDescription: "维护分类、菜品与售罄状态",
-      staffDescription: "把暂时没有的菜设为售罄",
+      staffDescription: "设置菜品和选项的供应状态",
     },
     tables: {
       label: "桌位与二维码",
+      staffLabel: "桌位状态",
       ownerDescription: "添加桌位，下载二维码和桌卡",
-      staffDescription: "查看桌位与用餐状态",
+      staffDescription: "查看用餐中、空桌和停用桌位",
     },
-    pass: { label: "传菜", description: "出餐口平板：已出餐、待送到桌的菜品" },
+    pass: { label: "传菜", description: "核对并送出已做好的菜品" },
     onlineOrders: { label: "线上", description: "接单、拒单，查看进行中的线上订单" },
-    online: { label: "线上点单设置", description: "线上链接和二维码、营业时间、暂停接单" },
+    online: {
+      label: "线上点单设置",
+      ownerDescription: "链接、营业时间和暂停接单",
+      staffDescription: "分享链接和二维码、暂停接单",
+    },
     history: { label: "历史账单", description: "按日期查看已关闭的账单" },
     settings: { label: "员工账号", description: "重置员工的登录密码" },
     subscription: { label: "收费与续费", description: "查看服务期限和付款记录" },
@@ -88,14 +91,12 @@ export const accountMessages: Record<Language, typeof zh> = {
   it: {
     brandCaption: "Gestione ristorante",
     loginTitle: "Accedi al tuo locale",
-    loginDescription: "Usa l’account del locale per iniziare la giornata.",
     username: "Nome utente",
     password: "Password",
     login: "Accedi",
     loggingIn: "Accesso in corso…",
     loginFootnote: "Usa l’account titolare o staff fornito dall’amministratore.",
-    sessionNote:
-      "L’accesso dura 30 giorni, anche chiudendo il browser. Sui dispositivi condivisi esci quando hai finito.",
+    sessionNote: "L’accesso dura 30 giorni. Su un dispositivo condiviso, esci a fine turno.",
     now: {
       title: "Adesso",
       tables: "Tavoli occupati",
@@ -109,8 +110,7 @@ export const accountMessages: Record<Language, typeof zh> = {
     language: "Lingua",
     changeTitle: "Cambia password",
     firstChangeTitle: "Imposta la nuova password",
-    firstChangeDescription:
-      "Al primo accesso devi cambiare la password iniziale, poi potrai entrare nel locale.",
+    firstChangeDescription: "Al primo accesso devi cambiare la password iniziale.",
     changeDescription:
       "Questo browser resta connesso; gli altri dispositivi dovranno accedere di nuovo.",
     currentPassword: "Password attuale",
@@ -140,8 +140,7 @@ export const accountMessages: Record<Language, typeof zh> = {
     goToAccount: "Torna alla home",
     mainNav: "Navigazione principale",
     installSection: "Installa su questo dispositivo",
-    installDescription:
-      "Una volta installata, apri l’app dall’icona sulla schermata Home o sul desktop, senza cercare l’indirizzo. Dove è già installata, aprila dall’icona.",
+    installDescription: "Dopo l’installazione, apri l’app dalla schermata Home o dal desktop.",
     install: "Installa app",
     installed: "Installata. D’ora in poi aprila dall’icona sulla schermata Home o sul desktop.",
     installIos:
@@ -161,21 +160,23 @@ export const accountMessages: Record<Language, typeof zh> = {
       menu: {
         label: "Menu",
         ownerDescription: "Categorie, piatti e disponibilità",
-        staffDescription: "Segna come esauriti i piatti finiti",
+        staffDescription: "Disponibilità di piatti e opzioni",
       },
       tables: {
         label: "Tavoli e QR",
+        staffLabel: "Stato tavoli",
         ownerDescription: "Aggiungi tavoli, scarica QR e segnatavolo",
-        staffDescription: "Tavoli e stato delle visite",
+        staffDescription: "Occupati, liberi o disattivati",
       },
-      pass: { label: "Pass", description: "Tablet del pass: piatti pronti da portare ai tavoli" },
+      pass: { label: "Pass", description: "Controlla e consegna i piatti pronti" },
       onlineOrders: {
         label: "Online",
         description: "Accetta, rifiuta e segui gli ordini online",
       },
       online: {
         label: "Impostazioni ordini online",
-        description: "Link e QR, orari, pausa degli ordini",
+        ownerDescription: "Link e QR, orari, pausa degli ordini",
+        staffDescription: "Link, QR e pausa degli ordini",
       },
       history: { label: "Storico conti", description: "Conti chiusi, per data" },
       settings: { label: "Account staff", description: "Reimposta la password dello staff" },
@@ -185,14 +186,12 @@ export const accountMessages: Record<Language, typeof zh> = {
   en: {
     brandCaption: "Restaurant workspace",
     loginTitle: "Sign in to your restaurant",
-    loginDescription: "Use the restaurant’s account to start the day.",
     username: "Username",
     password: "Password",
     login: "Sign in",
     loggingIn: "Signing in…",
     loginFootnote: "Use the owner or staff account provided by the administrator.",
-    sessionNote:
-      "Sign-in lasts 30 days, even after closing the browser. On shared devices, sign out when you’re done.",
+    sessionNote: "You stay signed in for 30 days. Sign out after your shift on shared devices.",
     now: {
       title: "Now",
       tables: "Tables in use",
@@ -206,8 +205,7 @@ export const accountMessages: Record<Language, typeof zh> = {
     language: "Language",
     changeTitle: "Change password",
     firstChangeTitle: "Set a new password",
-    firstChangeDescription:
-      "On first sign-in you must change the initial password before entering the restaurant.",
+    firstChangeDescription: "Change your temporary password to sign in for the first time.",
     changeDescription: "This browser stays signed in; other devices will need to sign in again.",
     currentPassword: "Current password",
     newPassword: "New password",
@@ -236,8 +234,7 @@ export const accountMessages: Record<Language, typeof zh> = {
     goToAccount: "Back to home",
     mainNav: "Main navigation",
     installSection: "Install on this device",
-    installDescription:
-      "Once installed, open the app from its icon on the home screen or desktop, without typing the address. Where it’s already installed, open it from the icon.",
+    installDescription: "Once installed, open the app from your home screen or desktop.",
     install: "Install app",
     installed: "Installed. From now on, open it from its icon on the home screen or desktop.",
     installIos:
@@ -256,21 +253,23 @@ export const accountMessages: Record<Language, typeof zh> = {
       menu: {
         label: "Menu",
         ownerDescription: "Categories, dishes and availability",
-        staffDescription: "Mark finished dishes as sold out",
+        staffDescription: "Dish and option availability",
       },
       tables: {
         label: "Tables & QR",
+        staffLabel: "Table status",
         ownerDescription: "Add tables, download QR codes and table cards",
-        staffDescription: "Tables and visit status",
+        staffDescription: "Occupied, free and disabled tables",
       },
-      pass: { label: "Pass", description: "Pass tablet: ready dishes to take to the tables" },
+      pass: { label: "Pass", description: "Check and hand over ready dishes" },
       onlineOrders: {
         label: "Online",
         description: "Accept, reject and follow online orders",
       },
       online: {
         label: "Online ordering settings",
-        description: "Link and QR code, hours, pausing orders",
+        ownerDescription: "Link, hours and pausing orders",
+        staffDescription: "Share the link or QR code, pause orders",
       },
       history: { label: "Bill history", description: "Closed bills, by date" },
       settings: { label: "Staff account", description: "Reset the staff password" },

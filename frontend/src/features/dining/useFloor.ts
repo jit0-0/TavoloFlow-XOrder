@@ -37,6 +37,12 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
   const session = useQuery(sessionQuery(account, selected));
 
   const [busy, setBusy] = useState(false);
+  // Session-specific feedback belongs inside the detail sheet, above the join code.
+  const [detail, setDetail] = useState<{
+    sessionId: string;
+    tone: "error" | "success" | "info";
+    text: string;
+  } | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -102,7 +108,11 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
         const result = recoveredOpen(table?.session?.id);
         if (result.kind === "active") {
           select(result.sessionId);
-          setNotice(m.foundVisit(data.joinCodeRequired));
+          setDetail({
+            sessionId: result.sessionId,
+            tone: "info",
+            text: m.foundVisit(data.joinCodeRequired),
+          });
         } else {
           select("");
           setNotice(table ? m.checkedFree : m.tableGone);
@@ -145,7 +155,11 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
       client.setQueryData(sessionKey(account, result.session.sessionId), result.session);
       if (result.joinCode && isLive())
         setCode({ sessionId: result.session.sessionId, joinCode: result.joinCode });
-      setNotice(m.opened(!!result.joinCode));
+      setDetail({
+        sessionId: result.session.sessionId,
+        tone: "success",
+        text: m.opened(!!result.joinCode),
+      });
       remember(null);
       void refresh();
     } catch (e) {
@@ -189,14 +203,14 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
     if (!op) return;
     const generation = ++codeGeneration.current;
     setBusy(true);
-    setError("");
+    setDetail(null);
     try {
       const result = await readStaffJoinCode(selected, op.signal);
       if (op.isCurrent() && generation === codeGeneration.current && isLive()) setCode(result);
     } catch (e) {
-      if (!op.isCurrent()) return;
+      if (!op.isCurrent() || generation !== codeGeneration.current) return;
       setCode(null);
-      setError(errorMessage(e, undefined, language));
+      setDetail({ sessionId: selected, tone: "error", text: errorMessage(e, undefined, language) });
       void refresh();
     } finally {
       if (op.finish()) setBusy(false);
@@ -209,6 +223,7 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
     busy,
     pending,
     notice,
+    detail: detail?.sessionId === selected ? detail : null,
     error,
     code,
     refresh,
@@ -218,7 +233,8 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
     viewCode,
     // Selecting another table starts from a clean slate.
     clearFeedback: () => {
-      setCode(null);
+      hideCode();
+      setDetail(null);
       setError("");
       setNotice("");
     },

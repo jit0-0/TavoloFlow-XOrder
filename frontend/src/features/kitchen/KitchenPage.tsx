@@ -161,10 +161,11 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
           // The category setting sits where it applies: only this view and its chime use it.
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              {m.dishSummary(
-                model.dishes.length,
-                model.dishes.reduce((sum, group) => sum + group.quantity, 0),
-              )}
+              {model.head &&
+                m.dishSummary(
+                  model.dishes.length,
+                  model.dishes.reduce((sum, group) => sum + group.quantity, 0),
+                )}
             </p>
             <Button
               variant="ghost"

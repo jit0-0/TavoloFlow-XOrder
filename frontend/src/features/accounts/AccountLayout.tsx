@@ -38,12 +38,15 @@ export function StaffLayout({ children }: { children: ReactNode }) {
       <PushProvider key={pushScope} account={account}>
         <div
           data-shell=""
-          className="flex min-h-dvh flex-col items-center px-4 pt-[max(3rem,env(safe-area-inset-top))] pb-10"
+          className="flex min-h-dvh flex-col items-center px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-10 sm:pt-[max(3rem,env(safe-area-inset-top))] short:pt-safe"
         >
           {!identifying && (
             <header className="flex flex-col items-center">
-              <BrandMark caption={accountMessages[language].brandCaption} className="mb-5" />
-              <LanguageSwitch className="mb-6" />
+              <BrandMark
+                caption={accountMessages[language].brandCaption}
+                className="mb-3 sm:mb-5"
+              />
+              <LanguageSwitch className="mb-4 sm:mb-6" />
             </header>
           )}
           <main className="w-full">{children}</main>
@@ -73,8 +76,8 @@ export function StaffLayout({ children }: { children: ReactNode }) {
 
 export function AccountCard({ children }: { children: ReactNode }) {
   return (
-    <Card className="mx-auto w-full max-w-md [--card-spacing:--spacing(6)]">
-      <CardContent className="space-y-6">{children}</CardContent>
+    <Card className="mx-auto w-full max-w-md sm:[--card-spacing:--spacing(6)]">
+      <CardContent className="space-y-4 sm:space-y-6">{children}</CardContent>
     </Card>
   );
 }

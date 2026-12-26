@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { reveal } from "@/features/menu/form-values";
 import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
   const m = onlineMessages[language];
   const { editing, headingRef, editRef, open, close } = useCardEditor(edited);
   const [draft, setDraft] = useState<WeekDraft | null>(null);
-  const [error, setError] = useState("");
+  const [errorDay, setErrorDay] = useState<number | null>(null);
   const week = draft ?? weekDraft(settings.hours);
   const parsed = weekHours(week);
   const unchanged = draft === null || (parsed.ok && sameHours(parsed.hours, settings.hours));
@@ -52,7 +53,7 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
   const [copying, setCopying] = useState<{ from: number; open: boolean; n: number } | null>(null);
   const change = (next: WeekDraft) => {
     edited();
-    setError("");
+    setErrorDay(null);
     setDraft(next);
   };
   const edit = (weekday: number, slots: WeekDraft[number]) => change({ ...week, [weekday]: slots });
@@ -60,10 +61,14 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
     event.preventDefault();
     if (busy) return;
     if (!parsed.ok) {
-      setError(m.weekProblem(m.weekdays[parsed.weekday - 1], parsed.problem));
+      const { weekday, problem } = parsed;
+      setErrorDay(weekday);
+      const index =
+        problem === "order" ? week[weekday].findIndex((slot) => slot.opens >= slot.closes) : 1;
+      reveal(document.getElementById("opens-" + weekday + "-" + index));
       return;
     }
-    setError("");
+    setErrorDay(null);
     send(
       (signal) => saveOnlineHours(parsed.hours, signal),
       () => {
@@ -74,7 +79,7 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
   }
   function cancel() {
     setDraft(null);
-    setError("");
+    setErrorDay(null);
     close();
   }
   const heading = <SettingsTitle ref={headingRef}>{m.hoursTitle}</SettingsTitle>;
@@ -113,6 +118,9 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
                       <span className="text-sm text-muted-foreground">{m.closedDay}</span>
                     )}
                   </div>
+                  {errorDay === weekday && !parsed.ok && (
+                    <Notice tone="error">{m.weekProblem(day, parsed.problem)}</Notice>
+                  )}
                   {/* One line per slot; only the first shows its labels, the others keep them
                       for screen readers. */}
                   {slots.map((slot, index) => (
@@ -218,7 +226,6 @@ export function HoursSettingsCard({ settings, busy, send, feedback, edited }: Se
               );
             })}
           </div>
-          {error && <Notice tone="error">{error}</Notice>}
           {feedback}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || unchanged}>
@@ -262,7 +269,7 @@ function TimeSelect({
   return (
     <NativeSelect
       id={id}
-      className="w-full"
+      className="w-full max-sm:[&>select]:pr-7 max-sm:[&>select]:pl-2"
       value={value}
       onChange={(event) => onChange(Number(event.target.value))}
     >

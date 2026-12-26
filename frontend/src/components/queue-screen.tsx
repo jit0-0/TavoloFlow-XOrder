@@ -5,6 +5,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { Button } from "@/components/ui/button";
 import { formatDateMinute } from "@/lib/format";
 import { staffMessages } from "@/lib/staff-messages";
+import { cn } from "@/lib/utils";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import type { useWakeLock } from "@/lib/useWakeLock";
 import type { useAlertSound } from "@/lib/useAlertSound";
@@ -20,24 +21,29 @@ function DeviceToggle({
   label,
   icon,
   pressed,
+  showLabel = false,
   onClick,
 }: {
   label: string;
   icon: ReactNode;
   pressed: boolean;
+  showLabel?: boolean;
   onClick: () => void;
 }) {
   return (
     <Button
       variant="ghost"
-      className="min-w-11 px-3 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+      className={cn(
+        "min-w-11 px-3 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground",
+        showLabel && "max-sm:max-w-20 max-sm:px-1 max-sm:text-xs",
+      )}
       aria-pressed={pressed}
       aria-label={label}
       title={label}
       onClick={onClick}
     >
       {icon}
-      <span className="hidden xl:inline">{label}</span>
+      <span className={showLabel ? undefined : "hidden xl:inline"}>{label}</span>
     </Button>
   );
 }
@@ -69,7 +75,8 @@ export function QueueScreenActions({
       {wakeLock.supported && (
         <DeviceToggle
           label={c.wakeLock}
-          icon={<Sun />}
+          icon={<Sun className="max-sm:hidden" />}
+          showLabel
           pressed={wakeLock.enabled}
           onClick={wakeLock.toggle}
         />

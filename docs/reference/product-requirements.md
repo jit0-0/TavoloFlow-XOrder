@@ -217,8 +217,9 @@ dine-in, refunds issued from the app, fiscal receipts, order printers, stock, th
 platforms, table reservations,
 membership and loyalty schemes, fixed-amount, per-customer or dine-in coupons, scheduled sales,
 all-you-can-eat rules, split bills and sales reports are outside this MVP.
-There is no shared cart, WebSocket delivery or offline business operation queue; push notifications
-are best-effort reminders of new online orders (once paid, for orders paid online) for staff devices and subscription renewals for administrator devices.
+There is no shared cart, WebSocket delivery or offline business operation queue. Push notifications
+remind staff of new online orders and administrators of subscription renewals on a best-effort basis.
+For a card order the staff notification identifies the hold. Acceptance charges the card.
 There is no QR/code rotation, device-specific grant revocation, menu publishing workflow,
 staff entry of phone takeaway orders or complete audit-event history.
 The staff and administrator areas are installable PWAs. Guests and customers use the website.

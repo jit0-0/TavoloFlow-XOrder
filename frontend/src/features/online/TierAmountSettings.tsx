@@ -60,7 +60,11 @@ export function TierAmountSettings({
   const unavailable = busy || locked || editing !== null;
   return (
     <section className="space-y-2 border-t pt-4" aria-labelledby={ids.title}>
-      <h3 id={ids.title} tabIndex={-1} className="scroll-mt-28 text-sm font-medium outline-none">
+      <h3
+        id={ids.title}
+        tabIndex={-1}
+        className="scroll-mt-[calc(var(--staff-banner-height,0px)+1rem)] text-sm font-medium outline-none"
+      >
         {m.title}
       </h3>
       {kind === "minOrderCents" && (

@@ -12,7 +12,13 @@ const stateBadges = {
 } as const;
 
 // Shared by the OWNER page and the platform pages, which use the same device language.
-export function SubscriptionStatus({ summary }: { summary: SubscriptionSummary }) {
+export function SubscriptionStatus({
+  summary,
+  ownerView = false,
+}: {
+  summary: SubscriptionSummary;
+  ownerView?: boolean;
+}) {
   const language = useStaffLanguage();
   const m = subscriptionMessages[language];
   const date = (value: string) => formatCalendarDate(value, language);
@@ -28,7 +34,7 @@ export function SubscriptionStatus({ summary }: { summary: SubscriptionSummary }
         )}
       </div>
       {summary.startsOn && (
-        <p className="text-sm leading-6">
+        <p className={ownerView ? "font-semibold leading-6" : "text-sm leading-6"}>
           {m.dates(
             periodLabel,
             date(summary.startsOn),
@@ -36,14 +42,23 @@ export function SubscriptionStatus({ summary }: { summary: SubscriptionSummary }
           )}
         </p>
       )}
-      {summary.paymentState && <p className="text-xs text-muted-foreground">{m.paymentHint}</p>}
+      {!ownerView && summary.paymentState && (
+        <p className="text-xs text-muted-foreground">{m.paymentHint}</p>
+      )}
       {summary.unpaidPeriodCount > 0 && (
         <p role="status" className="text-sm font-medium text-destructive">
           {m.unpaid(summary.unpaidPeriodCount)}
         </p>
       )}
       {summary.renewal && (
-        <p role="status" className="text-sm font-medium">
+        <p
+          role="status"
+          className={
+            ownerView
+              ? "rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning-soft-foreground"
+              : "text-sm font-medium"
+          }
+        >
           {summary.renewal.awaitingPayment
             ? m.awaitingPayment
             : summary.dueSoon

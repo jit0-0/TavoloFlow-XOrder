@@ -30,7 +30,7 @@ const zh = {
   toggle: (active: boolean, role: string) => `${active ? "禁用" : "启用"} ${role} 账号`,
   // The OWNER's staff account page.
   staffTitle: "员工账号",
-  staffDescription: (restaurant: string) => `${restaurant} · 店里所有员工设备共用这个 STAFF 账号。`,
+  staffDescription: (restaurant: string) => `${restaurant} · 所有员工设备共用此账号。`,
   refreshStaff: "刷新员工账号",
   loadingStaff: "正在读取员工账号…",
   verify: "查询原操作结果",
@@ -78,7 +78,7 @@ export const managementMessages: Record<Language, typeof zh> = {
     toggle: (active, role) => `${active ? "Disattiva" : "Attiva"} account ${role}`,
     staffTitle: "Account staff",
     staffDescription: (restaurant) =>
-      `${restaurant} · Tutti i dispositivi dello staff usano questo account STAFF.`,
+      `${restaurant} · Account condiviso da tutti i dispositivi dello staff.`,
     refreshStaff: "Aggiorna account staff",
     loadingStaff: "Caricamento dell’account staff…",
     verify: "Verifica l’esito",
@@ -121,7 +121,7 @@ export const managementMessages: Record<Language, typeof zh> = {
     reset: (role) => `Reset ${role} password`,
     toggle: (active, role) => `${active ? "Disable" : "Enable"} ${role} account`,
     staffTitle: "Staff account",
-    staffDescription: (restaurant) => `${restaurant} · Every staff device uses this STAFF account.`,
+    staffDescription: (restaurant) => `${restaurant} · All staff devices share this account.`,
     refreshStaff: "Refresh staff account",
     loadingStaff: "Loading the staff account…",
     verify: "Check the result",

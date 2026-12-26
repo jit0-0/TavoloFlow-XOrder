@@ -100,7 +100,6 @@ const zh = {
   writeUnknown: "关闭结果待确认。请核对原用餐，系统不会自动重新提交。",
   // The orders page.
   ownerOnly: "此页面仅老板可访问。",
-  toFloor: "返回桌台",
   title: "结账",
   refreshTables: "刷新列表",
   tablesError: "账单列表暂时无法更新，请恢复连接后刷新。",
@@ -234,7 +233,7 @@ export const billingMessages: Record<Language, typeof zh> = {
       PAID: "Pagato",
       EMPTY: "Chiuso vuoto",
       VOIDED: "Tutto annullato",
-      NO_SHOW: "Non ritirato o non consegnato",
+      NO_SHOW: "Mancato ritiro o consegna",
     },
     staffPlaced: "Inserito dallo staff",
     orderDishes: (amount) => `Piatti ${amount}`,
@@ -326,7 +325,6 @@ export const billingMessages: Record<Language, typeof zh> = {
     writeUnknown:
       "Chiusura da verificare: controlla la visita originale. Nulla verrà reinviato automaticamente.",
     ownerOnly: "Questa pagina è riservata al titolare.",
-    toFloor: "Torna alla sala",
     title: "Conto",
     refreshTables: "Aggiorna elenco",
     tablesError: "Impossibile aggiornare l’elenco: aggiorna quando torna la connessione.",
@@ -537,7 +535,6 @@ export const billingMessages: Record<Language, typeof zh> = {
     writeUnknown:
       "Closing to be checked: check the original visit. Nothing is resent automatically.",
     ownerOnly: "This page is for the owner only.",
-    toFloor: "Back to floor",
     title: "Bill",
     refreshTables: "Refresh list",
     tablesError: "Can’t update the list: refresh when the connection is back.",

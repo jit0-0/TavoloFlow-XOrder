@@ -143,9 +143,11 @@ dishes of, rename or delete the category the chips show. While they show all dis
 a category first.
 
 Each dish is a compact card with its photo, name, code, price and allergens, plus its category while
-the list mixes several. The sold-out switch is always one tap: beside the price for STAFF, on the
-card's action row for OWNER, with "Edit" and a "⋯" menu that deletes the dish. A write started from a
-card shows its result in that card. An empty menu offers "Add category" first, then "Add dish".
+the list mixes several. A label beside each switch shows availability. STAFF find it under the price
+and OWNER on the action row with "Edit" and a "⋯" menu that deletes the dish. The editor header
+identifies the dish, category or option group being edited, including the dish code when present.
+Menu and table writes started from a card show their result there. When saving succeeds but the
+subsequent read fails, a warning offers to refresh the list with a GET. An empty menu offers "Add category" first, then "Add dish".
 
 ## Dish order within a category
 
@@ -283,11 +285,12 @@ photo-write recovery marker; a menu reread shows the current image. The producti
 | `DELETE /api/owner/tables/{id}`        | OWNER       | 204                                 |
 
 Create/rename input is `{ "tableLabel": "8" }`; enablement is `{ "isEnabled": false }`.
-The tables page shows one compact row per table: label, dining or free badge and, for OWNER, the
-enabled switch and a "⋯" menu with QR code, rename and delete (disabled, with the reason, while a visit
-is open). "Add table" sits in the page header, and in the empty list too. Only a disabled table
-explains itself ("guests only see the menu"). STAFF see a "Disabled" badge on disabled tables and no
-actions.
+Each table row shows its label and whether there is an open visit. Only enabled tables without a
+visit show "Free". A disabled table with an open visit still shows that visit. OWNER has a labelled
+switch, a direct QR button and a "⋯" menu with rename and delete. An open visit disables deletion
+and the menu explains why. "Add table" sits in the page header and in the empty list. STAFF see
+table status only, including a "Disabled" badge. The read-only table and online ordering links wrap
+on small screens and select their full URL on focus.
 Labels are trimmed, 1–50 characters and case-sensitive unique per restaurant. Response fields are
 `id`, `tableLabel`, `isEnabled`, `qrPath` and nullable `activeSessionId`.
 

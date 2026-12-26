@@ -1,4 +1,4 @@
-import { ArrowDownUp, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDownUp, ListTree, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,14 +43,11 @@ export function CategoryMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         render={
-          <Button
-            variant="outline"
-            aria-label={m.manageCategories}
-            className="max-sm:size-11 max-sm:px-0"
-          />
+          <Button variant="outline" aria-label={m.manageCategories} className="max-sm:px-2" />
         }
       >
-        <MoreHorizontal />
+        <ListTree />
+        <span className="sm:hidden">{m.categories}</span>
         <span className="max-sm:hidden">{m.manageCategories}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-52">

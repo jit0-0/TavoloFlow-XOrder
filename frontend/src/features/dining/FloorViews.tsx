@@ -9,9 +9,8 @@ import type { CodeResult, FloorTable } from "./api";
 import { diningMessages } from "./messages";
 
 // A dining table is a white card with its waiting dishes and amount; a free one is only an outline,
-// which opens on tap. The label has the first line to itself and never breaks inside a word: a long one
-// ends in an ellipsis, with the whole label in the accessible name and the tooltip, and opening or
-// selecting the table names it in full.
+// which opens on tap. Keep suffixes visible: "Terrazza 1" and "Terrazza 2" must be distinguishable
+// before tapping the tile. Short table numbers stay large.
 export function TableTile({
   table,
   selected,
@@ -35,23 +34,33 @@ export function TableTile({
       title={table.tableLabel}
       onClick={onSelect}
       className={cn(
-        "surface surface-action flex min-h-32 min-w-0 flex-col justify-between gap-2 p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50 @md:p-3.5",
+        "surface surface-action @container/tile flex min-h-32 min-w-0 flex-col justify-between gap-2 px-2 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-75 @md:p-3.5",
         !session && "border-foreground/15 bg-transparent text-muted-foreground shadow-none",
         !session && !table.isEnabled && "border-dashed bg-muted",
         selected && "ring-2 ring-primary",
       )}
     >
       <span className="block w-full space-y-1.5">
-        <span className="block truncate text-2xl leading-tight font-bold">{table.tableLabel}</span>
+        <span
+          className={cn(
+            "block leading-tight font-bold wrap-anywhere",
+            table.tableLabel.length > 5 ? "text-base @md:text-lg" : "text-2xl",
+          )}
+        >
+          {table.tableLabel}
+        </span>
         {!!session?.newItemCount && (
-          <Badge variant="warning" className="font-semibold tabular-nums">
+          <Badge
+            variant="warning"
+            className="h-auto min-h-6 max-w-full px-1.5 font-semibold whitespace-normal tabular-nums @md:px-2.5"
+          >
             {m.waiting} {session.newItemCount}
           </Badge>
         )}
       </span>
       {session ? (
-        <span className="block">
-          <span className="block font-semibold tabular-nums @md:text-lg">
+        <span className="block w-full wrap-anywhere">
+          <span className="block text-sm font-semibold tabular-nums @min-[5.25rem]/tile:text-base @min-[6rem]/tile:text-lg">
             {formatMoney(session.totalAmountCents, language)}
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">
@@ -59,7 +68,7 @@ export function TableTile({
           </span>
         </span>
       ) : (
-        <span className="flex w-full items-center justify-between gap-2 text-sm">
+        <span className="flex w-full flex-wrap items-center justify-between gap-1 text-sm">
           {table.isEnabled ? m.freeShort : m.disabled}
           {table.isEnabled && <Plus aria-hidden="true" className="size-4 shrink-0" />}
         </span>

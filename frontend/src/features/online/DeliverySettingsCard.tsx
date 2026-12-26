@@ -377,7 +377,7 @@ function DeliveryLocation({
     <div
       id={id}
       tabIndex={id ? -1 : undefined}
-      className="scroll-mt-28 text-sm leading-6 outline-none"
+      className="scroll-mt-[calc(var(--staff-banner-height,0px)+1rem)] text-sm leading-6 outline-none"
     >
       <p className="font-medium">{m.locationLabel}</p>
       {lat !== null && lng !== null ? (

@@ -80,7 +80,9 @@ per service the restaurant offers: tables in use (dine-in, from the floor read),
 kitchen (`pendingCount` of `GET /api/staff/orders?status=NEW&limit=1`) and online requests to accept
 (online ordering, from the pending list, in the warning colour while any wait). Each tile opens its
 page and shows "–", never 0, while its number cannot be read. The management entries and the account
-card (username, language, password and sign-out) follow.
+card (username, language, password and sign-out) follow. Entry descriptions reflect the signed-in
+role. For example, STAFF can check table status while OWNER can also manage tables and QR codes.
+Saved links to owner-only pages or disabled services offer a way back to Home even in an installed app.
 
 Errors share `{ code, message, requestId, errors? }`:
 

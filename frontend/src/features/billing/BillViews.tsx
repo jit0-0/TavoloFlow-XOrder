@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
 import { RefreshButton } from "@/components/refresh-button";
@@ -307,11 +308,13 @@ function BillTotal({
 // A bill's amounts and orders, open or closed.
 export function BillDetails({
   model,
+  children,
   history = false,
   timeZone = RESTAURANT_TIME_ZONE,
   feeAction,
 }: {
   model: ReturnType<typeof useBill>;
+  children?: ReactNode;
   history?: boolean;
   timeZone?: string;
   feeAction?: FeeAction;
@@ -328,6 +331,7 @@ export function BillDetails({
       {bill && (
         <>
           <BillTotal bill={bill} timeZone={timeZone} feeAction={feeAction} />
+          {children}
           {/* Only while some orders are not loaded; the amount above always counts them all. */}
           {model.query.hasNextPage && (
             <p className="text-sm leading-6 text-muted-foreground">
