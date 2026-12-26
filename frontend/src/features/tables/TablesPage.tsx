@@ -29,6 +29,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { accountMessages } from "@/features/accounts/messages";
+import { ListSaveNotice } from "@/features/accounts/ListSaveNotice";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import { ServiceSuspendedNotice } from "@/features/dining/ServiceNotice";
 import type { CurrentAccount } from "@/features/accounts/api";
@@ -125,7 +127,8 @@ function TablesContent({ account }: { account: CurrentAccount }) {
   const owner = account.role === "OWNER";
   const [editor, setEditor] = useState<Editor | null>(null);
   const [qrId, setQrId] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState(false);
+  const notice = saved ? <ListSaveNotice query={query} messages={m} /> : null;
   // The table whose enabled switch was used last: its result shows in its own card, which may be far
   // down the page.
   const [inline, setInline] = useState<string | null>(null);
@@ -133,18 +136,17 @@ function TablesContent({ account }: { account: CurrentAccount }) {
   // Each mutation runs one request built by the table API functions.
   const mutation = useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
-    onMutate: () => setNotice(""),
+    onMutate: () => setSaved(false),
     onSuccess: async () => {
       if (!isSameAccount(client, account)) return;
       setEditor(null);
       const result = await refreshAfterWrite(client, account, options);
-      if (result === "refreshed") setNotice(m.saved);
-      else if (result === "failed") setNotice(m.refreshFailed);
+      setSaved(result !== "stale");
     },
   });
   function open(next: Editor) {
     mutation.reset();
-    setNotice("");
+    setSaved(false);
     setInline(null);
     setEditor(next);
   }
@@ -162,7 +164,7 @@ function TablesContent({ account }: { account: CurrentAccount }) {
   return (
     <div>
       <PageHeader
-        title={m.title}
+        title={owner ? m.title : accountMessages[language].nav.tables.staffLabel}
         back={{ to: "/staff", label: c.home }}
         actions={
           <>
@@ -184,8 +186,8 @@ function TablesContent({ account }: { account: CurrentAccount }) {
       />
       <div className="mb-5 space-y-3 empty:hidden">
         <ServiceSuspendedNotice account={account} />
-        {notice && inline === null && <Notice tone="success">{notice}</Notice>}
-        {(query.isError || query.fetchStatus === "paused") && (
+        {inline === null && notice}
+        {(((!saved || inline !== null) && query.isError) || query.fetchStatus === "paused") && (
           <Notice tone="error">{m.readError}</Notice>
         )}
       </div>
@@ -222,22 +224,38 @@ function TablesContent({ account }: { account: CurrentAccount }) {
                 <h2 className="min-w-0 text-lg font-semibold wrap-break-word">
                   {table.tableLabel}
                 </h2>
-                <Badge variant={table.activeSessionId ? "soft" : "outline"}>
-                  {table.activeSessionId ? m.dining : m.free}
-                </Badge>
+                {(table.isEnabled || table.activeSessionId) && (
+                  <Badge variant={table.activeSessionId ? "soft" : "outline"}>
+                    {table.activeSessionId ? m.dining : m.free}
+                  </Badge>
+                )}
                 {!owner && !table.isEnabled && <Badge variant="outline">{m.disabled}</Badge>}
               </div>
               {owner && (
                 <>
-                  <Switch
-                    aria-label={m.enable(table.tableLabel)}
-                    checked={table.isEnabled}
-                    disabled={busy || !!editor}
-                    onCheckedChange={() => {
-                      setInline(table.id);
-                      mutation.mutate(() => setTableEnabled(table.id, !table.isEnabled));
-                    }}
-                  />
+                  <label className="flex min-h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-2 py-2">
+                    <Switch
+                      aria-label={m.enable(table.tableLabel)}
+                      checked={table.isEnabled}
+                      disabled={busy || !!editor}
+                      onCheckedChange={() => {
+                        setInline(table.id);
+                        mutation.mutate(() => setTableEnabled(table.id, !table.isEnabled));
+                      }}
+                    />
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {table.isEnabled ? m.enabled : m.disabled}
+                    </span>
+                  </label>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    title={m.qr}
+                    aria-label={m.qrTitle(table.tableLabel)}
+                    onClick={() => setQrId(table.id)}
+                  >
+                    <QrCode />
+                  </Button>
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger
                       render={
@@ -251,10 +269,6 @@ function TablesContent({ account }: { account: CurrentAccount }) {
                       <MoreHorizontal />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-auto min-w-44">
-                      <DropdownMenuItem onClick={() => setQrId(table.id)}>
-                        <QrCode />
-                        {m.qr}
-                      </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={busy || !!editor}
                         onClick={() => open({ kind: "rename", table })}
@@ -282,7 +296,7 @@ function TablesContent({ account }: { account: CurrentAccount }) {
                   </DropdownMenu>
                 </>
               )}
-              {/* Enabled is the usual state; only a disabled table says what guests can still do. */}
+              {/* Show what guests can still do at a disabled table. */}
               {owner && !table.isEnabled && (
                 <p className="basis-full pb-2 text-sm text-muted-foreground">{m.disabledHint}</p>
               )}
@@ -293,7 +307,7 @@ function TablesContent({ account }: { account: CurrentAccount }) {
                       {errorMessage(mutation.error, m.unknownResult, language)}
                     </Notice>
                   ) : (
-                    notice && <Notice tone="success">{notice}</Notice>
+                    notice
                   )}
                 </div>
               )}

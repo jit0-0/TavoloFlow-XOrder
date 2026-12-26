@@ -4,10 +4,9 @@ import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import type { RestaurantTable } from "./api";
+import { MenuLinkField } from "./MenuLinkField";
 import { tableMessages } from "./messages";
 import { qrPng } from "./qr-image";
 import { isLocalOnlyUrl, publicMenuUrl } from "./qr-url";
@@ -101,10 +100,7 @@ export function TableQr({
         <LoadingState label={m.generating} />
       )}
       {url && isLocalOnlyUrl(url) && <Notice tone="warning">{m.localOnly}</Notice>}
-      <div className="space-y-2">
-        <Label htmlFor="qr-url">{m.link}</Label>
-        <Input id="qr-url" value={url} readOnly onFocus={(event) => event.target.select()} />
-      </div>
+      <MenuLinkField id="qr-url" label={m.link} url={url} />
       <div className="grid grid-cols-1 gap-2 min-[22.5rem]:grid-cols-2 max-sm:*:px-2">
         {current?.data && (
           <>

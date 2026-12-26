@@ -233,7 +233,7 @@ export const billingMessages: Record<Language, typeof zh> = {
       PAID: "Pagato",
       EMPTY: "Chiuso vuoto",
       VOIDED: "Tutto annullato",
-      NO_SHOW: "Non ritirato o non consegnato",
+      NO_SHOW: "Mancato ritiro o consegna",
     },
     staffPlaced: "Inserito dallo staff",
     orderDishes: (amount) => `Piatti ${amount}`,

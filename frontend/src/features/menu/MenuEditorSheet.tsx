@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldDescription } from "@/components/ui/field";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { displayName } from "@/lib/language";
 import { useClosingContent } from "@/lib/useClosingContent";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import {
@@ -77,11 +78,14 @@ export function MenuEditorSheet({
   // The photo section of an existing dish; it follows the live menu, unlike the form fields.
   photo: (itemId: string) => ReactNode;
 }) {
-  const m = menuMessages[useStaffLanguage()];
+  const language = useStaffLanguage();
+  const m = menuMessages[language];
   const sheetOpen = editor !== null && editor.kind !== "delete";
   // The page clears its editor as soon as a save succeeds; the sheet keeps showing that editor while
   // it slides out instead of emptying first.
   const current = useClosingContent(sheetOpen, editor);
+  const record = current && "value" in current ? current.value : undefined;
+  const name = menu && record && displayName(record, menu.defaultLanguage, language);
   return (
     <Sheet
       open={sheetOpen}
@@ -95,7 +99,17 @@ export function MenuEditorSheet({
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
         <SheetHeader className="flex-row items-center justify-between gap-3 border-b pt-[max(1rem,env(safe-area-inset-top))]">
-          <SheetTitle className="text-lg font-semibold">{editorTitle(current, m)}</SheetTitle>
+          <SheetTitle className="min-w-0 text-lg font-semibold">
+            {editorTitle(current, m)}
+            {name && (
+              <span className="line-clamp-2 text-sm font-medium wrap-break-word text-muted-foreground">
+                {current?.kind === "item" && current.value?.itemCode && (
+                  <span className="mr-1.5">{current.value.itemCode}</span>
+                )}
+                <span lang={name.language}>{name.text}</span>
+              </span>
+            )}
+          </SheetTitle>
           <SheetClose
             disabled={busy}
             render={<Button variant="ghost" size="icon" aria-label={m.cancel} className="-mr-2" />}

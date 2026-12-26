@@ -16,6 +16,7 @@ import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
 import { reveal } from "@/features/menu/form-values";
+import { MenuLinkField } from "@/features/tables/MenuLinkField";
 import { qrPng } from "@/features/tables/qr-image";
 import { isLocalOnlyUrl, publicMenuUrl } from "@/features/tables/qr-url";
 import { errorMessage, withTimeout } from "@/lib/api";
@@ -223,15 +224,7 @@ function LinkCard({ slug }: { slug: string | null }) {
           <Notice tone="error">{m.configError}</Notice>
         ) : (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="online-link">{m.link}</Label>
-              <Input
-                id="online-link"
-                value={url}
-                readOnly
-                onFocus={(event) => event.target.select()}
-              />
-            </div>
+            <MenuLinkField id="online-link" label={m.link} url={url} />
             {isLocalOnlyUrl(url) && <Notice tone="warning">{m.localOnly}</Notice>}
             {current?.failed ? (
               <Notice tone="error">{m.qrFailed}</Notice>

@@ -143,6 +143,7 @@ function FloorContent({
             <div className="flex shrink-0 items-center gap-2">
               {busy && pending?.kind === "accepting" && <Spinner />}
               <Switch
+                className="after:-inset-y-[11px]"
                 aria-labelledby="accepting-orders"
                 checked={floor.data.orderingEnabled}
                 disabled={writeLocked || floor.isError || floor.fetchStatus === "paused"}

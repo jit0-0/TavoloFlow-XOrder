@@ -103,7 +103,7 @@ export function ClosureDialog({
             </p>
           )}
           {changed && <Notice tone="error">{m.changed}</Notice>}
-          <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-card p-3 font-medium">
+          <label className="choice-row font-medium">
             <Checkbox
               ref={checkbox}
               checked={checked}

@@ -130,7 +130,7 @@ function GroupCard({
           {group.options.map((option) => {
             const optionName = displayName(option, menu.defaultLanguage, language).text;
             return (
-              <li key={option.id} className="flex items-center gap-3 py-2">
+              <li key={option.id} className="flex items-center gap-3 py-1">
                 <div className="min-w-0 flex-1">
                   <p
                     className={cn(
@@ -161,20 +161,22 @@ function GroupCard({
                     </p>
                   )}
                 </div>
-                <span
-                  className={cn(
-                    "text-xs font-medium whitespace-nowrap",
-                    option.isAvailable ? "text-success" : "text-muted-foreground",
-                  )}
-                >
-                  {option.isAvailable ? m.available : m.soldOut}
-                </span>
-                <Switch
-                  aria-label={m.optionAvailability(`${name} · ${optionName}`)}
-                  checked={option.isAvailable}
-                  disabled={disabled}
-                  onCheckedChange={() => toggle(group, option)}
-                />
+                <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <span
+                    className={cn(
+                      "text-xs font-medium whitespace-nowrap",
+                      option.isAvailable ? "text-success" : "text-muted-foreground",
+                    )}
+                  >
+                    {option.isAvailable ? m.available : m.soldOut}
+                  </span>
+                  <Switch
+                    aria-label={m.optionAvailability(`${name} · ${optionName}`)}
+                    checked={option.isAvailable}
+                    disabled={disabled}
+                    onCheckedChange={() => toggle(group, option)}
+                  />
+                </label>
               </li>
             );
           })}

@@ -185,34 +185,6 @@ export function ActiveBillPanel({
           {bill?.newItemCount ? (
             <Notice tone="warning">{m.waiting(bill.newItemCount)}</Notice>
           ) : null}
-          {kind && !closeLast && (
-            <Button
-              size="lg"
-              className="w-full"
-              disabled={!model.fresh || locked}
-              onClick={() => confirm(kind)}
-            >
-              {bill && closureTexts(language, kind, bill).button}
-            </Button>
-          )}
-          {bill && noShowAllowed(bill, account.role) && (
-            <Button
-              size="lg"
-              variant="outline"
-              className="w-full"
-              disabled={!model.fresh || locked}
-              onClick={() => confirm("NO_SHOW")}
-            >
-              {closureTexts(language, "NO_SHOW", bill).button}
-            </Button>
-          )}
-          {bill &&
-            !kind &&
-            bill.newItemCount === 0 &&
-            account.role === "STAFF" &&
-            bill.totalAmountCents > 0 && (
-              <p className="text-sm text-muted-foreground">{m.ownerCollects}</p>
-            )}
           <BillDetails
             model={model}
             feeAction={
@@ -220,7 +192,36 @@ export function ActiveBillPanel({
                 ? { disabled: !model.fresh || locked, onClick: editFee }
                 : undefined
             }
-          />
+          >
+            {kind && !closeLast && (
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={!model.fresh || locked}
+                onClick={() => confirm(kind)}
+              >
+                {bill && closureTexts(language, kind, bill).button}
+              </Button>
+            )}
+            {bill && noShowAllowed(bill, account.role) && (
+              <Button
+                size="lg"
+                variant="outline"
+                className="w-full"
+                disabled={!model.fresh || locked}
+                onClick={() => confirm("NO_SHOW")}
+              >
+                {closureTexts(language, "NO_SHOW", bill).button}
+              </Button>
+            )}
+            {bill &&
+              !kind &&
+              bill.newItemCount === 0 &&
+              account.role === "STAFF" &&
+              bill.totalAmountCents > 0 && (
+                <p className="text-sm text-muted-foreground">{m.ownerCollects}</p>
+              )}
+          </BillDetails>
           {kind && closeLast && bill && (
             <Button
               size="lg"

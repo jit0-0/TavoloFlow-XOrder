@@ -12,6 +12,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { SearchField } from "@/components/search-field";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ListSaveNotice } from "@/features/accounts/ListSaveNotice";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import { isSameAccount, refreshAfterWrite } from "@/features/accounts/queries";
 import type { CurrentAccount } from "@/features/accounts/api";
@@ -56,7 +57,8 @@ function MenuContent({ account }: { account: CurrentAccount }) {
   const [sorting, setSorting] = useState(false);
   const [tab, setTab] = useState<"dishes" | "options">("dishes");
   const [editor, setEditor] = useState<MenuEditor | null>(null);
-  const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState(false);
+  const notice = saved ? <ListSaveNotice query={query} messages={m} /> : null;
   // The control (a dish, an option group or "categories") whose write ran outside an
   // editor: its result shows beside it, since it may be far down the page.
   const [inline, setInline] = useState<string | null>(null);
@@ -64,28 +66,26 @@ function MenuContent({ account }: { account: CurrentAccount }) {
   const mutation = useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
     onMutate: () => {
-      setNotice("");
+      setSaved(false);
     },
     onSuccess: async () => {
       if (!isSameAccount(client, account)) return;
       setEditor(null);
       const result = await refreshAfterWrite(client, account, options);
-      if (result === "refreshed") setNotice(m.saved);
-      else if (result === "failed") setNotice(m.refreshFailed);
+      setSaved(result !== "stale");
     },
   });
-  const [photoNotice, setPhotoNotice] = useState<{ tone: "success" | "warning"; text: string }>();
+  const [photoSaved, setPhotoSaved] = useState(false);
   // Photo writes keep the item editor open: the section shows the refreshed photo in place.
   const imageMutation = useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
     onMutate: () => {
-      setPhotoNotice(undefined);
+      setPhotoSaved(false);
     },
     onSuccess: async () => {
       if (!isSameAccount(client, account)) return;
       const result = await refreshAfterWrite(client, account, options);
-      if (result === "refreshed") setPhotoNotice({ tone: "success", text: m.photoSaved });
-      else if (result === "failed") setPhotoNotice({ tone: "warning", text: m.refreshFailed });
+      setPhotoSaved(result !== "stale");
     },
   });
   const busy = mutation.isPending || imageMutation.isPending;
@@ -93,9 +93,9 @@ function MenuContent({ account }: { account: CurrentAccount }) {
   function open(next: MenuEditor) {
     mutation.reset();
     imageMutation.reset();
-    setNotice("");
+    setSaved(false);
     setInline(null);
-    setPhotoNotice(undefined);
+    setPhotoSaved(false);
     setEditor(next);
   }
   function writeInline(key: string, send: () => Promise<unknown>) {
@@ -106,7 +106,7 @@ function MenuContent({ account }: { account: CurrentAccount }) {
     setEditor(null);
     mutation.reset();
     imageMutation.reset();
-    setPhotoNotice(undefined);
+    setPhotoSaved(false);
   }
   const failure = (error: unknown) => (
     <Notice
@@ -130,10 +130,7 @@ function MenuContent({ account }: { account: CurrentAccount }) {
     </Notice>
   );
   const feedback = mutation.isError ? failure(mutation.error) : null;
-  const inlineResult = (key: string) =>
-    !editor && inline === key
-      ? (feedback ?? (notice && <Notice tone="success">{notice}</Notice>))
-      : null;
+  const inlineResult = (key: string) => (!editor && inline === key ? (feedback ?? notice) : null);
   const photoError = imageMutation.isError ? failure(imageMutation.error) : null;
   const menu = query.data;
   // A removed selection falls back to the full menu without discarding an open form.
@@ -171,11 +168,11 @@ function MenuContent({ account }: { account: CurrentAccount }) {
           item={item}
           busy={busy}
           error={photoError}
-          notice={photoNotice && <Notice tone={photoNotice.tone}>{photoNotice.text}</Notice>}
+          notice={photoSaved && <ListSaveNotice query={query} messages={m} saved={m.photoSaved} />}
           upload={(file) => imageMutation.mutate(() => uploadItemImage(item.id, file))}
           clear={() => {
             imageMutation.reset();
-            setPhotoNotice(undefined);
+            setPhotoSaved(false);
           }}
           remove={(done) =>
             imageMutation.mutate(() => deleteItemImage(item.id), { onSuccess: done })
@@ -192,7 +189,7 @@ function MenuContent({ account }: { account: CurrentAccount }) {
       className="gap-0"
     >
       <PageHeader
-        title={m.title}
+        title={owner ? m.title : m.staffTitle}
         back={isTab ? undefined : { to: "/staff", label: c.home }}
         tabs={
           <TabsList className="w-full lg:w-80">
@@ -210,8 +207,10 @@ function MenuContent({ account }: { account: CurrentAccount }) {
         }
       />
       <div className="mb-5 space-y-3 empty:hidden">
-        {notice && inline === null && <Notice tone="success">{notice}</Notice>}
-        {query.isError && <Notice tone="error">{m.readError}</Notice>}
+        {inline === null && notice}
+        {(!saved || inline !== null) && !photoSaved && query.isError && (
+          <Notice tone="error">{m.readError}</Notice>
+        )}
       </div>
       {!menu && query.isPending && (
         <LoadingState label={query.fetchStatus === "paused" ? m.readError : m.loading} />
