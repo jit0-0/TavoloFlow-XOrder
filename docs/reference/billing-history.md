@@ -91,7 +91,9 @@ remaining payable amount, status and immutable line snapshots with READY/cancell
 The bills list puts each session's name and its line of counts and opening time on the left (counts
 that are zero are left out) and the amount on the
 right, with the badges that need action under it: dishes still in the kitchen, "Paid online" and a
-refund. An open bill's orders follow one another without cards of their own and show only what
+refund. The bill summary and payment information appear before the closure controls, followed by
+the orders. The secondary action to close a table where nobody ordered remains at the bottom.
+An open bill's orders follow one another without cards of their own and show only what
 checkout needs: each line's quantity, name, options, remark, price and state, the state as coloured
 text (saffron to do, basil ready, muted cancelled) rather than a badge, the unit price only for several
 portions, and for a table each round's time (online
@@ -231,7 +233,8 @@ month so far. They send explicit dates counted from the restaurant's local day (
 `features/billing/state.ts`), except today, which is the page without dates. "Filters" folds the rest:
 two dates, the table and the closure reason, sent together with "Search". Its badge counts the active
 ones, with dates outside the chips counted as one, because no chip shows them. "Clear filters" keeps
-the chosen quick range. The line above the list names the range, the filters and the number of bills.
+the chosen quick range. On phones each field has its own row so the selected closure reason fits.
+The line above the list names the range, the filters and the number of bills.
 
 Parameters: `fromDate`, `toDate` (`YYYY-MM-DD`), `tableLabel`, `closeReason`, cursor and limit. Omit both
 dates to use the restaurant's local today from TimeProvider; explicit dates must be paired. Both dates

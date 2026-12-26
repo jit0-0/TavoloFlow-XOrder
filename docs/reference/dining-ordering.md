@@ -82,12 +82,12 @@ that QR ordering is paused and staff take the orders.
 
 The Floor header shows when the page last read the server (`SyncStatus`) and, above the tiles, the
 number of tables in use, free tables and dishes waiting in the kitchen. An open table is a white card
-and a free table only an outline, so the tables in use stand out. Each tile puts the table label alone
-on its first line, cut with an ellipsis when it does not fit (the full label is in the tile's accessible
-name and tooltip, and in the opening confirmation and detail titles). An open table shows the count of
+and a free table only an outline, so the tables in use stand out. Each tile starts with the full table label,
+wrapping long names so the final table number stays visible. An open table shows the count of
 dishes still in the kitchen under its label, then the amount and its opening time; a free table shows
 "Free" with the plus sign. With join codes on, the detail of an open table offers "Show join code",
-which opens the code in large type, ready to read out. A just-opened table's detail offers "Close
+which opens the code in large type, ready to read out. Opening a table, recovering its active visit
+and failing to read the code all give feedback inside the selected visit. A just-opened table offers "Close
 empty table" as an outlined button below the empty bill, so taking the order stays the one primary
 action.
 

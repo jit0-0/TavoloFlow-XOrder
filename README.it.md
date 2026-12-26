@@ -82,9 +82,9 @@ cucina, pass e conto.
 
 ![Menu, scheda del piatto e carrello su un telefono](docs/images/guest-it.webp)
 
-**Un ordine online dall'inizio alla fine** (circa 25 secondi): un cliente apre il link del ristorante,
-calcola il costo di consegna alla cassa e invia l'ordine. Lo staff lo accetta scegliendo l'orario
-previsto per la consegna, poi cucina, pass e conto.
+**Un ordine online dall'inizio alla fine** (circa 25 secondi). Un cliente apre il link del ristorante,
+inserisce l'indirizzo e invia l'ordine. In questo esempio lo staff sceglie la tariffa e l'orario
+previsto per la consegna. L'ordine passa poi in cucina, al pass e infine al conto.
 
 ![Una consegna online: il cliente ordina, lo staff accetta, cucina, pass e conto](docs/images/walkthrough-online-it.webp)
 
