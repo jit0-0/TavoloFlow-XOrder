@@ -156,8 +156,8 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Lock-screen push. The server sends only the order number, the device's interface language, for an
-// order paid online paid: true, and for a scheduled pickup its time ({ number, language, paid?,
+// Lock-screen push. The server sends only the order number, the device's interface language, for a
+// card hold paid: true, and for a scheduled pickup its time ({ number, language, paid?,
 // pickupAt? }); like the offline page, the text lives here because a worker cannot load the app's
 // messages. A booking names its pickup day and time, since it may arrive hours or days before.
 const pushMessages = {
@@ -165,21 +165,21 @@ const pushMessages = {
     title: "新线上订单",
     booking: "新预约",
     pickup: (when) => ` · ${when} 自取`,
-    paid: "（已付款）",
+    cardHold: "（已预授权）",
     body: "点按查看并接单",
   },
   it: {
     title: "Nuovo ordine online",
     booking: "Nuova prenotazione",
     pickup: (when) => ` · ritiro ${when}`,
-    paid: " (pagato)",
+    cardHold: " (preautorizzazione)",
     body: "Tocca per vederlo e accettarlo",
   },
   en: {
     title: "New online order",
     booking: "New booking",
     pickup: (when) => ` · pickup ${when}`,
-    paid: " (paid)",
+    cardHold: " (card hold)",
     body: "Tap to review and accept",
   },
 };
@@ -216,7 +216,7 @@ self.addEventListener("push", (event) => {
   const title =
     (number ? `${name} #${number}` : name) +
     (pickup ? copy.pickup(pickup) : "") +
-    (payload.paid === true ? copy.paid : "");
+    (payload.paid === true ? copy.cardHold : "");
   // Browsers require a visible notification for every push, so a broken payload still shows one.
   // Each order has its own tag and sound; opening the online orders page clears them.
   event.waitUntil(

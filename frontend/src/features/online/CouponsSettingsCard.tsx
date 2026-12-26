@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { reveal } from "@/features/menu/form-values";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import { createCoupon, deleteCoupon } from "./api";
@@ -46,7 +47,11 @@ export function CouponsSettingsCard({ settings, busy, send, feedback, edited }: 
     const checked = couponInput({ ...draft, validUntil: date.value }, date.validity.badInput);
     setDateBadInput(date.validity.badInput);
     setTried(true);
-    if (!checked.ok) return;
+    if (!checked.ok) {
+      const first = checked.problems[0];
+      reveal(first === "date" ? date : document.getElementById("coupon-" + first));
+      return;
+    }
     const input = checked.input;
     send(
       (signal) => createCoupon(input, signal),

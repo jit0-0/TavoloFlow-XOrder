@@ -68,10 +68,10 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
       </div>
       <section aria-labelledby="online-pending" className="mt-4 space-y-3">
         <h2 id="online-pending" className="text-lg font-semibold">
-          {m.pendingTitle(page?.items.length ?? 0)}
+          {m.pendingTitle(page?.items.length ?? null)}
         </h2>
         {!page && model.pending.isPending && <LoadingState label={m.loading} />}
-        {page && page.items.length === 0 && (
+        {page && page.items.length === 0 && model.active.data && active.length === 0 && (
           <EmptyState icon={ShoppingBag} title={m.noPending} description={m.noPendingHint} />
         )}
         {page?.items.map((request) => (
@@ -88,10 +88,11 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
           />
         ))}
       </section>
-      <section aria-labelledby="online-active" className="mt-8 space-y-3">
+      <section aria-labelledby="online-active" className="mt-5 space-y-3">
         <h2 id="online-active" className="text-lg font-semibold">
-          {m.activeTitle(active.length)}
+          {m.activeTitle(model.active.data ? active.length : null)}
         </h2>
+        {!model.active.data && model.active.isPending && page && <LoadingState label={m.loading} />}
         {model.active.data && active.length === 0 && (
           <p className="text-sm leading-6 text-muted-foreground">
             {m.noActive} · {m.noActiveHint}

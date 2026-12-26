@@ -15,6 +15,7 @@ import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
+import { reveal } from "@/features/menu/form-values";
 import { qrPng } from "@/features/tables/qr-image";
 import { isLocalOnlyUrl, publicMenuUrl } from "@/features/tables/qr-url";
 import { errorMessage, withTimeout } from "@/lib/api";
@@ -100,7 +101,16 @@ function StatusCard({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SettingsTitle>{m.statusTitle}</SettingsTitle>
-          <Badge variant={open ? "success" : "outline"} className="whitespace-nowrap">
+          <Badge
+            variant={
+              open
+                ? "success"
+                : settings.status === "PAUSED" || settings.status === "BUSY"
+                  ? "warning"
+                  : "outline"
+            }
+            className="whitespace-nowrap"
+          >
             {label}
           </Badge>
         </div>
@@ -282,6 +292,7 @@ function PhoneCard({ settings, busy, send, feedback, edited }: SettingsCardProps
     const phone = blank ? null : normalizePhone(value);
     if (!blank && phone === null) {
       setError(m.phoneInvalid);
+      reveal(document.getElementById("online-phone"));
       return;
     }
     setError("");
@@ -313,6 +324,7 @@ function PhoneCard({ settings, busy, send, feedback, edited }: SettingsCardProps
               aria-invalid={!!error}
               onChange={(event) => {
                 edited();
+                setError("");
                 setDraft(event.target.value);
               }}
             />
@@ -364,7 +376,11 @@ function JumpLinks() {
 // The card a jump lands on: focusable, and kept clear of the pending-orders banner at the top.
 function JumpTarget({ card, children }: { card: JumpCard; children: ReactNode }) {
   return (
-    <div id={jumpId(card)} tabIndex={-1} className="scroll-mt-28 outline-none">
+    <div
+      id={jumpId(card)}
+      tabIndex={-1}
+      className="scroll-mt-[calc(var(--staff-banner-height,0px)+1rem)] outline-none"
+    >
       {children}
     </div>
   );
@@ -457,7 +473,7 @@ function OnlineSettingsContent({ account }: { account: CurrentAccount }) {
       {!settings ? (
         query.isPending && <LoadingState label={m.loading} />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4 [&_:is(input,select,textarea)]:scroll-mt-[var(--staff-banner-height,0px)] [&_:is(input,select,textarea)]:scroll-mb-(--staff-bottom-bar-height)">
           {owner && <JumpLinks />}
           <StatusCard settings={settings} owner={owner} {...cardProps("status")} />
           <LinkCard slug={settings.slug} />

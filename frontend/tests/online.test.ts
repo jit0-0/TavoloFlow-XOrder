@@ -197,7 +197,29 @@ test("invalid days name the weekday and the problem", () => {
   );
 });
 
-test("the banner counts waiting and paid requests and warns once the cap stops new orders", () => {
+test("unread order counts differ from a confirmed empty list in every staff language", () => {
+  for (const m of Object.values(onlineOrdersMessages)) {
+    for (const title of [m.pendingTitle, m.activeTitle]) {
+      assert.match(title(null), /–$/);
+      assert.match(title(0), /0$/);
+    }
+  }
+});
+
+test("waiting cards and the banner identify an authorization, not a captured payment", () => {
+  for (const [language, label, banner] of [
+    ["zh", "已预授权", "2 单已预授权"],
+    ["it", "Preautorizzato", "2 preautorizzati"],
+    ["en", "Card hold", "2 card holds"],
+  ] as const) {
+    const m = onlineOrdersMessages[language];
+    assert.equal(m.cardHold, label);
+    assert.equal(m.bannerHolds(2), banner);
+    assert.notEqual(m.heldAmount("€ 20"), m.paidOnline("€ 20"));
+  }
+});
+
+test("the banner counts waiting requests and card holds and warns once the cap stops new orders", () => {
   const requests = (count: number, paid = 0) =>
     Array.from({ length: count }, (_, i) => ({ paid: i < paid }));
   assert.equal(pendingBanner([]), null);

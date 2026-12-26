@@ -31,7 +31,7 @@ function measureBanner(banner: HTMLDivElement | null) {
 }
 
 // One line above every staff page while online requests wait, ringing until someone accepts or rejects
-// them, twice over while one of them is paid. It has no mute and no device switch, and the kitchen's
+// them, twice over while any has a card hold. It has no mute and no device switch, and the kitchen's
 // sound switch does not touch it; only a visible, online page polls and rings. It stays mounted at
 // zero, so the first tap anywhere already unlocks the browser's audio before an order arrives.
 export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
@@ -74,24 +74,23 @@ export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
       role="status"
       className="sticky top-0 z-30 -mx-4 -mt-[max(1.25rem,env(safe-area-inset-top))] mb-4 bg-warning px-4 pt-safe text-warning-foreground shadow-xs sm:-mx-6 sm:px-6 md:-mt-8 lg:-mx-8 lg:px-8"
     >
-      <div className="mx-auto flex max-w-6xl items-center gap-3 py-1.5">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 py-1.5 sm:gap-3">
         <BellRing className="size-5 shrink-0" aria-hidden />
-        {/* Wraps rather than truncating, so the count and what it means always show. */}
-        <p className="min-w-0 flex-1 font-semibold">
-          {banner.full ? m.bannerFull(count) : m.banner(count)}
-        </p>
-        {/* A pill of its own: green text on the saffron bar would lack contrast. */}
-        {banner.paid > 0 && (
-          <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-success-foreground">
-            {m.bannerPaid(banner.paid)}
-          </span>
-        )}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="font-semibold">{m.banner(count)}</p>
+          {banner.paid > 0 && (
+            <span className="rounded-full bg-card px-2.5 py-0.5 text-sm font-medium text-card-foreground">
+              {m.bannerHolds(banner.paid)}
+            </span>
+          )}
+        </div>
         {!onOrdersPage && (
           <Link to="/staff/online" className={buttonVariants({ variant: "outline" })}>
             {m.view}
           </Link>
         )}
       </div>
+      {banner.full && <p className="mx-auto max-w-6xl pb-2 text-sm font-medium">{m.bannerFull}</p>}
       {/* Hidden while the page itself asks for the same tap (kitchen and pass, QueueDeviceNotices):
           one tap unlocks both. With that page's own sound off it asks nothing, so this line stays. */}
       {(soundBlocked || soundUnsupported) && (

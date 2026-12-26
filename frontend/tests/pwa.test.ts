@@ -284,11 +284,11 @@ test("a push shows the order number in the device's language, one notification p
   }
 });
 
-test("an order paid online says so in its title, with the same tag as any other order", async () => {
+test("a card hold is labelled as such in the title, with the same tag as any other order", async () => {
   const expected = {
-    zh: "新线上订单 #7（已付款）",
-    it: "Nuovo ordine online #7 (pagato)",
-    en: "New online order #7 (paid)",
+    zh: "新线上订单 #7（已预授权）",
+    it: "Nuovo ordine online #7 (preautorizzazione)",
+    en: "New online order #7 (card hold)",
   };
   for (const [language, title] of Object.entries(expected)) {
     const worker = pushWorker();
@@ -296,7 +296,7 @@ test("an order paid online says so in its title, with the same tag as any other 
     assert.equal(worker.shown[0].title, title);
     assert.equal(worker.shown[0].options.tag, "online-order-7");
   }
-  // Only a real true marks it paid.
+  // Only a real true marks a hold.
   for (const paid of [false, "true", 1, null]) {
     const worker = pushWorker();
     await worker.push(payload({ number: 7, language: "en", paid }));
@@ -308,12 +308,12 @@ test("a booking names its pickup day and time in the restaurant's time zone", as
   // Saturday 12:30 in Rome.
   const pickupAt = "2026-11-21T11:30:00Z";
   const expected = {
-    zh: ["新预约 #12 · 周六 12:30 自取", "新预约 #12 · 周六 12:30 自取（已付款）"],
+    zh: ["新预约 #12 · 周六 12:30 自取", "新预约 #12 · 周六 12:30 自取（已预授权）"],
     it: [
       "Nuova prenotazione #12 · ritiro sab 12:30",
-      "Nuova prenotazione #12 · ritiro sab 12:30 (pagato)",
+      "Nuova prenotazione #12 · ritiro sab 12:30 (preautorizzazione)",
     ],
-    en: ["New booking #12 · pickup Sat 12:30", "New booking #12 · pickup Sat 12:30 (paid)"],
+    en: ["New booking #12 · pickup Sat 12:30", "New booking #12 · pickup Sat 12:30 (card hold)"],
   };
   for (const [language, [offline, paid]] of Object.entries(expected)) {
     for (const [title, isPaid] of [

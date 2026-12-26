@@ -58,7 +58,7 @@ function RequestHeader({
         <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-bold">
           <span className="tabular-nums">#{request.number}</span>
           <Badge variant="secondary">{m.fulfillment[request.fulfillment]}</Badge>
-          {request.paid && <Badge variant="success">{m.paid}</Badge>}
+          {request.paid && <Badge variant="outline">{m.cardHold}</Badge>}
         </h3>
         {showsCountdown(times.remainingSeconds) ? (
           <div className="ml-auto max-w-full text-right text-sm">
@@ -138,28 +138,23 @@ function RequestLines({ request }: { request: OnlinePendingRequest }) {
         })}
       </ul>
       <div className="space-y-1 text-right tabular-nums">
-        <p className="font-semibold">
-          {m.subtotal(formatMoney(request.itemsTotalCents, language))}
-        </p>
-        {request.coupon && (
-          <>
-            <p className="text-sm wrap-break-word">
-              {m.coupon(
-                request.coupon.code,
-                request.coupon.percentOff,
-                formatMoney(request.coupon.discountCents, language),
-              )}
-            </p>
-            {request.fulfillment === "PICKUP" && request.heldCents === null && (
-              <p className="font-semibold">
-                {m.toCollect(formatMoney(discountedTotal(request), language))}
-              </p>
-            )}
-          </>
+        {(request.fulfillment === "DELIVERY" || request.coupon) && (
+          <p className="text-sm">{m.subtotal(formatMoney(request.itemsTotalCents, language))}</p>
         )}
-        {request.heldCents !== null && (
-          <p className="font-semibold text-success">
-            {m.heldAmount(formatMoney(request.heldCents, language))}
+        {request.coupon && (
+          <p className="text-sm wrap-break-word">
+            {m.coupon(
+              request.coupon.code,
+              request.coupon.percentOff,
+              formatMoney(request.coupon.discountCents, language),
+            )}
+          </p>
+        )}
+        {request.fulfillment === "PICKUP" && (
+          <p className="font-semibold">
+            {request.heldCents !== null
+              ? m.heldAmount(formatMoney(request.heldCents, language))
+              : m.toCollect(formatMoney(discountedTotal(request), language))}
           </p>
         )}
       </div>
@@ -197,7 +192,6 @@ function DeliveryTerms({
       ? { lat: delivery.originLat, lng: delivery.originLng }
       : null;
   const quoted = request.deliveryFeeCents;
-  const discount = request.coupon?.discountCents ?? 0;
   const due = discountedTotal(request);
   const tierLabelId = `delivery-tier-${request.id}`;
   return (
@@ -265,18 +259,14 @@ function DeliveryTerms({
       )}
       {fee !== null && !amountTooLarge && (
         <p className="rounded-xl bg-secondary px-3 py-2 text-sm font-semibold tabular-nums">
-          {request.coupon
-            ? m.deliveryTotalWithCoupon(
-                amount(request.itemsTotalCents, language),
-                amount(discount, language),
-                amount(fee, language),
-                amount(due + fee, language),
-              )
-            : m.deliveryTotal(
-                amount(request.itemsTotalCents, language),
-                amount(fee, language),
-                amount(request.itemsTotalCents + fee, language),
-              )}
+          {request.heldCents !== null
+            ? m.heldAmount(amount(request.heldCents, language))
+            : m.toCollect(amount(due + fee, language))}
+          {quoted === null && (
+            <span className="block font-normal text-muted-foreground">
+              {m.feeIncluded(amount(fee, language))}
+            </span>
+          )}
         </p>
       )}
       {/* Without a quote the customer could only be held to the lowest band's minimum; the
