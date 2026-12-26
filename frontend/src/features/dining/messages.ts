@@ -14,7 +14,6 @@ const zh = {
   pending: (kind: "accepting" | "open") =>
     `${kind === "accepting" ? "接单设置结果待确认" : "开桌结果待确认"}，核对完成前暂停新的操作。`,
   accepting: "顾客扫码点餐",
-  acceptingOn: "已开启：顾客可以扫码下单。",
   acceptingOff: "扫码点餐已暂停，由服务员代点。",
   pauseTitle: "暂停扫码点餐",
   pauseHint: "暂停后，所有桌的顾客都不能扫码下单（仍可看菜单），服务员仍可代客点餐。忙完记得打开。",
@@ -77,7 +76,6 @@ export const diningMessages: Record<Language, typeof zh> = {
     pending: (kind) =>
       `${kind === "accepting" ? "Impostazione degli ordini" : "Apertura del tavolo"} da verificare: altre operazioni sospese fino alla verifica.`,
     accepting: "Ordini dei clienti via QR",
-    acceptingOn: "Attivi: i clienti ordinano scansionando il QR.",
     acceptingOff: "Ordini via QR in pausa: li prende lo staff.",
     pauseTitle: "Pausa agli ordini via QR",
     pauseHint:
@@ -138,7 +136,6 @@ export const diningMessages: Record<Language, typeof zh> = {
     pending: (kind) =>
       `${kind === "accepting" ? "Ordering setting" : "Table opening"} to be checked: other actions are paused until then.`,
     accepting: "Guest QR ordering",
-    acceptingOn: "On: guests order by scanning the QR code.",
     acceptingOff: "QR ordering paused: staff take the orders.",
     pauseTitle: "Pause QR ordering",
     pauseHint:

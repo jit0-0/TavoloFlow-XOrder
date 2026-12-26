@@ -15,11 +15,11 @@ import { displayName } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { sessionDetail, sessionTitle } from "@/lib/session-label";
 import { SessionName } from "@/components/session-name";
-import { staffMessages } from "@/lib/staff-messages";
+import { formatQueueWait, staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { KitchenOrder } from "./api";
-import { formatKitchenOrderTime, formatKitchenWait, kitchenMessages } from "./messages";
+import { formatKitchenOrderTime, kitchenMessages } from "./messages";
 import { waitLevel, type DishGroup } from "./state";
 
 // What a card needs from the page to act on one of its lines.
@@ -51,6 +51,7 @@ function LineActions({
   return (
     <>
       <Button
+        aria-description={label + " ×" + line.quantity}
         variant="success"
         className="flex-1 font-semibold"
         disabled={locked}
@@ -110,7 +111,7 @@ export function DishCard({ group, controls }: { group: DishGroup; controls: Line
               )}
               {name.text}
             </h2>
-            <WaitTime level={level}>{formatKitchenWait(minutes, language)}</WaitTime>
+            <WaitTime level={level}>{formatQueueWait(minutes, language)}</WaitTime>
           </div>
           <span className="shrink-0 text-3xl leading-none font-bold tabular-nums">
             ×{group.quantity}
@@ -119,22 +120,22 @@ export function DishCard({ group, controls }: { group: DishGroup; controls: Line
       }
     >
       <ul className="divide-y">
-        {group.lines.map(({ order, line }) => (
+        {group.lines.map(({ order, line }, index) => (
           <li key={line.id} className="space-y-2 px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-lg leading-snug font-bold wrap-break-word">
                   {sessionTitle(order, language)} ×{line.quantity}
                 </p>
-                <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground tabular-nums">
+                <p className="flex flex-wrap gap-x-2 text-sm text-muted-foreground tabular-nums empty:hidden">
                   {/* The header already shows the longest wait, which is the first line's. */}
-                  {group.lines.length > 1 && (
+                  {index > 0 && (
                     <span className="min-w-0 wrap-break-word">
-                      {formatKitchenWait(waitedMinutes(controls.now, order), language)}
+                      {formatQueueWait(waitedMinutes(controls.now, order), language)}
                     </span>
                   )}
                   {order.online && !order.online.requestedPickupAt && (
-                    <span className="whitespace-nowrap">
+                    <span className="min-w-0 wrap-break-word">
                       {m.estimated(formatTime(order.online.estimatedAt, language))}
                     </span>
                   )}
@@ -201,7 +202,7 @@ export function OrderTicket({
               <SessionName session={order} />
             </h2>
             {order.status === "NEW" ? (
-              <WaitTime level={level}>{formatKitchenWait(minutes, language)}</WaitTime>
+              <WaitTime level={level}>{formatQueueWait(minutes, language)}</WaitTime>
             ) : (
               <Badge variant={cancelled ? "outline" : "success"}>
                 {cancelled ? m.allCancelled : m.processed}
@@ -284,7 +285,12 @@ export function OrderTicket({
                 ))}
               {line.status === "NEW" && (
                 <div className="-mr-2 flex gap-1">
-                  <LineActions order={order} line={line} label={name.text} controls={controls} />
+                  <LineActions
+                    order={order}
+                    line={line}
+                    label={sessionTitle(order, language) + " · " + name.text}
+                    controls={controls}
+                  />
                 </div>
               )}
             </li>

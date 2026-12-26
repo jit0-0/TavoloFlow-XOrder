@@ -16,6 +16,9 @@ const zh = {
   soundOn: "开启声音",
   soundBlocked: "浏览器要求先点按一次页面才能播放提醒声。点按页面任意位置即可开启。",
   soundUnsupported: "此浏览器不支持声音提醒；页面仍会正常更新。",
+  waitMinutes: (minutes: number, compact = false) => `${minutes} ${compact ? "分" : "分钟"}`,
+  waitHours: (hours: number) => `${hours} 小时`,
+  waitDays: (days: number) => `${days} 天`,
   wakeLock: "屏幕常亮",
   wakeLockFailed: "未能保持屏幕常亮（浏览器拒绝或处于省电模式），可点按「屏幕常亮」重试。",
   synced: (time: string) => `已同步 ${time}`,
@@ -47,6 +50,9 @@ export const staffMessages: Record<Language, typeof zh> = {
     soundBlocked:
       "Il browser richiede un tocco sulla pagina prima di riprodurre i suoni. Tocca un punto qualsiasi.",
     soundUnsupported: "Questo browser non riproduce i suoni; la pagina si aggiorna comunque.",
+    waitMinutes: (minutes) => `${minutes} min`,
+    waitHours: (hours) => `${hours} h`,
+    waitDays: (days) => `${days} ${days === 1 ? "g" : "gg"}`,
     wakeLock: "Schermo acceso",
     wakeLockFailed:
       "Impossibile tenere lo schermo acceso (rifiutato dal browser o risparmio energetico). Tocca «Schermo acceso» per riprovare.",
@@ -76,6 +82,9 @@ export const staffMessages: Record<Language, typeof zh> = {
     soundOn: "Turn on sounds",
     soundBlocked: "The browser needs one tap on the page before it plays sounds. Tap anywhere.",
     soundUnsupported: "This browser can’t play sounds; the page still updates.",
+    waitMinutes: (minutes) => `${minutes} min`,
+    waitHours: (hours) => `${hours} h`,
+    waitDays: (days) => `${days} d`,
     wakeLock: "Screen on",
     wakeLockFailed:
       "Couldn’t keep the screen on (blocked by the browser or power saving). Tap “Screen on” to retry.",
@@ -91,3 +100,22 @@ export const staffMessages: Record<Language, typeof zh> = {
       "The platform turns this service on per restaurant. To use it, contact the platform administrator.",
   },
 };
+
+export function formatQueueWait(minutes: number, language: Language) {
+  const m = staffMessages[language];
+  if (minutes < 60) return m.waitMinutes(minutes);
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const remainingMinutes = minutes % 60;
+    return remainingMinutes === 0
+      ? m.waitHours(hours)
+      : `${m.waitHours(hours)} ${m.waitMinutes(remainingMinutes, true)}`;
+  }
+
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours === 0
+    ? m.waitDays(days)
+    : `${m.waitDays(days)} ${m.waitHours(remainingHours)}`;
+}

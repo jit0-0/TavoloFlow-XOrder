@@ -24,6 +24,7 @@ import type { FloorTable } from "./api";
 import { JoinCode, TableTile } from "./FloorViews";
 import { diningMessages } from "./messages";
 import { StaffOrderPanel } from "./StaffOrderPanel";
+import { tableMessages } from "@/features/tables/messages";
 import { staffOrderMessages } from "./staff-order-messages";
 import { useFloor } from "./useFloor";
 
@@ -107,7 +108,7 @@ function FloorContent({
       <div className="mb-5 space-y-3 empty:hidden">
         {floor.data?.serviceStatus === "SUSPENDED" && <Notice tone="warning">{m.suspended}</Notice>}
         {model.notice && <Notice>{model.notice}</Notice>}
-        {(model.error || floor.isError || session.isError || floor.fetchStatus === "paused") && (
+        {(model.error || floor.isError || floor.fetchStatus === "paused") && (
           <Notice tone="error">{model.error || m.readError}</Notice>
         )}
         {pending && (
@@ -127,7 +128,7 @@ function FloorContent({
         {floor.data && (
           <div
             className={cn(
-              "surface flex items-center justify-between gap-4 px-4 py-3",
+              "surface flex items-center justify-between gap-4 px-4 py-2.5",
               !floor.data.orderingEnabled && "border-warning/60 bg-warning-soft",
             )}
           >
@@ -135,14 +136,9 @@ function FloorContent({
               <p id="accepting-orders" className="font-semibold">
                 {m.accepting}
               </p>
-              <p
-                className={cn(
-                  "text-sm leading-5",
-                  floor.data.orderingEnabled ? "text-muted-foreground" : "font-semibold",
-                )}
-              >
-                {floor.data.orderingEnabled ? m.acceptingOn : m.acceptingOff}
-              </p>
+              {!floor.data.orderingEnabled && (
+                <p className="text-sm leading-5 text-warning-soft-foreground">{m.acceptingOff}</p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {busy && pending?.kind === "accepting" && <Spinner />}
@@ -178,6 +174,9 @@ function FloorContent({
             />
           ) : (
             <div className="space-y-4">
+              {model.detail && session.data?.status !== "CLOSED" && (
+                <Notice tone={model.detail.tone}>{model.detail.text}</Notice>
+              )}
               {session.data?.status === "ACTIVE" && (floor.data?.joinCodeRequired ?? true) && (
                 <JoinCode
                   sessionId={session.data.sessionId}
@@ -218,11 +217,15 @@ function FloorContent({
           <EmptyState
             icon={LayoutGrid}
             title={m.noTables}
-            description={m.noTablesHint}
+            description={
+              account.role === "OWNER" ? m.noTablesHint : tableMessages[language].staffEmpty
+            }
             action={
-              <Link to="/staff/tables" className={buttonVariants({ variant: "outline" })}>
-                {m.tablesLink}
-              </Link>
+              account.role === "OWNER" && (
+                <Link to="/staff/tables" className={buttonVariants({ variant: "outline" })}>
+                  {m.tablesLink}
+                </Link>
+              )
             }
           />
         )}
@@ -236,7 +239,7 @@ function FloorContent({
                 </div>
               ))}
             </dl>
-            <div className="grid grid-cols-3 gap-3 @md:grid-cols-4 @2xl:grid-cols-5 @4xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 @min-[20.25rem]:grid-cols-3 @md:grid-cols-4 @2xl:grid-cols-5 @4xl:grid-cols-6">
               {tables.map((table) => (
                 <TableTile
                   key={table.id}
