@@ -1,3 +1,4 @@
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -5,6 +6,7 @@ import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
 import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
+import { accountMessages } from "@/features/accounts/messages";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { Button } from "@/components/ui/button";
@@ -79,7 +81,11 @@ function StaffSettings({ owner }: { owner: CurrentAccount }) {
             {m.verify}
           </Button>
         )}
-        <TemporaryPasswords credentials={actions.secrets} close={actions.clearSecrets} />
+        <TemporaryPasswords
+          staffLabel={accountMessages[language].staff}
+          credentials={actions.secrets}
+          close={actions.clearSecrets}
+        />
       </div>
       <ConfirmDialog
         open={!!confirmation}
@@ -103,7 +109,7 @@ export function StaffSettingsPage() {
         owner.role === "OWNER" ? (
           <StaffSettings key={`${owner.restaurantId}:${owner.userId}`} owner={owner} />
         ) : (
-          <Notice tone="warning">{m.ownerOnly}</Notice>
+          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

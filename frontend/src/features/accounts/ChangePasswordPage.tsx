@@ -70,9 +70,8 @@ function PasswordForm({ account }: { account: CurrentAccount }) {
     <>
       <AccountCardHeader
         title={account.mustChangePassword ? m.firstChangeTitle : m.changeTitle}
-        description={account.mustChangePassword ? undefined : m.changeDescription}
+        description={account.mustChangePassword ? m.firstChangeDescription : m.changeDescription}
       />
-      {account.mustChangePassword && <Notice>{m.firstChangeDescription}</Notice>}
       <form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending}>
         <input
           type="text"

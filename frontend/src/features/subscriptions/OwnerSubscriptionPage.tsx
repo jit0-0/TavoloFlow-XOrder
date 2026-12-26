@@ -1,3 +1,4 @@
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { CalendarClock } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { LoadingState } from "@/components/loading-state";
@@ -44,7 +45,7 @@ function OwnerSubscription({ account }: { account: CurrentAccount }) {
         {summary && (
           <Card>
             <CardContent className="space-y-4">
-              <SubscriptionStatus summary={summary} />
+              <SubscriptionStatus summary={summary} ownerView />
               <dl className="grid gap-x-4 gap-y-2 border-t pt-4 text-sm sm:grid-cols-[10rem_1fr]">
                 <dt className="text-muted-foreground">{m.defaultFee}</dt>
                 <dd className="font-medium">
@@ -58,11 +59,7 @@ function OwnerSubscription({ account }: { account: CurrentAccount }) {
                 </dd>
               </dl>
               <p className="text-sm text-muted-foreground">{m.collectedOffline}</p>
-              {detail.stale && (
-                <p role="status" className="text-sm">
-                  {m.stale}
-                </p>
-              )}
+              {detail.stale && <Notice tone="warning">{m.stale}</Notice>}
             </CardContent>
           </Card>
         )}
@@ -85,7 +82,7 @@ export function OwnerSubscriptionPage() {
         account.role === "OWNER" ? (
           <OwnerSubscription key={`${account.restaurantId}:${account.userId}`} account={account} />
         ) : (
-          <Notice tone="warning">{m.ownerOnly}</Notice>
+          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

@@ -379,7 +379,7 @@ export function TablesPage() {
         account.services.dineIn ? (
           <TablesContent key={account.userId} account={account} />
         ) : (
-          <ServiceNotOffered messages={tableMessages} backToHome />
+          <ServiceNotOffered messages={tableMessages} />
         )
       }
     </AuthBoundary>

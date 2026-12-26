@@ -260,7 +260,7 @@ export function PassPage() {
         account.services.dineIn ? (
           <PassContent key={`${account.restaurantId}:${account.userId}`} account={account} />
         ) : (
-          <ServiceNotOffered messages={passMessages} backToHome />
+          <ServiceNotOffered messages={passMessages} />
         )
       }
     </AuthBoundary>

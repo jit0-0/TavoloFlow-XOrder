@@ -136,7 +136,7 @@ export function OnlineOrdersPage() {
             account={account}
           />
         ) : (
-          <ServiceNotOffered messages={onlineOrdersMessages} backToHome />
+          <ServiceNotOffered messages={onlineOrdersMessages} />
         )
       }
     </AuthBoundary>

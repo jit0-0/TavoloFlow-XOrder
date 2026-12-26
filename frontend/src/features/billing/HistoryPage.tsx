@@ -1,3 +1,4 @@
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { History, SlidersHorizontal } from "lucide-react";
@@ -39,7 +40,6 @@ import {
   type HistorySearch,
 } from "./state";
 import { HistoricalBill } from "./BillViews";
-import { OwnerOnlyNotice } from "./OwnerOnlyNotice";
 
 const label = "space-y-2 text-sm font-medium";
 // A native date input needs about 160px for the date and its calendar button, more than half a
@@ -310,6 +310,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
   );
 }
 export function HistoryPage(props: Props) {
+  const m = billingMessages[useStaffLanguage()];
   return (
     <AuthBoundary mode="account">
       {(account) =>
@@ -320,7 +321,7 @@ export function HistoryPage(props: Props) {
             {...props}
           />
         ) : (
-          <OwnerOnlyNotice />
+          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

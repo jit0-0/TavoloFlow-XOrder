@@ -1,3 +1,4 @@
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
@@ -20,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { ActiveBillPanel } from "./ActiveBillPanel";
 import { activeSessionsQuery } from "./api";
 import { billingMessages } from "./messages";
-import { OwnerOnlyNotice } from "./OwnerOnlyNotice";
 import { refundOnClose, type BillSummary } from "./state";
 import { useLiveView } from "@/lib/useLiveView";
 
@@ -142,6 +142,7 @@ function BillingContent({ account, sessionId, select }: Props & { account: Curre
   );
 }
 export function BillingPage(props: Props) {
+  const m = billingMessages[useStaffLanguage()];
   return (
     <AuthBoundary mode="account">
       {(account) =>
@@ -152,7 +153,7 @@ export function BillingPage(props: Props) {
             {...props}
           />
         ) : (
-          <OwnerOnlyNotice />
+          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

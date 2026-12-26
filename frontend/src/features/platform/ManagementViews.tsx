@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { THEMES, themeAttribute, type RestaurantTheme } from "@/lib/theme";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
+import { accountMessages } from "@/features/accounts/messages";
 import { managementMessages } from "./management-messages";
 import { platformMessages } from "./messages";
 import type { TemporaryCredential, ManagedAccount } from "./state";
@@ -74,8 +75,10 @@ export function ThemeName({ theme }: { theme: RestaurantTheme }) {
 export function TemporaryPasswords({
   credentials,
   close,
+  staffLabel,
 }: {
   credentials: TemporaryCredential[];
+  staffLabel?: string;
   close: () => void;
 }) {
   const m = managementMessages[useStaffLanguage()];
@@ -97,8 +100,8 @@ export function TemporaryPasswords({
       </div>
       {credentials.map((c) => (
         <div key={c.account.id} className="space-y-2 rounded-xl border bg-card p-3">
-          <p className="text-sm font-medium">
-            {c.account.role} · {c.account.username}
+          <p className="text-sm font-medium wrap-break-word">
+            {staffLabel ?? c.account.role} · {c.account.username}
           </p>
           <code className="block font-mono text-lg font-semibold break-all select-all">
             {c.temporaryPassword}
@@ -115,7 +118,7 @@ export function TemporaryPasswords({
             }}
           >
             <Copy />
-            {m.copyPassword(c.account.role)}
+            {m.copyPassword(staffLabel ?? c.account.role)}
           </Button>
         </div>
       ))}
@@ -198,11 +201,13 @@ type AccountProps = {
 
 // The account's name, state and actions, without a card: the platform lists both accounts in one.
 export function AccountRow({ account, disabled, platform, choose }: AccountProps) {
-  const m = managementMessages[useStaffLanguage()];
+  const language = useStaffLanguage();
+  const m = managementMessages[language];
+  const role = platform ? account.role : accountMessages[language].staff;
   return (
     <div className="space-y-3">
       <p className="font-semibold wrap-break-word">
-        {account.role} · {account.username}
+        {role} · {account.username}
       </p>
       <div className="flex flex-wrap gap-2">
         <Badge variant={account.isActive ? "success" : "outline"}>
@@ -218,7 +223,7 @@ export function AccountRow({ account, disabled, platform, choose }: AccountProps
           disabled={disabled}
           onClick={() => choose("reset", { ...account })}
         >
-          {m.reset(account.role)}
+          {m.reset(role)}
         </Button>
         {platform && (
           <Button

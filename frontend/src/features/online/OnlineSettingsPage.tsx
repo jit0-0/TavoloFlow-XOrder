@@ -494,7 +494,7 @@ export function OnlineSettingsPage() {
             account={account}
           />
         ) : (
-          <ServiceNotOffered messages={onlineMessages} backToHome />
+          <ServiceNotOffered messages={onlineMessages} />
         )
       }
     </AuthBoundary>

@@ -43,8 +43,17 @@ function Home({ account, passwordChanged }: { account: CurrentAccount; passwordC
   const role = account.role === "OWNER" ? m.owner : m.staff;
   const management = staffManagementItems(account, language);
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <PageHeader title={account.restaurantName} description={role} />
+    <div className="mx-auto max-w-3xl space-y-6 sm:space-y-8">
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 wrap-break-word">{account.restaurantName}</span>
+            <span className="text-sm font-medium tracking-normal text-muted-foreground">
+              {role}
+            </span>
+          </span>
+        }
+      />
       {account.role === "OWNER" && (
         <OwnerSubscriptionNotices key={account.userId} account={account} />
       )}
