@@ -1451,11 +1451,10 @@ A restaurant keeps at most 20 devices that still receive (`PUSH_DEVICE_LIMIT`, 4
 registrations may pass this soft cap together. Neither write needs a browser pending marker: both are
 idempotent.
 
-`PushTargets.RemoveLapsedAsync` is the only rule for devices that no longer receive: the account is
-inactive or must change its password, its credential version differs from the row's (own password
-change, OWNER or platform reset, deactivation), or the registering sign-in has expired (time from
-`TimeProvider`). Registering deletes those rows of the restaurant before counting the cap, so no
-credential write needs to know about push. Deleting the account or the restaurant cascades.
+`PushTargets` uses the same rule for cleanup and recipient selection. The account must be active
+with no password change pending, its credential version must match the registration, and the
+registering sign-in must still be valid. Registering deletes lapsed rows for the restaurant before
+counting the cap. Deleting the account or the restaurant cascades.
 
 ### Devices in the browser
 
@@ -1480,7 +1479,10 @@ submissions and online submissions never do. An online request notifies once its
 (`OnlinePayments`, after its commit, with the new expiry and `paid`).
 `PushQueue` is an in-process bounded channel (100 items, the oldest dropped when full) that accepts
 nothing while push is off. The `PushSender` background service reads it one item at a time. It skips
-expired requests and deletes the restaurant's lapsed devices through `PushTargets`.
+expired requests and deletes the restaurant's lapsed devices through `PushTargets`. Both the order
+sender and the administrator reminder sender read the time again from `TimeProvider` after cleanup
+and recheck eligibility in the query that selects recipients. An account change that commits before
+that query takes effect for this batch. A device already selected may still receive the notification.
 `WebPushDelivery` sends to the remaining devices in parallel through the `push` HttpClient (10-second
 timeout, no redirects) with `Lib.Net.Http.WebPush`: VAPID authentication (`Authorization: vapid t=…,
 k=…`), aes128gcm encryption for that device, `TTL` the seconds left until `expires_at` and
@@ -1491,7 +1493,11 @@ for the opening and the pending list stays the reminder. The encrypted payload i
 #12 · pickup Sat 12:30", in the restaurant's time zone): no name, phone, address or ID,
 because notifications pass through the browser vendors' push servers.
 The [subscription reminder worker](restaurant-subscriptions.md#notices-and-follow-up) shares this
-delivery code.
+delivery code. Both senders reuse the same VAPID JWT for a given push service origin, following
+[Apple's guidance on refresh frequency](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers).
+Each API process caches up to 128 origins in memory. It signs once on a cache miss, even for
+concurrent sends, and stops reusing the 12-hour token five minutes before expiry. Restarting clears
+the cache. Each message is still encrypted separately for its device.
 
 Delivery is best effort. A restart loses queued items and failed deliveries are never retried. When
 a push service returns 404 or 410, the sender deletes the registration only if the restaurant, ID
@@ -1649,8 +1655,11 @@ discarded.
   reset, own password change (and registering again), an inactive account, a pending password change
   and an expired sign-in stopping devices and deleting their rows; 404/410 deleting only that device;
   push off sending nothing; a booking's `pickupAt` and its TTL capped at a day; logout preventing later
-  sends to that device; and logging at Trace
-  exposing no endpoint, keys or payload. `PushLogoutTests` covers scoped and repeated removal,
+  sends to that device; and logging at Trace exposing no endpoint, keys or payload. The tests also
+  cover concurrent signing, reuse across staff and administrator sends, isolation by origin and
+  refresh before expiry. `PushTargetTests` changes the credential version and advances the clock
+  between cleanup and recipient selection for both senders.
+- `PushLogoutTests` covers scoped and repeated removal,
   compatibility, validation, first-password/online-off access and a database deletion failure that
   preserves the cookie for manual retry.
 - `OnlineOrderingTests` also covers the 30-day contact cleanup (strictly older, own restaurant only,

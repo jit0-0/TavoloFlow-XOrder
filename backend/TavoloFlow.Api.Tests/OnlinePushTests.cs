@@ -7,9 +7,11 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TavoloFlow.Api.Accounts;
 using TavoloFlow.Api.Ordering;
+using TavoloFlow.Api.Push;
 using static TavoloFlow.Api.Tests.AccountTestHost;
 using static TavoloFlow.Api.Tests.OnlineTestData;
 using static TavoloFlow.Api.Tests.PushSubscriptionTests;
@@ -93,7 +95,7 @@ public sealed class OnlinePushTests(PostgreSqlFixture database) : IClassFixture<
                     StringComparison.Ordinal
                 )
         );
-        var body = JsonSerializer.SerializeToElement(device.Body());
+        var body = JsonSerializer.SerializeToElement(device.Body(), JsonSerializerOptions.Web);
         foreach (
             var secret in new[]
             {
@@ -108,6 +110,119 @@ public sealed class OnlinePushTests(PostgreSqlFixture database) : IClassFixture<
                 logs.Entries,
                 entry => entry.Message.Contains(secret, StringComparison.Ordinal)
             );
+    }
+
+    [Fact]
+    public async Task Send_ConcurrentFirstRequests_ShareOneTokenPerOrigin()
+    {
+        using var host = new AccountTestHost(database, push: true);
+        var delivery = host.Services.GetRequiredService<WebPushDelivery>();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sends = Enumerable
+            .Range(1, 8)
+            .Select(async number =>
+            {
+                var device = new PushDevice(
+                    Guid.NewGuid(),
+                    $"https://web.push.apple.com/{number}",
+                    DeviceKey(),
+                    AuthSecret(),
+                    "en"
+                );
+                await start.Task;
+                await delivery.SendAsync(
+                    [device],
+                    d => new PushPayload(number, d.Language),
+                    600,
+                    default
+                );
+            })
+            .ToArray();
+        start.SetResult();
+        await Task.WhenAll(sends);
+
+        var requests = host.PushService.Requests;
+        Assert.Equal(sends.Length, requests.Length);
+        var authorization = Assert.Single(requests.Select(p => p.Authorization).Distinct());
+        AssertVapid(authorization, "https://web.push.apple.com");
+    }
+
+    [Fact]
+    public async Task Send_OverlappingStaffAndAdminPushes_ReuseTokensByOrigin()
+    {
+        using var host = new AccountTestHost(database, push: true);
+        var shop = await SeedShopAsync(database);
+        var admin = await PlatformAccountTests.SeedAsync(database);
+        using var phone = new TestDevice("https://web.push.apple.com/phone");
+        using var tablet = new TestDevice("https://web.push.apple.com/tablet");
+        using var chrome = new TestDevice();
+        await using var scope = host.Services.CreateAsyncScope();
+        var staff = scope.ServiceProvider.GetRequiredService<PushSubscriptionService>();
+        var platform = scope.ServiceProvider.GetRequiredService<PlatformPushDevices>();
+        var queue = host.Services.GetRequiredService<PushQueue>();
+        var expires = host.Clock.GetUtcNow().UtcDateTime.AddDays(1);
+        await staff.SaveAsync(shop.Staff, expires, phone.Body(), default);
+        await staff.SaveAsync(shop.Owner, expires, chrome.Body(), default);
+        await platform.SaveAsync(admin, expires, tablet.Body("it"), default);
+
+        // The admin push must finish even while the first Apple request is still in flight.
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.PushService.During = url =>
+            url.AbsoluteUri == phone.Endpoint
+                ? release.Task.WaitAsync(TimeSpan.FromSeconds(10))
+                : Task.CompletedTask;
+        try
+        {
+            queue.Enqueue(new(shop.RestaurantId, 1, expires));
+            await host.PushService.WaitForAsync(2);
+            await platform.SendReminderAsync(3, default).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        queue.Enqueue(new(shop.RestaurantId, 2, expires));
+        var requests = await host.PushService.WaitForAsync(5);
+        var orders = requests.Where(p => p.Endpoint.AbsoluteUri == phone.Endpoint).ToArray();
+        Assert.Equal(2, orders.Length);
+        var reminder = Assert.Single(requests, p => p.Endpoint.AbsoluteUri == tablet.Endpoint);
+        AssertVapid(reminder.Authorization, "https://web.push.apple.com");
+        Assert.Equal(3, tablet.Read(reminder).GetProperty("count").GetInt32());
+        Assert.All(orders, p => Assert.Equal(reminder.Authorization, p.Authorization));
+        Assert.Equal(1, phone.Read(orders[0]).GetProperty("number").GetInt32());
+        Assert.Equal(2, phone.Read(orders[1]).GetProperty("number").GetInt32());
+        Assert.NotEqual(orders[0].Body, orders[1].Body);
+        foreach (var push in requests.Where(p => p.Endpoint.AbsoluteUri == chrome.Endpoint))
+        {
+            AssertVapid(push.Authorization, "https://fcm.googleapis.com");
+            Assert.NotEqual(reminder.Authorization, push.Authorization);
+        }
+    }
+
+    [Fact]
+    public async Task Send_TokenNearExpiry_RefreshesFiveMinutesEarly()
+    {
+        using var host = new AccountTestHost(database, push: true);
+        var shop = await SeedShopAsync(database);
+        using var phone = new TestDevice("https://web.push.apple.com/phone");
+        await RegisterAsync(host, shop.Owner, phone);
+        var queue = host.Services.GetRequiredService<PushQueue>();
+        async Task<string?> Send(int number)
+        {
+            queue.Enqueue(
+                new(shop.RestaurantId, number, host.Clock.GetUtcNow().UtcDateTime.AddMinutes(10))
+            );
+            return (await host.PushService.WaitForAsync(number))[^1].Authorization;
+        }
+
+        var initial = await Send(1);
+        var expiry = AssertVapid(initial, "https://web.push.apple.com");
+        host.Clock.Set(expiry.AddMinutes(-6));
+        Assert.Equal(initial, await Send(2));
+        host.Clock.Set(expiry.AddMinutes(-5));
+        var refreshed = await Send(3);
+        Assert.NotEqual(initial, refreshed);
+        AssertVapid(refreshed, "https://web.push.apple.com");
     }
 
     [Fact]
@@ -497,7 +612,7 @@ public sealed class OnlinePushTests(PostgreSqlFixture database) : IClassFixture<
     }
 
     // RFC 8292: "vapid t=<ES256 JWT for the push service origin>, k=<application server key>".
-    private static void AssertVapid(string? authorization, string audience)
+    private static DateTimeOffset AssertVapid(string? authorization, string audience)
     {
         Assert.NotNull(authorization);
         Assert.StartsWith("vapid ", authorization);
@@ -530,5 +645,6 @@ public sealed class OnlinePushTests(PostgreSqlFixture database) : IClassFixture<
                 HashAlgorithmName.SHA256
             )
         );
+        return DateTimeOffset.FromUnixTimeSeconds(claims.GetProperty("exp").GetInt64());
     }
 }

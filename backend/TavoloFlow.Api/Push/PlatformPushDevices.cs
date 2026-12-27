@@ -24,7 +24,7 @@ public sealed class PlatformPushDevices(
         input.Validate();
         if (!keys.Enabled)
             throw PushErrors.NotConfigured();
-        await RemoveLapsedAsync(ct);
+        await Devices(eligible: false).ExecuteDeleteAsync(ct);
         var count = await db.PlatformPushSubscriptions.CountAsync(
             s => s.PlatformUserId == user.Id && s.Endpoint != input.Endpoint,
             ct
@@ -66,25 +66,25 @@ public sealed class PlatformPushDevices(
             .ExecuteDeleteAsync(ct);
     }
 
-    private Task RemoveLapsedAsync(CancellationToken ct)
+    private IQueryable<PlatformPushSubscription> Devices(bool eligible)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        return db
-            .PlatformPushSubscriptions.Where(s =>
-                !s.User.IsActive
-                || s.User.CredentialVersion != s.CredentialVersion
-                || s.ExpiresAt <= now
-            )
-            .ExecuteDeleteAsync(ct);
+        return db.PlatformPushSubscriptions.Where(s =>
+            (
+                s.User.IsActive
+                && s.User.CredentialVersion == s.CredentialVersion
+                && s.ExpiresAt > now
+            ) == eligible
+        );
     }
 
     public async Task SendReminderAsync(int count, CancellationToken ct)
     {
         if (!keys.Enabled || count == 0)
             return;
-        await RemoveLapsedAsync(ct);
-        var devices = await db
-            .PlatformPushSubscriptions.AsNoTracking()
+        await Devices(eligible: false).ExecuteDeleteAsync(ct);
+        var devices = await Devices(eligible: true)
+            .AsNoTracking()
             .Select(s => new PushDevice(s.Id, s.Endpoint, s.P256dh, s.Auth, s.Language))
             .ToArrayAsync(ct);
         var gone = await delivery.SendAsync(

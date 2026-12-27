@@ -17,10 +17,59 @@ public sealed record PushDevice(
 public sealed class WebPushDelivery(
     PushKeys keys,
     IHttpClientFactory httpClients,
+    TimeProvider clock,
     ILogger<WebPushDelivery> logger
 )
 {
     public const string HttpClientName = "push";
+
+    // Both senders use this singleton and the same VAPID key. Bound the number of origins
+    // because some push services accept subscriptions on different subdomains.
+    private const int MaxOrigins = 128;
+    private readonly Dictionary<string, VapidToken> tokens = new();
+    private readonly Lock signing = new();
+
+    private void PrepareToken(VapidAuthentication vapid, string endpoint)
+    {
+        var origin = new Uri(endpoint).GetLeftPart(UriPartial.Authority);
+        lock (signing)
+        {
+            if (tokens.TryGetValue(origin, out var cached) && cached.RefreshAt > clock.GetUtcNow())
+            {
+                vapid.TokenCache = cached;
+                return;
+            }
+
+            // Apple asks for at most one refresh per hour. The library separates Get and Put,
+            // so finish signing once under the lock, before encryption or any network I/O.
+            var token = new VapidToken(origin);
+            vapid.TokenCache = token;
+            _ = vapid.GetVapidSchemeAuthenticationHeaderValueParameter(origin);
+            if (cached is null && tokens.Count >= MaxOrigins)
+                tokens.Remove(tokens.MinBy(pair => pair.Value.RefreshAt).Key);
+            tokens[origin] = token;
+        }
+    }
+
+    // Each send keeps its original token even if another send refreshes the cache meanwhile.
+    private sealed class VapidToken(string origin) : IVapidTokenCache
+    {
+        private string? value;
+        public DateTimeOffset RefreshAt { get; private set; }
+
+        public string? Get(string audience) => audience == origin ? value : null;
+
+        public void Put(string audience, DateTimeOffset expiration, string token)
+        {
+            if (audience != origin)
+                return;
+            value = token;
+            // JWT exp is expressed in whole seconds.
+            RefreshAt = DateTimeOffset
+                .FromUnixTimeSeconds(expiration.ToUnixTimeSeconds())
+                .AddMinutes(-5);
+        }
+    }
 
     public async Task<Guid[]> SendAsync<T>(
         PushDevice[] devices,
@@ -58,6 +107,7 @@ public sealed class WebPushDelivery(
             {
                 Subject = keys.Subject,
             };
+            PrepareToken(vapid, device.Endpoint);
             var client = new PushServiceClient(httpClients.CreateClient(HttpClientName))
             {
                 DefaultAuthentication = vapid,

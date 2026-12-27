@@ -193,8 +193,10 @@ summary.
 The administrator opts in per device. Both apps share the VAPID key and transport. Endpoints for
 the administrator are `GET /api/platform/push/key` and `PUT|DELETE /api/platform/push/subscription`.
 A registration belongs to a platform account and expires with its fixed 30-day login. Logout
-revokes that device with its endpoint. A changed credential version, deactivation, expiry or a
-push service returning 404/410 invalidates the registration. A new sign-in reconciles an existing
+revokes that device with its endpoint. The reminder sender checks the account's active status,
+credential version and sign-in expiry both when cleaning up registrations and when selecting
+recipients. Both apps share the [per-origin VAPID token cache](online-ordering.md#sending).
+A push service returning 404/410 invalidates the registration. A new sign-in reconciles an existing
 browser subscription in the foreground.
 
 Each push contains the number of restaurants and the device language. It shows one summary

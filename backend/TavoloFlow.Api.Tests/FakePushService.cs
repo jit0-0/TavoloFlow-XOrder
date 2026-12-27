@@ -5,6 +5,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using TavoloFlow.Api.Push;
 
 namespace TavoloFlow.Api.Tests;
 
@@ -65,12 +66,12 @@ public sealed class FakePushService : HttpMessageHandler
 }
 
 // A browser subscription with its own key pair, able to read what was pushed to it.
-public sealed class TestDevice : IDisposable
+public sealed class TestDevice(string? endpoint = null) : IDisposable
 {
     private readonly ECDiffieHellman key = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
     private readonly byte[] auth = RandomNumberGenerator.GetBytes(16);
 
-    public string Endpoint { get; } = PushSubscriptionTests.Fcm();
+    public string Endpoint { get; } = endpoint ?? PushSubscriptionTests.Fcm();
 
     private byte[] PublicKey
     {
@@ -81,14 +82,13 @@ public sealed class TestDevice : IDisposable
         }
     }
 
-    public object Body(string language = "zh") =>
-        new
-        {
-            endpoint = Endpoint,
-            p256dh = Base64Url.EncodeToString(PublicKey),
-            auth = Base64Url.EncodeToString(auth),
-            language,
-        };
+    public PushSubscriptionInput Body(string language = "zh") =>
+        new(
+            Endpoint,
+            Base64Url.EncodeToString(PublicKey),
+            Base64Url.EncodeToString(auth),
+            language
+        );
 
     // RFC 8291 decryption written from the specification, independent of the sending library: one
     // aes128gcm record (RFC 8188) keyed by ECDH with the server's ephemeral key and the auth secret.

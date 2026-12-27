@@ -66,9 +66,9 @@ public sealed class PushSender(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await PushTargets.RemoveLapsedAsync(db, item.RestaurantId, now, ct);
-        var registrations = await db
-            .PushSubscriptions.AsNoTracking()
-            .Where(s => s.RestaurantId == item.RestaurantId)
+        var registrations = await PushTargets
+            .Devices(db, item.RestaurantId, clock.GetUtcNow().UtcDateTime, eligible: true)
+            .AsNoTracking()
             .Select(s => new
             {
                 Device = new PushDevice(s.Id, s.Endpoint, s.P256dh, s.Auth, s.Language),
