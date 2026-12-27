@@ -1,17 +1,28 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { BillingPage } from "@/features/billing/BillingPage";
-import { billingSearch } from "@/features/billing/state";
+import { billBackToOnline, billingSearch } from "@/features/billing/state";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    billFromOnline?: string;
+  }
+}
 
 export const Route = createFileRoute("/staff/orders")({
   validateSearch: billingSearch,
   component: function OrdersRoute() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    return (
-      <BillingPage
-        sessionId={search.sessionId}
-        select={(sessionId) => void navigate({ search: { sessionId } })}
-      />
-    );
+    const router = useRouter();
+    function select(sessionId: string) {
+      const current = router.history.location;
+      if (!sessionId && billBackToOnline(search.sessionId, current.state.billFromOnline)) {
+        if (router.history.canGoBack()) router.history.back();
+        else void navigate({ to: "/staff/online", replace: true });
+        return;
+      }
+      void navigate({ search: { sessionId: sessionId || undefined }, state: {} });
+    }
+    return <BillingPage sessionId={search.sessionId} select={select} />;
   },
 });

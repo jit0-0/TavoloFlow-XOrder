@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Notice } from "@/components/notice";
+import { OrderIdentity } from "@/components/order-time";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatMoney } from "@/lib/format";
 import { sessionTitle } from "@/lib/session-label";
@@ -18,15 +19,15 @@ function ClosureAmounts({ bill }: { bill: BillSummary }) {
     return (
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-y-1 tabular-nums">
         <dt>{m.online.ledgerPaid}</dt>
-        <dd className="pl-3 text-right font-medium text-success">
+        <dd className="pl-3 text-right font-medium text-success-soft-foreground">
           {formatMoney(ledger.paid, language)}
         </dd>
         {ledger.refund > 0 && (
           <>
-            <dt className="text-muted-foreground">
+            <dt className="font-semibold text-warning-soft-foreground">
               {ledger.kept === 0 ? m.online.ledgerRefundAll : m.online.ledgerRefundCancelled}
             </dt>
-            <dd className="pl-3 text-right text-muted-foreground">
+            <dd className="pl-3 text-right font-semibold text-warning-soft-foreground">
               −{formatMoney(ledger.refund, language)}
             </dd>
             <dt className="border-t pt-1 font-semibold">{m.online.ledgerKept}</dt>
@@ -78,7 +79,13 @@ export function ClosureDialog({
   return (
     <ConfirmDialog
       open={!!confirmation}
-      title={copy ? `${copy.title} · ${sessionTitle(confirmation.bill, language)}` : ""}
+      title={
+        copy
+          ? confirmation.bill.online
+            ? copy.title
+            : `${copy.title} · ${sessionTitle(confirmation.bill, language)}`
+          : ""
+      }
       description={copy?.description}
       confirmLabel={copy?.label}
       cancelLabel={m.backToBill}
@@ -90,6 +97,9 @@ export function ClosureDialog({
     >
       {bill && (
         <div className="space-y-4">
+          {bill.online && (
+            <OrderIdentity ticket={bill.online} channel={bill.channel} acceptedAt={bill.openedAt} />
+          )}
           <ClosureAmounts bill={bill} />
           {bill.deliveryFeeCents !== null && billAmounts(bill).feeCounted && (
             <p className="text-sm text-muted-foreground tabular-nums">

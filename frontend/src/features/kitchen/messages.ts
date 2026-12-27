@@ -11,7 +11,6 @@ const zh = {
   item: { NEW: "待出餐", READY: "已出餐", CANCELLED: "已取消" },
   orderedAt: (time: string, _includesDate: boolean) => `${time} 下单`,
   itemsWaiting: (waiting: number, total: number) => `待出餐 ${waiting} 项／共 ${total} 项`,
-  estimated: (time: string) => `预计 ${time}`,
   allCancelled: "全部已取消",
   processed: "已处理",
   // The state of a done line with its time, to the minute.
@@ -87,7 +86,6 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     orderedAt: (time, includesDate) =>
       includesDate ? `Ordine del ${time}` : `Ordine delle ${time}`,
     itemsWaiting: (waiting, total) => `Da fare ${waiting} di ${total}`,
-    estimated: (time) => `Previsto ${time}`,
     allCancelled: "Tutto annullato",
     processed: "Evaso",
     readyAt: (time) => `Pronto ${time}`,
@@ -165,7 +163,6 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     item: { NEW: "To do", READY: "Ready", CANCELLED: "Cancelled" },
     orderedAt: (time, includesDate) => (includesDate ? `Ordered ${time}` : `Ordered at ${time}`),
     itemsWaiting: (waiting, total) => `To do ${waiting} of ${total}`,
-    estimated: (time) => `Expected ${time}`,
     allCancelled: "All cancelled",
     processed: "Done",
     readyAt: (time) => `Ready ${time}`,

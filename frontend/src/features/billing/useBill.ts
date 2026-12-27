@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { sessionQuery } from "@/features/dining/api";
-import { syncIsFresh, syncIsStalled } from "@/lib/live-view";
+import { useRestaurantTime } from "@/features/online/useRestaurantTime";
 import { ApiError } from "@/lib/api";
+import { syncIsFresh, syncIsStalled } from "@/lib/live-view";
 import { invalidateStoreViews } from "@/lib/store-views";
 import { useLiveView } from "@/lib/useLiveView";
 import { uniqueBy } from "@/lib/utils";
+import { awaitingKitchen } from "./state";
 import { billingKey, readBill } from "./api";
 
 export function useBill(account: CurrentAccount, id: string, history = false) {
@@ -62,6 +64,13 @@ export function useBill(account: CurrentAccount, id: string, history = false) {
     }
   }, [closed, client, key]);
   const head = query.data?.pages[0];
+  const now = useRestaurantTime(account, view.now);
+  const scheduled = !!head && awaitingKitchen(head.summary, now);
+  const waitingForRelease = useRef(false);
+  useEffect(() => {
+    if (waitingForRelease.current && !scheduled && view.active && !closed && head) void refresh();
+    waitingForRelease.current = scheduled;
+  }, [scheduled, view.active, closed, head, refresh]);
   const fresh =
     !closed &&
     !session.isError &&
@@ -80,5 +89,5 @@ export function useBill(account: CurrentAccount, id: string, history = false) {
     (query.data?.pages ?? []).flatMap((p) => p.orders),
     (o) => o.id,
   );
-  return { query, session, closed, head, orders, fresh, stalled, view, refresh };
+  return { query, session, closed, head, orders, fresh, stalled, view, refresh, now, scheduled };
 }

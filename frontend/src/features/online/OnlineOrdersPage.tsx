@@ -23,6 +23,7 @@ import {
   type Rejection,
 } from "./OnlineOrderDialogs";
 import { PendingRequestCard } from "./PendingRequestCard";
+import { canCancelPickup } from "./state";
 import { useOnlineOrders } from "./useOnlineOrders";
 
 function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
@@ -33,12 +34,14 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
   const [rejecting, setRejecting] = useState<Rejection | null>(null);
   const [capturing, setCapturing] = useState<Capture | null>(null);
   const page = model.pending.data;
+  const { sync } = model;
   const active = [...(model.active.data?.items ?? [])].sort((a, b) => {
     if (!a.awaitingPreparation || !b.awaitingPreparation)
       return Number(!!a.awaitingPreparation) - Number(!!b.awaitingPreparation);
     return Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt);
   });
-  const fetching = model.pending.isFetching || model.active.isFetching;
+  const fetching =
+    model.pending.isFetching || model.active.isFetching || model.notAccepted.isFetching;
   // Opening the page, or returning to it, answers the lock-screen notifications on this device.
   useEffect(() => {
     if (model.view.active) void closeOrderNotifications().catch(() => undefined);
@@ -47,7 +50,9 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title={m.title}
-        status={<SyncStatus receivedAt={model.pending.data?.receivedAt} stalled={model.stalled} />}
+        status={
+          <SyncStatus receivedAt={sync.receivedAt} stalled={sync.stalled} partial={sync.partial} />
+        }
         actions={
           <RefreshButton
             label={m.refresh}
@@ -61,19 +66,20 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
         {model.notice && !model.notice.requestId && (
           <Notice tone={model.notice.tone}>{model.notice.text}</Notice>
         )}
-        {(model.pending.isError || model.active.isError || model.notAccepted.isError) && (
-          <Notice tone="error">{m.readError}</Notice>
-        )}
-        {model.stalled && !model.pending.isError && <Notice tone="warning">{m.stale}</Notice>}
+        {sync.stalled && <Notice tone="error">{m.readError}</Notice>}
       </div>
       <section aria-labelledby="online-pending" className="mt-4 space-y-3">
         <h2 id="online-pending" className="text-lg font-semibold">
           {m.pendingTitle(page?.items.length ?? null)}
         </h2>
+        {sync.partial && sync.pending.stalled && <Notice tone="warning">{m.stale}</Notice>}
         {!page && model.pending.isPending && <LoadingState label={m.loading} />}
-        {page && page.items.length === 0 && model.active.data && active.length === 0 && (
-          <EmptyState icon={ShoppingBag} title={m.noPending} description={m.noPendingHint} />
-        )}
+        {sync.pending.fresh &&
+          sync.active.fresh &&
+          page?.items.length === 0 &&
+          active.length === 0 && (
+            <EmptyState icon={ShoppingBag} title={m.noPending} description={m.noPendingHint} />
+          )}
         {page?.items.map((request) => (
           <PendingRequestCard
             key={request.id}
@@ -92,8 +98,9 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
         <h2 id="online-active" className="text-lg font-semibold">
           {m.activeTitle(model.active.data ? active.length : null)}
         </h2>
+        {sync.partial && sync.active.stalled && <Notice tone="warning">{m.activeStale}</Notice>}
         {!model.active.data && model.active.isPending && page && <LoadingState label={m.loading} />}
-        {model.active.data && active.length === 0 && (
+        {sync.active.fresh && active.length === 0 && (
           <p className="text-sm leading-6 text-muted-foreground">
             {m.noActive} · {m.noActiveHint}
           </p>
@@ -103,6 +110,8 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
             <ActiveOrderCard
               key={order.sessionId}
               order={order}
+              now={model.now}
+              role={account.role}
               disabled={!model.activeFresh || !!model.busy}
               onCancel={() => {
                 model.clearNotice();
@@ -112,12 +121,18 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
           ))}
         </div>
       </section>
-      <NotAcceptedRequests requests={model.notAccepted.data?.items ?? []} />
+      {sync.partial && sync.notAccepted.stalled && (
+        <Notice tone="warning" className="mt-4">
+          {m.historyStale}
+        </Notice>
+      )}
+      <NotAcceptedRequests now={model.now} requests={model.notAccepted.data?.items ?? []} />
       <CancelReservationDialog
         value={cancelling}
         onChange={setCancelling}
         available={active.some(
-          (order) => order.sessionId === cancelling?.order.sessionId && order.awaitingPreparation,
+          (order) =>
+            order.sessionId === cancelling?.order.sessionId && canCancelPickup(order, model.now),
         )}
         model={model}
       />

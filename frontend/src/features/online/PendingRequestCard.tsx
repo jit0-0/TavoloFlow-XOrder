@@ -4,11 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { errorTranslations } from "@/lib/api-messages";
-import { formatKm, formatMoney, formatNearTime, formatPickupDateTime } from "@/lib/format";
+import { formatKm, formatMoney } from "@/lib/format";
 import { displayName, type Language } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { formatPhone } from "@/lib/phone";
 import { staffMessages } from "@/lib/staff-messages";
+import { appointmentTime, staffTime } from "@/lib/staff-time";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { OnlinePendingPage, OnlinePendingRequest } from "./api";
@@ -76,10 +77,10 @@ function RequestHeader({
           // A reservation made outside the hours waits for the opening: by when, not how long.
           <div className="ml-auto max-w-full text-right text-sm tabular-nums">
             <p className="text-muted-foreground">
-              {m.submittedAt(formatNearTime(request.submittedAt, language, serverNow))}
+              {m.submittedAt(staffTime(request.submittedAt, language, serverNow))}
             </p>
             <p className="font-semibold">
-              {m.confirmBy(formatNearTime(request.expiresAt, language, serverNow))}
+              {m.confirmBy(staffTime(request.expiresAt, language, serverNow))}
             </p>
           </div>
         )}
@@ -306,7 +307,7 @@ export function PendingRequestCard({
   const disabled = !model.fresh || !!model.busy || times.remainingSeconds === 0;
   const delivery = request.fulfillment === "DELIVERY";
   const reservation = request.requestedPickupAt;
-  const serverNow = Date.parse(page.now) + Math.max(0, model.view.now - page.receivedAt);
+  const serverNow = model.now;
   const minutesFit = (minutes: number) =>
     !reservation ||
     (request.availablePreparationMinutes?.includes(minutes) &&
@@ -330,8 +331,10 @@ export function PendingRequestCard({
     <article className="surface @container space-y-3 p-4">
       <RequestHeader request={request} times={times} serverNow={serverNow} />
       {reservation && (
-        <p className="text-base font-semibold tabular-nums">
-          {pickup.appointment(formatPickupDateTime(reservation, language))}
+        <p className="rounded-lg bg-info-soft px-3 py-2 text-base font-semibold text-info-soft-foreground tabular-nums">
+          {staffMessages[language].scheduledPickupAt(
+            appointmentTime(reservation, language, serverNow),
+          )}
         </p>
       )}
       <RequestLines request={request} />

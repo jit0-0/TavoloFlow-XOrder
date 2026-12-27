@@ -9,6 +9,7 @@ export type BillSummary = SessionNaming & {
   tableId: string | null;
   online:
     | (OnlineTicket & {
+        kitchenStartsAt: string | null;
         customerPhone: string | null;
         deliveryAddress: string | null;
         deliveryNotes: string | null;
@@ -61,6 +62,51 @@ export function closureKind(bill: BillSummary, role: "OWNER" | "STAFF"): CloseKi
   )
     return "VOIDED";
   return role === "OWNER" && bill.totalAmountCents > 0 ? "PAID" : null;
+}
+
+// A reservation already has NEW lines before it is released to the kitchen.
+export function awaitingKitchen(bill: BillSummary, now: number) {
+  const ticket = bill.online;
+  return (
+    bill.status === "ACTIVE" &&
+    bill.newItemCount > 0 &&
+    !!ticket?.requestedPickupAt &&
+    !(ticket.kitchenStartsAt && Date.parse(ticket.kitchenStartsAt) <= now)
+  );
+}
+
+export const billGroups = ["payable", "preparing", "other", "scheduled"] as const;
+export type BillGroup = (typeof billGroups)[number];
+export const canSettle = (bill: BillSummary) => closureKind(bill, "OWNER") === "PAID";
+
+export function groupBills(bills: BillSummary[], now: number) {
+  const groups: Record<BillGroup, BillSummary[]> = {
+    payable: [],
+    preparing: [],
+    other: [],
+    scheduled: [],
+  };
+  for (const bill of bills) {
+    if (bill.status !== "ACTIVE") continue;
+    if (canSettle(bill)) groups.payable.push(bill);
+    else if (awaitingKitchen(bill, now)) groups.scheduled.push(bill);
+    else if (bill.newItemCount) groups.preparing.push(bill);
+    else groups.other.push(bill);
+  }
+  groups.scheduled.sort(
+    (a, b) => Date.parse(a.online!.requestedPickupAt!) - Date.parse(b.online!.requestedPickupAt!),
+  );
+  return groups;
+}
+
+export function billPhase(bill: BillSummary, now: number) {
+  if (awaitingKitchen(bill, now)) return "scheduled";
+  if (bill.newItemCount) return "preparing";
+  return bill.itemCount > bill.cancelledItemCount ? "ready" : "cancelled";
+}
+
+export function billBackToOnline(sessionId?: string, fromOnline?: string) {
+  return !!sessionId && sessionId === fromOnline;
 }
 
 // The owner's second choice for an online order that would be paid: the customer never collected it.
@@ -142,10 +188,12 @@ export const canEditDeliveryFee = (bill: BillSummary, role: "OWNER" | "STAFF") =
 // What a bill paid online gives back: every closure refunds the payment less the final bill, so the
 // dishes the restaurant cancelled (everything, when voided). Before closure, what closing now would
 // refund; null for a bill not paid online.
+export const pendingRefund = (paid: number, total: number) => Math.max(paid - total, 0);
+
 export function refundOnClose(bill: BillSummary) {
   const payment = bill.online?.payment;
   if (!payment) return null;
-  return payment.refundCents ?? Math.max(payment.paidCents - bill.totalAmountCents, 0);
+  return payment.refundCents ?? pendingRefund(payment.paidCents, bill.totalAmountCents);
 }
 
 // Where a bill paid online leaves the money once closed, so its confirmation needs no amount to check:

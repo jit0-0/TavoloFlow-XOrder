@@ -2,28 +2,28 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatMoney, formatNearTime, formatPickupDateTime } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { displayName } from "@/lib/language";
 import { formatPhone } from "@/lib/phone";
+import { staffMessages } from "@/lib/staff-messages";
+import { appointmentTime, staffTime } from "@/lib/staff-time";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { OnlineNotAcceptedRequest } from "./api";
 import { CallIcon } from "./DeliveryAddress";
 import { onlineOrdersMessages } from "./messages";
-import { pickupMessages } from "./pickup-messages";
 
 // Read only and muted: a request that ended without acceptance in the last day, so a late notification
 // tap still finds it and staff can call the customer back. Calling is the only action.
-function NotAcceptedCard({ request }: { request: OnlineNotAcceptedRequest }) {
+function NotAcceptedCard({ request, now }: { request: OnlineNotAcceptedRequest; now: number }) {
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
-  const pickup = pickupMessages[language];
   const dishes = request.items
     .map(
       (line) => `${line.quantity} × ${displayName(line, request.defaultLanguage, language).text}`,
     )
     .join(m.itemSeparator);
-  const ended = formatNearTime(request.endedAt, language);
+  const ended = staffTime(request.endedAt, language, now);
   return (
     <article className="min-w-0 space-y-2 rounded-2xl border bg-muted/40 p-4 text-sm">
       <header className="flex items-start justify-between gap-3">
@@ -48,12 +48,14 @@ function NotAcceptedCard({ request }: { request: OnlineNotAcceptedRequest }) {
       </header>
       {request.requestedPickupAt && (
         <p className="font-medium tabular-nums">
-          {pickup.appointment(formatPickupDateTime(request.requestedPickupAt, language))}
+          {staffMessages[language].scheduledPickupAt(
+            appointmentTime(request.requestedPickupAt, language, now),
+          )}
         </p>
       )}
       <p className="text-muted-foreground wrap-break-word">{dishes}</p>
       <p className="text-muted-foreground tabular-nums">
-        {m.endedTimes(formatNearTime(request.submittedAt, language), ended, request.outcome)}
+        {m.endedTimes(staffTime(request.submittedAt, language, now), ended, request.outcome)}
         {request.rejectReason && ` · ${m.reasons[request.rejectReason]}`}
       </p>
       <p className="font-medium tabular-nums">{formatMoney(request.amountCents, language)}</p>
@@ -63,7 +65,13 @@ function NotAcceptedCard({ request }: { request: OnlineNotAcceptedRequest }) {
 }
 
 // Collapsed by default below the orders that matter now; shown only while it has something.
-export function NotAcceptedRequests({ requests }: { requests: OnlineNotAcceptedRequest[] }) {
+export function NotAcceptedRequests({
+  requests,
+  now,
+}: {
+  requests: OnlineNotAcceptedRequest[];
+  now: number;
+}) {
   const m = onlineOrdersMessages[useStaffLanguage()];
   const [open, setOpen] = useState(false);
   if (requests.length === 0) return null;
@@ -87,7 +95,7 @@ export function NotAcceptedRequests({ requests }: { requests: OnlineNotAcceptedR
           <p className="text-sm text-muted-foreground">{m.notAcceptedHint}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {requests.map((request) => (
-              <NotAcceptedCard key={request.id} request={request} />
+              <NotAcceptedCard now={now} key={request.id} request={request} />
             ))}
           </div>
         </div>

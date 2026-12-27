@@ -1,4 +1,4 @@
-import { formatPickupDateTime, formatTime } from "./format.ts";
+import { orderTime } from "./staff-time.ts";
 import type { Language } from "./language.ts";
 import { staffMessages } from "./staff-messages.ts";
 
@@ -36,20 +36,16 @@ export function sessionTitle(session: SessionNaming, language: Language) {
 }
 
 // Online tickets show the agreed appointment or, for immediate orders, the estimated time.
-export function sessionDetail(session: SessionNaming, language: Language) {
+export function sessionDetail(session: SessionNaming, language: Language, now = Date.now()) {
   if (session.channel === "DINE_IN" || !session.online) return null;
-  const m = staffMessages[language];
-  const { customerName, estimatedAt, requestedPickupAt } = session.online;
   return {
-    name: customerName,
-    time: requestedPickupAt
-      ? m.scheduledPickupAt(formatPickupDateTime(requestedPickupAt, language))
-      : m.estimated(formatTime(estimatedAt, language)),
+    name: session.online.customerName,
+    time: orderTime(session.channel, session.online, language, now),
   };
 }
 
-// One line for notices, dialog titles and labels: "Ritiro #12 · Marco · Previsto 18:25".
-export function sessionText(session: SessionNaming, language: Language) {
-  const detail = sessionDetail(session, language);
+// One line for notices, dialog titles and labels: "Ritiro #12 · Marco · Ritiro previsto · 18:25".
+export function sessionText(session: SessionNaming, language: Language, now = Date.now()) {
+  const detail = sessionDetail(session, language, now);
   return [sessionTitle(session, language), detail?.name, detail?.time].filter(Boolean).join(" · ");
 }

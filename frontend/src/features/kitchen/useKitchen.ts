@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
+import { useRestaurantTime } from "@/features/online/useRestaurantTime";
 import type { OrderLine } from "@/features/orders/api";
 import { orderChime } from "@/lib/alert-sound";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
@@ -76,6 +77,7 @@ export function useKitchen(account: CurrentAccount) {
 
   // Data counts as synced only after a poll received since this page opened or last resumed.
   const live = useLiveView();
+  const now = useRestaurantTime(account, live.now);
   const [openedAt] = useState(Date.now);
   const resumedAt = Math.max(live.resumeAfter, openedAt);
   const [view, setView] = useState<KitchenView>(readView);
@@ -155,7 +157,14 @@ export function useKitchen(account: CurrentAccount) {
 
   async function refresh() {
     await client.invalidateQueries({ queryKey: scope, refetchType: "active" });
-    invalidateStoreViews(client, account, ["dining", "floor", "billing", "pass"]);
+    invalidateStoreViews(client, account, [
+      "dining",
+      "floor",
+      "billing",
+      "pass",
+      "online-active",
+      "kitchen-count",
+    ]);
   }
 
   // Puts an order returned by a write or recovery in place in every loaded page.
@@ -307,7 +316,7 @@ export function useKitchen(account: CurrentAccount) {
     fresh,
     stalled,
     active: live.active,
-    now: live.now,
+    now,
     notice,
     error,
     busy,

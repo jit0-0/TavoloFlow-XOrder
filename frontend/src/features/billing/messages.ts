@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/format";
+import { formatMoney } from "../../lib/format.ts";
 import type { Language } from "@/lib/language";
 import type { SessionChannel } from "@/lib/session-label";
 import {
@@ -8,7 +8,7 @@ import {
   type CloseKind,
   type ClosureCopy,
   type HistoryRange,
-} from "./state";
+} from "./state.ts";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -111,7 +111,15 @@ const zh = {
       : online
         ? "接受线上订单后，会出现在这里。"
         : "开桌后，用餐中的桌会出现在这里。",
-  pendingBadge: (count: number) => `待处理 ${count}`,
+  preparing: "待出餐",
+  other: "其他待处理",
+  scheduled: "预约中",
+  cancelled: "已全部取消",
+  empty: "未点菜",
+  awaiting: "待备餐",
+  detailsLink: "查看详情",
+  billLink: "查看账单",
+  quantity: (n: number) => `${n} 份`,
   tableSummary: (orders: number, time: string) => `共 ${orders} 笔 · ${time}\u00a0开桌`,
   // Accepted online orders (pickup): the same bill, worded for a customer who collects.
   online: {
@@ -119,10 +127,8 @@ const zh = {
     totalDue: "应收",
     times: (accepted: string, closed: string | null) =>
       `接单：${accepted}${closed ? ` · 关闭：${closed}` : ""}`,
-    estimated: (time: string) => `预计 ${time}`,
     closedTitle: (name: string) => `${name} · 已结束`,
     closedHint: "这一单已结束，顾客的订单页会显示结果。",
-    summary: (time: string) => `${time}\u00a0接单`,
     paidButton: "已取餐，核对收款",
     paidTitle: "确认已取餐并收款",
     confirmPaid: "请确认顾客已取餐并完成线下收款，再关闭这一单。",
@@ -336,16 +342,22 @@ export const billingMessages: Record<Language, typeof zh> = {
         : online
           ? "Gli ordini online accettati compaiono qui."
           : "I tavoli aperti compaiono qui.",
-    pendingBadge: (count) => `Da fare ${count}`,
+    preparing: "Da preparare",
+    other: "Altri conti",
+    scheduled: "Prenotazioni",
+    cancelled: "Tutto annullato",
+    empty: "Nessun ordine",
+    awaiting: "Prenotato",
+    detailsLink: "Vedi dettagli",
+    billLink: "Vedi conto",
+    quantity: (n) => `${n} ×`,
     tableSummary: (orders, time) => `${plural(orders, "ordine", "ordini")} · aperto\u00a0${time}`,
     online: {
       bill: "Conto",
       totalDue: "Da incassare",
       times: (accepted, closed) => `Accettato: ${accepted}${closed ? ` · Chiuso: ${closed}` : ""}`,
-      estimated: (time) => `Previsto ${time}`,
       closedTitle: (name) => `${name} · ordine chiuso`,
       closedHint: "Ordine concluso: la pagina del cliente mostra l’esito.",
-      summary: (time) => `accettato\u00a0${time}`,
       paidButton: "Ritirato, verifica incasso",
       paidTitle: "Conferma ritiro e incasso",
       confirmPaid: "Conferma che il cliente ha ritirato l’ordine e hai incassato, poi chiudilo.",
@@ -546,16 +558,22 @@ export const billingMessages: Record<Language, typeof zh> = {
         : online
           ? "Accepted online orders show up here."
           : "Open tables show up here.",
-    pendingBadge: (count) => `To do ${count}`,
+    preparing: "To prepare",
+    other: "Other bills",
+    scheduled: "Scheduled",
+    cancelled: "All cancelled",
+    empty: "No orders",
+    awaiting: "Scheduled",
+    detailsLink: "View details",
+    billLink: "View bill",
+    quantity: (n) => `${n} ×`,
     tableSummary: (orders, time) => `${plural(orders, "order", "orders")} · opened\u00a0${time}`,
     online: {
       bill: "Bill",
       totalDue: "Due",
       times: (accepted, closed) => `Accepted: ${accepted}${closed ? ` · Closed: ${closed}` : ""}`,
-      estimated: (time) => `Expected ${time}`,
       closedTitle: (name) => `${name} · order closed`,
       closedHint: "This order is closed: the customer’s order page shows the outcome.",
-      summary: (time) => `accepted\u00a0${time}`,
       paidButton: "Collected, check payment",
       paidTitle: "Confirm collection and payment",
       confirmPaid: "Confirm the customer collected the order and paid, then close it.",

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Check, HandPlatter } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import { SessionName } from "@/components/session-name";
 import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
+import { OrderTime } from "@/components/order-time";
 import { PageHeader } from "@/components/page-header";
 import { LineRemark, QueueCard, QueueGrid, WaitTime } from "@/components/queue-card";
 import {
@@ -11,10 +11,11 @@ import {
   QueueScreenActions,
   QueueStaleNotice,
 } from "@/components/queue-screen";
+import { SessionName } from "@/components/session-name";
 import { SyncStatus } from "@/components/sync-status";
 import { Button } from "@/components/ui/button";
-import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import type { CurrentAccount } from "@/features/accounts/api";
+import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import { staffNavItems } from "@/features/accounts/navigation";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
 import { minutesSince } from "@/lib/format";
@@ -33,7 +34,7 @@ type Model = ReturnType<typeof usePass>;
 function DishWait({ item, model }: { item: PassTable["items"][number]; model: Model }) {
   const language = useStaffLanguage();
   const m = passMessages[language];
-  const minutes = minutesSince(item.readyAt, model.view.now);
+  const minutes = minutesSince(item.readyAt, model.now);
   return (
     <WaitTime level={passWaitLevel(minutes)}>
       {minutes === 0 ? m.justReady : formatQueueWait(minutes, language)}
@@ -43,7 +44,7 @@ function DishWait({ item, model }: { item: PassTable["items"][number]; model: Mo
 
 // Dishes arrive in ready order, so the first has waited longest and colours the card's header.
 const cardLevel = (table: PassTable, model: Model) =>
-  passWaitLevel(minutesSince(table.items[0].readyAt, model.view.now));
+  passWaitLevel(minutesSince(table.items[0].readyAt, model.now));
 
 // A dish's name, options and remark, as the counter checks it before it leaves; aside sits beside
 // the name.
@@ -128,12 +129,24 @@ function OnlineCard({ table, model }: { table: PassTable; model: Model }) {
     <QueueCard
       level={cardLevel(table, model)}
       header={
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h3 className="min-w-0 grow basis-32 text-3xl leading-tight font-bold">
-            <SessionName session={table} />
-          </h3>
-          <DishWait item={table.items[0]} model={model} />
-        </div>
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h3 className="min-w-0 grow basis-32 text-3xl leading-tight font-bold">
+              <SessionName session={table} />
+            </h3>
+            <DishWait item={table.items[0]} model={model} />
+          </div>
+          {table.online && (
+            <div className="mt-1.5">
+              <OrderTime
+                ticket={table.online}
+                channel={table.channel}
+                now={model.now}
+                phase={table.cooking ? "preparing" : "ready"}
+              />
+            </div>
+          )}
+        </>
       }
     >
       <ul className="divide-y border-b">

@@ -13,18 +13,20 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import type { CurrentAccount } from "@/features/accounts/api";
+import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
 import { ActiveBillPanel } from "@/features/billing/ActiveBillPanel";
+import { useRestaurantTime } from "@/features/online/useRestaurantTime";
+import { tableMessages } from "@/features/tables/messages";
 import { sessionTitle } from "@/lib/session-label";
+import { useLiveView } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { FloorTable } from "./api";
 import { JoinCode, TableTile } from "./FloorViews";
 import { diningMessages } from "./messages";
 import { StaffOrderPanel } from "./StaffOrderPanel";
-import { tableMessages } from "@/features/tables/messages";
 import { staffOrderMessages } from "./staff-order-messages";
 import { useFloor } from "./useFloor";
 
@@ -46,6 +48,7 @@ function FloorContent({
   const m = diningMessages[language];
   const orderCopy = staffOrderMessages[language];
   const model = useFloor(account, selected, select);
+  const now = useRestaurantTime(account, useLiveView().now);
   const { floor, session, busy, pending } = model;
 
   // Opening a table needs a human confirmation.
@@ -245,6 +248,7 @@ function FloorContent({
                 <TableTile
                   key={table.id}
                   table={table}
+                  now={now}
                   selected={!!table.session && table.session.id === selected}
                   disabled={
                     writeLocked ||

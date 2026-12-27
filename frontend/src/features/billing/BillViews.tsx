@@ -1,30 +1,27 @@
 import type { ReactNode } from "react";
 import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
+import { OpenedAt, OrderTime } from "@/components/order-time";
 import { RefreshButton } from "@/components/refresh-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { CurrentAccount } from "@/features/accounts/api";
 import type { KitchenOrder } from "@/features/kitchen/api";
 import { ContactActions, DeliveryAddress } from "@/features/online/DeliveryAddress";
+import { errorMessage } from "@/lib/api";
+import { formatDateTime, formatMoney, RESTAURANT_TIME_ZONE, shortId } from "@/lib/format";
 import { displayName } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { formatPhone } from "@/lib/phone";
-import {
-  formatDateTime,
-  formatMoney,
-  formatNearTime,
-  formatTime,
-  RESTAURANT_TIME_ZONE,
-  shortId,
-} from "@/lib/format";
-import { errorMessage } from "@/lib/api";
 import { staffMessages } from "@/lib/staff-messages";
+import { staffTime } from "@/lib/staff-time";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
+import { OrderPayment, OrderStatus } from "./OrderSummary";
 import { billingMessages, closeLabel } from "./messages";
 import {
   billAmounts,
+  billPhase,
   closeBadges,
   closedAmountKind,
   refundOnClose,
@@ -46,10 +43,14 @@ function BillOrder({
   order,
   timeZone,
   history,
+  now,
+  scheduled,
 }: {
   order: KitchenOrder;
   timeZone: string;
   history: boolean;
+  now: number;
+  scheduled: boolean;
 }) {
   const language = useStaffLanguage();
   const m = billingMessages[language];
@@ -78,7 +79,7 @@ function BillOrder({
       ) : (
         order.channel === "DINE_IN" && (
           <header className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            <span>{formatTime(order.createdAt, language, timeZone)}</span>
+            <span>{staffTime(order.createdAt, language, now)}</span>
             {order.isStaffPlaced && <span>{m.staffPlaced}</span>}
           </header>
         )
@@ -99,7 +100,7 @@ function BillOrder({
                   {history && item.itemCode && (
                     <span className="mr-2 text-muted-foreground">{item.itemCode}</span>
                   )}
-                  {item.quantity} × {name.text}
+                  {m.quantity(item.quantity)} {name.text}
                 </p>
                 <p
                   className={cn(
@@ -117,8 +118,13 @@ function BillOrder({
               )}
               {/* In history a dish was made or cancelled at its exact time, which follows below. */}
               {!(history && item.status === "READY" && item.readyAt) && (
-                <p className={cn("text-sm font-medium", itemColors[item.status])}>
-                  {m.item[item.status]}
+                <p
+                  className={cn(
+                    "text-sm font-medium",
+                    scheduled ? "text-info-soft-foreground" : itemColors[item.status],
+                  )}
+                >
+                  {scheduled && item.status === "NEW" ? m.awaiting : m.item[item.status]}
                 </p>
               )}
               {item.quantity > 1 && (
@@ -158,7 +164,12 @@ function RefundLine({ bill }: { bill: BillSummary }) {
   const amount = formatMoney(refund, language);
   const state = refundState(bill);
   return (
-    <p className="text-sm text-muted-foreground tabular-nums">
+    <p
+      className={cn(
+        "text-sm font-semibold tabular-nums",
+        state === "refunded" ? "text-success-soft-foreground" : "text-warning-soft-foreground",
+      )}
+    >
       {state === "refunded"
         ? m.refunded(amount)
         : state === "refunding"
@@ -175,7 +186,9 @@ function BillTotal({
   bill,
   timeZone,
   feeAction,
+  now,
 }: {
+  now: number;
   bill: BillSummary;
   timeZone: string;
   feeAction?: FeeAction;
@@ -184,44 +197,57 @@ function BillTotal({
   const m = billingMessages[language];
   const online = bill.online;
   const amounts = billAmounts(bill);
-  // A closed bill keeps the exact times; an open one only needs to say since when.
-  const opened = bill.closedAt
-    ? formatDateTime(bill.openedAt, language, timeZone)
-    : formatNearTime(bill.openedAt, language, undefined, timeZone);
+  const phase = billPhase(bill, now);
+  const opened = bill.closedAt && formatDateTime(bill.openedAt, language, timeZone);
   const closed = bill.closedAt && formatDateTime(bill.closedAt, language, timeZone);
   // A table that never ordered has nothing to count: it only needs its guests gone.
   const empty = bill.orderCount === 0;
   return (
     <div className="space-y-2 rounded-2xl bg-secondary p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className={cn("min-w-0", empty ? "font-medium" : "text-sm text-muted-foreground")}>
-          {empty
-            ? m.noOrders
-            : bill.status === "CLOSED"
-              ? m.closedAmount[closedAmountKind(bill)]
-              : online?.payment
-                ? m.online.billTotal
-                : online
-                  ? m.online.totalDue
-                  : m.totalDue}
-        </p>
-        {bill.closeReason && (
-          <Badge variant={closeBadges[bill.closeReason]}>
-            {closeLabel(language, bill.closeReason, bill.channel)}
-          </Badge>
-        )}
-      </div>
-      {!empty && (
-        <p className="text-3xl leading-tight font-bold tabular-nums">
-          {formatMoney(bill.totalAmountCents, language)}
-        </p>
+      {online && !closed ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            {online.customerName && (
+              <span className="min-w-0 font-semibold wrap-break-word">{online.customerName}</span>
+            )}
+            <OrderStatus phase={phase} count={bill.newItemCount} channel={bill.channel} />
+          </div>
+          {phase !== "cancelled" && (
+            <OrderTime ticket={online} channel={bill.channel} now={now} phase={phase} />
+          )}
+          <div className="border-t pt-2">
+            <OrderPayment
+              detail
+              paid={online.payment?.paidCents ?? null}
+              total={bill.totalAmountCents}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <p className={cn("min-w-0", empty ? "font-medium" : "text-sm font-medium")}>
+              {empty ? m.noOrders : closed ? m.closedAmount[closedAmountKind(bill)] : m.totalDue}
+            </p>
+            {bill.closeReason && (
+              <Badge variant={closeBadges[bill.closeReason]}>
+                {closeLabel(language, bill.closeReason, bill.channel)}
+              </Badge>
+            )}
+          </div>
+          {!empty && (
+            <p className="text-3xl leading-tight font-bold wrap-anywhere tabular-nums">
+              {formatMoney(bill.totalAmountCents, language)}
+            </p>
+          )}
+          {online?.payment && (
+            <p className="text-sm font-semibold text-success-soft-foreground tabular-nums">
+              {m.online.paidOnline(formatMoney(online.payment.paidCents, language))}
+            </p>
+          )}
+          <RefundLine bill={bill} />
+        </>
       )}
-      {online?.payment && (
-        <p className="text-sm font-medium text-success tabular-nums">
-          {m.online.paidOnline(formatMoney(online.payment.paidCents, language))}
-        </p>
-      )}
-      <RefundLine bill={bill} />
       {(amounts.fee !== null || amounts.coupon) && (
         <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-sm">
           <dt className="text-muted-foreground">{m.online.itemsAmount}</dt>
@@ -276,18 +302,11 @@ function BillTotal({
       )}
       {online && (
         <div className="space-y-2 border-t pt-2">
-          {online.customerName && (
+          {closed && online.customerName && (
             <p className="font-medium wrap-break-word">{online.customerName}</p>
           )}
           {online.customerPhone && (
-            <p className="text-sm text-muted-foreground tabular-nums">
-              {formatPhone(online.customerPhone)}
-            </p>
-          )}
-          {bill.status === "ACTIVE" && (
-            <p className="text-sm">
-              {m.online.estimated(formatTime(online.estimatedAt, language, timeZone))}
-            </p>
+            <p className="text-sm tabular-nums">{formatPhone(online.customerPhone)}</p>
           )}
           {bill.channel === "DELIVERY" && online.deliveryAddress && (
             <DeliveryAddress address={online.deliveryAddress} notes={online.deliveryNotes} />
@@ -298,9 +317,18 @@ function BillTotal({
           />
         </div>
       )}
-      <p className="text-sm text-muted-foreground">
-        {online ? m.online.times(opened, closed) : m.times(opened, closed)}
-      </p>
+      {closed && opened ? (
+        <p className="text-sm text-muted-foreground">
+          {online ? m.online.times(opened, closed) : m.times(opened, closed)}
+        </p>
+      ) : (
+        <OpenedAt
+          at={bill.openedAt}
+          now={now}
+          appointment={online?.requestedPickupAt}
+          tableSummary={online ? undefined : (time) => m.times(time, null)}
+        />
+      )}
     </div>
   );
 }
@@ -330,7 +358,7 @@ export function BillDetails({
       {!bill && !model.query.isError && <LoadingState label={m.loading} />}
       {bill && (
         <>
-          <BillTotal bill={bill} timeZone={timeZone} feeAction={feeAction} />
+          <BillTotal now={model.now} bill={bill} timeZone={timeZone} feeAction={feeAction} />
           {children}
           {/* Only while some orders are not loaded; the amount above always counts them all. */}
           {model.query.hasNextPage && (
@@ -339,7 +367,14 @@ export function BillDetails({
             </p>
           )}
           {model.orders.map((order) => (
-            <BillOrder key={order.id} order={order} timeZone={timeZone} history={history} />
+            <BillOrder
+              now={model.now}
+              scheduled={model.scheduled}
+              key={order.id}
+              order={order}
+              timeZone={timeZone}
+              history={history}
+            />
           ))}
           {model.query.hasNextPage && (
             <Button

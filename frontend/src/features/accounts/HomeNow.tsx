@@ -1,9 +1,13 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HomeSection } from "@/components/home-section";
+import { activeSessionsQuery } from "@/features/billing/api";
+import { canSettle } from "@/features/billing/state";
 import { floorQuery } from "@/features/dining/api";
 import { kitchenCountQuery } from "@/features/kitchen/api";
 import { onlinePendingQuery } from "@/features/online/api";
+import { staffMessages } from "@/lib/staff-messages";
+import { useLiveActive } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { CurrentAccount } from "./api";
@@ -18,7 +22,15 @@ function count<T>({ data, isError, fetchStatus }: UseQueryResult<T>, read: (data
 // What is going on right now, as far as the restaurant's services reach. Each number leads to the page
 // that handles it.
 export function HomeNow({ account }: { account: CurrentAccount }) {
-  const m = accountMessages[useStaffLanguage()].now;
+  const language = useStaffLanguage();
+  const m = accountMessages[language].now;
+  const owner = account.role === "OWNER";
+  const active = useLiveActive();
+  const bills = useQuery({
+    ...activeSessionsQuery(account),
+    enabled: owner && active,
+    refetchInterval: owner && active ? 30_000 : false,
+  });
   const { dineIn, online } = account.services;
   const floor = useQuery({ ...floorQuery(account), enabled: dineIn });
   const kitchen = useQuery(kitchenCountQuery(account));
@@ -36,13 +48,27 @@ export function HomeNow({ account }: { account: CurrentAccount }) {
         ]
       : []),
     { to: "/staff/kitchen", label: m.kitchen, value: count(kitchen, (total) => total) },
+    ...(owner
+      ? [
+          {
+            to: "/staff/orders" as const,
+            label: staffMessages[language].readyBills,
+            value: active ? count(bills, ({ items }) => items.filter(canSettle).length) : null,
+          },
+        ]
+      : []),
     ...(online
       ? [{ to: "/staff/online" as const, label: m.online, value: waiting, urgent: !!waiting }]
       : []),
   ];
   return (
     <HomeSection title={m.title}>
-      <div className="grid auto-cols-fr grid-flow-col gap-2 sm:gap-3">
+      <div
+        className={cn(
+          "grid gap-2 sm:gap-3",
+          tiles.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "auto-cols-fr grid-flow-col",
+        )}
+      >
         {tiles.map(({ to, label, value, urgent }) => (
           <Link
             key={to}
@@ -50,6 +76,7 @@ export function HomeNow({ account }: { account: CurrentAccount }) {
             className={cn(
               "surface surface-action flex min-h-26 min-w-0 flex-col justify-between gap-3 px-2.5 py-3 sm:p-4",
               urgent && "border-transparent bg-warning text-warning-foreground",
+              to === "/staff/orders" && !!value && "bg-success-soft text-success-soft-foreground",
             )}
           >
             {/* Three tiles share a 320px phone: a long word ("accettare") is hyphenated where the

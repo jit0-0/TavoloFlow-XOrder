@@ -78,7 +78,10 @@ navigation; a platform change reaches open pages at their next identity refresh.
 The store home page (首页) is titled with `restaurantName` and the role. Its "Now" section has one tile
 per service the restaurant offers: tables in use (dine-in, from the floor read), orders waiting for the
 kitchen (`pendingCount` of `GET /api/staff/orders?status=NEW&limit=1`) and online requests to accept
-(online ordering, from the pending list, in the warning colour while any wait). Each tile opens its
+(online ordering, from the pending list, in the warning colour while any wait). OWNER also sees the number of bills
+ready to close across all channels, including prepaid orders. Home polls the same active sessions
+as Bill every 30 seconds while visible and online. Both use `canSettle`, excluding empty and fully
+cancelled visits and anything with NEW lines. Four tiles form two rows on a phone. Each tile opens its
 page and shows "–", never 0, while its number cannot be read. The management entries and the account
 card (username, language, password and sign-out) follow. Entry descriptions reflect the signed-in
 role. For example, STAFF can check table status while OWNER can also manage tables and QR codes.

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Check, MoreHorizontal } from "lucide-react";
+import { OrderTime } from "@/components/order-time";
 import { LineRemark, QueueCard, WaitTime } from "@/components/queue-card";
+import { SessionName } from "@/components/session-name";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,12 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { OrderLine } from "@/features/orders/api";
-import { formatTime, minutesSince } from "@/lib/format";
+import { minutesSince } from "@/lib/format";
 import { displayName } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
-import { sessionDetail, sessionTitle } from "@/lib/session-label";
-import { SessionName } from "@/components/session-name";
+import { sessionTitle } from "@/lib/session-label";
 import { formatQueueWait, staffMessages } from "@/lib/staff-messages";
+import { staffTime } from "@/lib/staff-time";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { KitchenOrder } from "./api";
@@ -91,7 +93,6 @@ function LineActions({
 // written on its own, so recovery and locking stay per order exactly as on the tickets.
 export function DishCard({ group, controls }: { group: DishGroup; controls: LineControls }) {
   const language = useStaffLanguage();
-  const m = kitchenMessages[language];
   const first = group.lines[0];
   const name = displayName(first.line, first.order.defaultLanguage, language);
   const minutes = waitedMinutes(controls.now, first.order);
@@ -134,11 +135,6 @@ export function DishCard({ group, controls }: { group: DishGroup; controls: Line
                       {formatQueueWait(waitedMinutes(controls.now, order), language)}
                     </span>
                   )}
-                  {order.online && !order.online.requestedPickupAt && (
-                    <span className="min-w-0 wrap-break-word">
-                      {m.estimated(formatTime(order.online.estimatedAt, language))}
-                    </span>
-                  )}
                 </p>
               </div>
               <div className="-mr-2 flex shrink-0 gap-1">
@@ -150,10 +146,13 @@ export function DishCard({ group, controls }: { group: DishGroup; controls: Line
                 />
               </div>
             </div>
-            {order.online?.requestedPickupAt && (
-              <p className="text-base font-semibold tabular-nums">
-                {sessionDetail(order, language)?.time}
-              </p>
+            {order.online && (
+              <OrderTime
+                ticket={order.online}
+                channel={order.channel}
+                now={controls.now}
+                phase="preparing"
+              />
             )}
             {/* Full width below the buttons, so a phone shows the choices on one or two lines. */}
             {line.options.length > 0 && (
@@ -209,11 +208,30 @@ export function OrderTicket({
               </Badge>
             )}
           </div>
-          <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted-foreground tabular-nums">
-            <time dateTime={order.createdAt}>{orderedAt}</time>
+          {order.online && (
+            <div className="mt-1.5">
+              <OrderTime
+                ticket={order.online}
+                channel={order.channel}
+                now={controls.now}
+                phase={order.status === "NEW" ? "preparing" : undefined}
+              />
+            </div>
+          )}
+          <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground tabular-nums">
+            {order.online?.requestedPickupAt && order.queuedAt && (
+              <time className="font-medium text-foreground" dateTime={order.queuedAt}>
+                {c.kitchenEntry(staffTime(order.queuedAt, language, controls.now))}
+              </time>
+            )}
+            <time dateTime={order.createdAt}>
+              {order.online
+                ? c.acceptedAt(staffTime(order.createdAt, language, controls.now))
+                : orderedAt}
+            </time>
             {waiting > 0 && <span>{m.itemsWaiting(waiting, order.items.length)}</span>}
             {order.status === "PROCESSED" && order.processedAt && (
-              <span>{m.processedAt(formatTime(order.processedAt, language))}</span>
+              <span>{m.processedAt(staffTime(order.processedAt, language, controls.now))}</span>
             )}
           </p>
         </>
@@ -255,9 +273,9 @@ export function OrderTicket({
                 {line.status !== "NEW" && (
                   <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
                     {!compact && line.status === "READY" && line.readyAt
-                      ? m.readyAt(formatTime(line.readyAt, language))
+                      ? m.readyAt(staffTime(line.readyAt, language, controls.now))
                       : !compact && line.status === "CANCELLED" && line.cancelledAt
-                        ? m.cancelledAt(formatTime(line.cancelledAt, language))
+                        ? m.cancelledAt(staffTime(line.cancelledAt, language, controls.now))
                         : m.item[line.status]}
                   </span>
                 )}

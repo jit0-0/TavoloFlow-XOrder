@@ -25,7 +25,11 @@ export function DeliveryAddress({
           <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 wrap-break-word">{address}</span>
         </p>
-        {notes && <p className="pl-6 text-muted-foreground wrap-break-word">{m.doorbell(notes)}</p>}
+        {notes && (
+          <p className="mt-1 rounded-lg bg-warning-soft px-2.5 py-1.5 font-semibold wrap-break-word text-warning-soft-foreground">
+            {m.doorbell(notes)}
+          </p>
+        )}
       </div>
       {action}
     </div>

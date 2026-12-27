@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Notice } from "@/components/notice";
+import { OrderIdentity } from "@/components/order-time";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { typedDeliveryFee } from "@/features/online/state";
 import { formatMoney } from "@/lib/format";
-import { sessionTitle } from "@/lib/session-label";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import { billingMessages } from "./messages";
@@ -40,7 +40,7 @@ export function DeliveryFeeDialog({
   return (
     <ConfirmDialog
       open={!!edit}
-      title={edit ? `${m.online.editFee} · ${sessionTitle(edit.bill, language)}` : ""}
+      title={m.online.editFee}
       description={m.online.editFeeHint}
       confirmLabel={m.online.saveFee}
       cancelLabel={m.backToBill}
@@ -56,6 +56,13 @@ export function DeliveryFeeDialog({
     >
       {edit && (
         <div className="space-y-2">
+          {edit.bill.online && (
+            <OrderIdentity
+              ticket={edit.bill.online}
+              channel={edit.bill.channel}
+              acceptedAt={edit.bill.openedAt}
+            />
+          )}
           {changed && <Notice tone="error">{m.changed}</Notice>}
           <Label htmlFor="delivery-fee-edit">{m.online.feeLabel}</Label>
           <Input

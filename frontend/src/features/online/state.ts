@@ -1,6 +1,8 @@
 // Pure online ordering rules, node-tested. They repeat the server's rules so forms can explain a
 // mistake before sending; the server stays the authority.
 import { formatCents, minutesSince, parsePrice } from "../../lib/format.ts";
+import { syncIsFresh, syncIsStalled } from "../../lib/live-view.ts";
+import type { OnlineActiveOrder } from "./api.ts";
 
 export const MINUTES_PER_DAY = 1440;
 
@@ -541,4 +543,57 @@ export function formatCountdown(seconds: number) {
 export function activeProgress(order: { newItemCount: number; readyItemCount: number }) {
   if (order.newItemCount > 0) return "preparing" as const;
   return order.readyItemCount > 0 ? ("ready" as const) : ("cancelled" as const);
+}
+
+// A failed history read must not stop staff from accepting a fresh request.
+export function onlineSync(
+  lists: Record<"pending" | "active" | "notAccepted", { at: number; failed: boolean }>,
+  view: { now: number; active: boolean; resumeAfter: number },
+  openedAt: number,
+) {
+  function check(list: { at: number; failed: boolean }) {
+    const fresh = syncIsFresh(list.at, view.now, view.resumeAfter, view.active, list.failed);
+    return {
+      fresh,
+      stalled: syncIsStalled(
+        fresh,
+        view.now,
+        Math.max(openedAt, view.resumeAfter),
+        view.active,
+        list.failed,
+      ),
+    };
+  }
+  const pending = check(lists.pending);
+  const active = check(lists.active);
+  const notAccepted = check(lists.notAccepted);
+  const all = [pending, active, notAccepted];
+  const stalled = all.every((list) => list.stalled);
+  const partial = !stalled && all.some((list) => list.stalled);
+  const receivedAt = Math.min(...Object.values(lists).map((list) => list.at));
+  return { pending, active, notAccepted, partial, stalled, receivedAt };
+}
+
+export function canReviewOnline(
+  role: "STAFF" | "OWNER",
+  order: Pick<
+    OnlineActiveOrder,
+    "awaitingPreparation" | "newItemCount" | "readyItemCount" | "totalAmountCents"
+  >,
+) {
+  return (
+    role === "OWNER" &&
+    !order.awaitingPreparation &&
+    activeProgress(order) === "ready" &&
+    order.totalAmountCents > 0
+  );
+}
+
+export function canCancelPickup(
+  order: Pick<OnlineActiveOrder, "awaitingPreparation" | "kitchenStartsAt">,
+  now: number,
+) {
+  return (
+    order.awaitingPreparation && !!order.kitchenStartsAt && Date.parse(order.kitchenStartsAt) > now
+  );
 }

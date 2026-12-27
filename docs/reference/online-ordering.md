@@ -1291,7 +1291,7 @@ until the first read. When only active orders remain, the pending count shows ze
 orders follow immediately. Each pending card starts with its number, fulfillment and any card hold.
 In the last ten minutes (`showsCountdown`) the card shows elapsed time and time left to accept
 by the server's clock (`requestTimes`, red under three minutes). Earlier, a booking shows when it was placed and
-when to confirm it by. `formatNearTime` includes the weekday for dates other than today.
+when to confirm it by. Times use the restaurant calendar described below.
 The name and phone sit beside a 44px call button (`CallIcon`, outlined in the restaurant's primary
 colour, labelled "Call +39 …" for screen readers). The requested pickup time, dishes, options and
 remarks follow. Delivery and orders with coupons show the subtotal. Coupons show their code and
@@ -1332,9 +1332,21 @@ phone, delivery address, "Call" and "Open in Maps" as labelled buttons side by s
 a plain search, also used by the bills page)
 and progress (cooking, ready or all cancelled): the only place STAFF see an accepted customer's
 phone and address, and what a rider collects, since the kitchen and pass never show them and STAFF have
-no bills page. Before preparation, a reservation shows its kitchen start time. The card offers a
-full-width cancel button below the call button and the confirmation asks for an optional reason.
-These reservations appear after other active orders, in pickup-time order.
+no bills page. A ready order with a positive bill gives OWNER a link to that exact session on the
+bills page. Closing that detail returns to Online. Selecting a different bill restores normal list
+navigation. Prepaid orders show what was paid and any expected refund, with a reminder to collect
+nothing further.
+
+Reservations awaiting preparation appear last, in pickup-time order. Each shows its pickup date and
+the automatic kitchen start. Cancellation requires both the server's awaiting flag and a start still
+in the future. The confirmation distinguishes keeping and cancelling the reservation. It includes the
+customer, dated acceptance and pickup, the optional reason and any full refund. Rejection and card
+capture confirmations also identify the original request by customer and submission date.
+
+The header tracks the oldest successful read of the three lists. If only some lists stall, it reports
+a partial update and each affected section explains which data may be stale. Pending freshness gates
+acceptance and rejection. Active freshness gates reservation cancellation. A failed read of the
+not-accepted list alone leaves both available.
 
 Last, while it has any, a collapsed outline row "Not accepted in the last 24 hours · N" opens the
 not-accepted list (`aria-expanded`): a hint that staff can call the customer to ask whether they
@@ -1352,11 +1364,19 @@ phone or address); bill summaries add `online: { number, customerName, customerP
 deliveryAddress, deliveryNotes, coupon, requestedPickupAt, kitchenStartsAt, payment }` and `deliveryFeeCents`; the bill total already takes the
 coupon off (see the billing reference) and `payment` is `{ paidCents, refundCents, refundedAt }` once
 paid online.
-`lib/session-label.ts` names every session in one place: "Table 5", or "Pickup #12" with the customer
-name and estimated time (`SessionName` puts them on a second, truncated line, and the cards holding it
-take `min-w-0` so a long name never widens a 360px grid). The kitchen
-dish view puts the estimated time beside the wait for immediate orders. A scheduled pickup displays
-the agreed date and time on its own line. The bills page lists every ACTIVE session in
+`lib/session-label.ts` names the table or online ticket. On kitchen and pass tickets the name wraps
+and the target time has its own row. Staff screens distinguish expected delivery, expected pickup
+and a scheduled pickup with its date, weekday and time. The kitchen start is a separate event.
+`lib/staff-time.ts` uses Rome calendar days, with the pending list's server clock when available.
+Times on the current day can omit the date. Adjacent days say yesterday or tomorrow. Other dates
+include the month and day, plus the year across a year boundary. Open visits from previous days get
+a reminder, deferred for advance bookings until after their pickup day.
+
+Blue identifies a time or appointment. For dishes still in preparation, a warning starts five
+minutes before the target, then turns red with the delay once the target passes. Ready orders past
+the target prompt staff to check handover. These cues never change the order or payment state.
+
+The bills page lists every ACTIVE session in
 all channels from `GET /api/staff/sessions/active` (see [billing](billing-history.md)). A delivery bill
 shows the dishes and the fee apart (the fee struck through once every dish is cancelled), the address
 link and doorbell notes, and lets OWNER correct the fee before closure

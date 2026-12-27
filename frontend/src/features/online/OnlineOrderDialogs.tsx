@@ -1,5 +1,6 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Notice } from "@/components/notice";
+import { OrderIdentity } from "@/components/order-time";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -52,6 +53,13 @@ export function RejectDialog({
       onConfirm={() => void reject()}
       onCancel={() => onChange(null)}
     >
+      {request && (
+        <OrderIdentity
+          ticket={request}
+          channel={request.fulfillment}
+          submittedAt={request.submittedAt}
+        />
+      )}
       {value && (
         <RadioGroup
           value={value.reason ?? "NONE"}
@@ -116,6 +124,13 @@ export function CaptureDialog({
       onConfirm={() => void capture()}
       onCancel={close}
     >
+      {value && (
+        <OrderIdentity
+          ticket={value.request}
+          channel={value.request.fulfillment}
+          submittedAt={value.request.submittedAt}
+        />
+      )}
       {value && <p className="text-sm font-medium">{value.label}</p>}
     </ConfirmDialog>
   );
@@ -148,8 +163,8 @@ export function CancelReservationDialog({
       tone="destructive"
       title={order ? `${pickup.cancel} #${order.number}` : pickup.cancel}
       description={available && !notice ? pickup.cancelHint : undefined}
-      confirmLabel={available ? pickup.cancel : undefined}
-      cancelLabel={notice || !available ? staffMessages[language].close : undefined}
+      confirmLabel={available ? pickup.confirmCancel : undefined}
+      cancelLabel={notice || !available ? staffMessages[language].close : pickup.keep}
       busy={busy}
       confirmDisabled={!model.activeFresh || model.active.isFetching || !!model.busy}
       onConfirm={async () => {
@@ -161,8 +176,11 @@ export function CancelReservationDialog({
         onChange(null);
       }}
     >
+      {order && (
+        <OrderIdentity ticket={order} channel={order.channel} acceptedAt={order.acceptedAt} />
+      )}
       {available && !notice && order?.paidCents != null && (
-        <p className="text-sm font-medium">
+        <p className="rounded-lg bg-warning-soft p-3 text-sm font-semibold text-warning-soft-foreground">
           {pickup.cancelRefund(formatMoney(order.paidCents, language))}
         </p>
       )}

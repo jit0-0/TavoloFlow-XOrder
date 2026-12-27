@@ -37,9 +37,31 @@ export function formatKm(meters: number, language: Language = "zh"): string {
 // Locales for dates and times. English uses the British day/month order of the restaurant's region.
 const locales: Record<Language, string> = { zh: "zh-CN", it: "it-IT", en: "en-GB" };
 
+// Live lists redraw on each clock tick. Reuse the formatters across rows and ticks.
+function dateFormatter(options: Intl.DateTimeFormatOptions) {
+  const cache = new Map<string, Intl.DateTimeFormat>();
+  return (value: string | number, locale: string, timeZone: string) => {
+    const key = locale + ":" + timeZone;
+    let formatter = cache.get(key);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+      cache.set(key, formatter);
+    }
+    return formatter.format(new Date(value));
+  };
+}
+const localDate = dateFormatter({});
+const monthDay = dateFormatter({ month: "short", day: "numeric" });
+const yearMonthDay = dateFormatter({ year: "numeric", month: "short", day: "numeric" });
+const localTime = dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 // The restaurant's local date of a moment, as the API writes dates: "2026-12-22".
 export const calendarDate = (value: string | number, timeZone = RESTAURANT_TIME_ZONE) =>
-  new Date(value).toLocaleDateString("en-CA", { timeZone });
+  localDate(value, "en-CA", timeZone);
+
+export function formatShortDate(value: string, language: Language, includeYear: boolean) {
+  return (includeYear ? yearMonthDay : monthDay)(value, locales[language], RESTAURANT_TIME_ZONE);
+}
 
 export function formatCalendarDate(value: string, language: Language) {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString(locales[language], {
@@ -81,16 +103,23 @@ export function formatDateMinute(
   });
 }
 
-export function formatPickupDateTime(value: string, language: Language) {
-  return new Date(value).toLocaleString(locales[language], {
-    timeZone: RESTAURANT_TIME_ZONE,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+const pickupOptions = {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+} as const;
+const pickupTime = dateFormatter(pickupOptions);
+const pickupWithYear = dateFormatter({ ...pickupOptions, year: "numeric" });
+
+export function formatPickupDateTime(value: string, language: Language, includeYear = false) {
+  return (includeYear ? pickupWithYear : pickupTime)(
+    value,
+    locales[language],
+    RESTAURANT_TIME_ZONE,
+  );
 }
 
 // A calendar date from the server is already local to the restaurant.
@@ -116,12 +145,7 @@ export function formatTime(
   language: Language = "zh",
   timeZone = RESTAURANT_TIME_ZONE,
 ) {
-  return new Date(value).toLocaleTimeString(locales[language], {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+  return localTime(value, locales[language], timeZone);
 }
 
 const weekday = (value: string | number, language: Language, timeZone: string) =>

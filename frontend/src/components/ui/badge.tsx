@@ -12,6 +12,7 @@ const badgeVariants = cva(
         // Soft brand colour: in use, selected.
         soft: "bg-accent text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+        info: "bg-info-soft text-info-soft-foreground",
         success: "bg-success-soft text-success-soft-foreground",
         warning: "bg-warning text-warning-foreground",
         destructive: "bg-destructive-soft text-destructive-soft-foreground",

@@ -128,7 +128,7 @@ export function ActiveBillPanel({
           <h3 className="font-semibold">{naming.channel === "DINE_IN" ? m.bill : m.online.bill}</h3>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {bill?.newItemCount ? (
+          {bill?.newItemCount && !model.scheduled ? (
             <Link to="/staff/kitchen" className={buttonVariants({ variant: "outline" })}>
               {m.toKitchen}
             </Link>
@@ -182,7 +182,7 @@ export function ActiveBillPanel({
       ) : (
         <>
           {model.stalled && <Notice tone="warning">{m.stalled}</Notice>}
-          {bill?.newItemCount ? (
+          {bill?.newItemCount && !model.scheduled ? (
             <Notice tone="warning">{m.waiting(bill.newItemCount)}</Notice>
           ) : null}
           <BillDetails

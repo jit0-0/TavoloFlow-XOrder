@@ -109,6 +109,15 @@ test("every theme keeps text readable (WCAG AA) on its surfaces", () => {
       ["secondary-foreground", "secondary", 4.5],
       ["destructive", "background", 4.5],
       ["success", "background", 3],
+      ["warning-soft-foreground", "shell", 4.5],
+      ["info-soft-foreground", "info-soft", 4.5],
+      ["info-soft-foreground", "warning-soft", 4.5],
+      ["info-soft-foreground", "destructive-soft", 4.5],
+      ...["card", "secondary"].flatMap((surface): [string, string, number][] => [
+        ["info-soft-foreground", surface, 4.5],
+        ["success-soft-foreground", surface, 4.5],
+        ["warning-soft-foreground", surface, 4.5],
+      ]),
       ...states.flatMap((state): [string, string, number][] => [
         ["foreground", `${state}-soft`, 4.5],
         ["muted-foreground", `${state}-soft`, 4.5],

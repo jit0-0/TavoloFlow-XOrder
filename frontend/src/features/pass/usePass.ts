@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
+import { useRestaurantTime } from "@/features/online/useRestaurantTime";
 import { passChime } from "@/lib/alert-sound";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
 import { displayName } from "@/lib/language";
@@ -44,6 +45,7 @@ export function usePass(account: CurrentAccount) {
   );
 
   const view = useLiveView();
+  const now = useRestaurantTime(account, view.now);
   const [openedAt] = useState(Date.now);
   const query = useInfiniteQuery({
     queryKey: key,
@@ -213,6 +215,7 @@ export function usePass(account: CurrentAccount) {
     fresh,
     stalled,
     view,
+    now,
     notice,
     error,
     busy,

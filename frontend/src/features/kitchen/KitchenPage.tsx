@@ -231,7 +231,9 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
       <ConfirmDialog
         open={!!confirmation}
         tone="destructive"
-        title={m.cancelTitle(confirmation ? sessionText(confirmation.order, language) : "")}
+        title={m.cancelTitle(
+          confirmation ? sessionText(confirmation.order, language, model.now) : "",
+        )}
         description={
           confirmation &&
           m.cancelHint(

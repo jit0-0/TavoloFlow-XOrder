@@ -31,6 +31,8 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
@@ -83,6 +85,8 @@
   --muted-foreground: oklch(0.475 0.012 60);
   --border: oklch(0.915 0.004 70);
   --input: oklch(0.845 0.006 70);
+  --info-soft: oklch(0.956 0.023 245);
+  --info-soft-foreground: oklch(0.42 0.132 253);
   --success: oklch(0.535 0.098 149.9); /* basil #3F7D4E: ready, available, paid */
   --success-foreground: oklch(0.995 0.003 70);
   --success-soft: oklch(0.95 0.03 150);

@@ -1,38 +1,105 @@
-import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Receipt } from "lucide-react";
+import { ChevronRight, Receipt } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { LoadingState } from "@/components/loading-state";
 import { MasterDetail } from "@/components/master-detail";
 import { Notice } from "@/components/notice";
+import { OpenedAt, OrderTime } from "@/components/order-time";
 import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { SyncStatus } from "@/components/sync-status";
-import { Badge } from "@/components/ui/badge";
-import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { CurrentAccount } from "@/features/accounts/api";
-import { SessionName } from "@/components/session-name";
-import { formatMoney, formatTime } from "@/lib/format";
+import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
+import { useRestaurantTime } from "@/features/online/useRestaurantTime";
 import { syncIsFresh, syncIsStalled } from "@/lib/live-view";
 import { sessionTitle } from "@/lib/session-label";
+import { checkoutLabel, staffMessages } from "@/lib/staff-messages";
+import { useLiveView } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
+import { OrderPayment, OrderStatus } from "./OrderSummary";
 import { ActiveBillPanel } from "./ActiveBillPanel";
 import { activeSessionsQuery } from "./api";
 import { billingMessages } from "./messages";
-import { refundOnClose, type BillSummary } from "./state";
-import { useLiveView } from "@/lib/useLiveView";
+import { billGroups, billPhase, groupBills, type BillSummary } from "./state";
 
-// What closing a bill paid online gives back, while dishes are cancelled.
-function RefundSummary({ bill }: { bill: BillSummary }) {
+function BillCard({
+  bill,
+  selected,
+  select,
+  now,
+  payable,
+}: {
+  bill: BillSummary;
+  selected: boolean;
+  select: (id: string) => void;
+  now: number;
+  payable: boolean;
+}) {
   const language = useStaffLanguage();
-  const refund = refundOnClose(bill);
-  if (!refund) return null;
+  const m = billingMessages[language];
+  const ticket = bill.online;
+  const phase = billPhase(bill, now);
   return (
-    <span className="block text-sm text-muted-foreground tabular-nums">
-      {billingMessages[language].online.refundOnClose(formatMoney(refund, language))}
-    </span>
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={() => select(bill.sessionId)}
+      className={cn(
+        "surface surface-action flex min-w-0 flex-col gap-2.5 p-4 text-left",
+        selected && "ring-2 ring-primary",
+      )}
+    >
+      <span className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 text-xl leading-tight font-bold wrap-break-word">
+          {sessionTitle(bill, language)}
+        </span>
+        <OrderStatus
+          phase={phase}
+          count={bill.newItemCount}
+          channel={bill.channel}
+          empty={!bill.orderCount}
+        />
+      </span>
+      {ticket && (
+        <>
+          {ticket.customerName && (
+            <span className="font-medium wrap-break-word">{ticket.customerName}</span>
+          )}
+          {phase !== "cancelled" && (
+            <OrderTime ticket={ticket} channel={bill.channel} now={now} phase={phase} />
+          )}
+        </>
+      )}
+      <OpenedAt
+        at={bill.openedAt}
+        now={now}
+        appointment={ticket?.requestedPickupAt}
+        tableSummary={ticket ? undefined : (time) => m.tableSummary(bill.orderCount, time)}
+      />
+      <span className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+        {bill.orderCount > 0 && (
+          <OrderPayment paid={ticket?.payment?.paidCents ?? null} total={bill.totalAmountCents} />
+        )}
+        <span
+          className={
+            payable
+              ? buttonVariants({ className: "ml-auto font-semibold" })
+              : "ml-auto inline-flex items-center gap-1 text-sm font-semibold text-primary"
+          }
+        >
+          {payable
+            ? checkoutLabel(bill.channel, !!ticket?.payment, language)
+            : phase === "cancelled"
+              ? m.billLink
+              : m.detailsLink}
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -57,6 +124,8 @@ function BillingContent({ account, sessionId, select }: Props & { account: Curre
     failed,
   );
   const active = sessions.data?.items ?? [];
+  const now = useRestaurantTime(account, view.now);
+  const groups = groupBills(active, now);
   const selected = active.find((bill) => bill.sessionId === sessionId);
   return (
     <div>
@@ -99,43 +168,30 @@ function BillingContent({ account, sessionId, select }: Props & { account: Curre
             description={m.noVisitsHint(account.services.dineIn, account.services.online)}
           />
         )}
-        <div className="@container">
-          <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-3">
-            {active.map((bill) => (
-              <button
-                key={bill.sessionId}
-                type="button"
-                aria-pressed={sessionId === bill.sessionId}
-                onClick={() => select(bill.sessionId)}
-                className={cn(
-                  "surface surface-action flex min-w-0 flex-col gap-2 p-4 text-left",
-                  sessionId === bill.sessionId && "ring-2 ring-primary",
-                )}
-              >
-                <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 space-y-1">
-                    <SessionName session={bill} className="text-xl leading-tight font-bold" />
-                    <span className="block text-sm text-muted-foreground">
-                      {bill.online
-                        ? m.online.summary(formatTime(bill.openedAt, language))
-                        : m.tableSummary(bill.orderCount, formatTime(bill.openedAt, language))}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="text-2xl leading-tight font-bold tabular-nums">
-                      {formatMoney(bill.totalAmountCents, language)}
-                    </span>
-                    {/* Paid online, nothing is left to collect: say so with the amount, always. */}
-                    {bill.online?.payment && <Badge variant="success">{m.online.paidBadge}</Badge>}
-                    {bill.newItemCount > 0 && (
-                      <Badge variant="warning">{m.pendingBadge(bill.newItemCount)}</Badge>
-                    )}
-                  </span>
-                </span>
-                <RefundSummary bill={bill} />
-              </button>
-            ))}
-          </div>
+        <div className="@container space-y-6">
+          {billGroups.map(
+            (group) =>
+              groups[group].length > 0 && (
+                <section key={group} aria-labelledby={group}>
+                  <h2 id={group} className="mb-2.5 text-lg font-semibold">
+                    {group === "payable" ? staffMessages[language].readyBills : m[group]} ·{" "}
+                    {groups[group].length}
+                  </h2>
+                  <div className="grid gap-3 @2xl:grid-cols-2 @4xl:grid-cols-3">
+                    {groups[group].map((bill) => (
+                      <BillCard
+                        key={bill.sessionId}
+                        bill={bill}
+                        selected={sessionId === bill.sessionId}
+                        select={select}
+                        now={now}
+                        payable={group === "payable"}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ),
+          )}
         </div>
       </MasterDetail>
     </div>

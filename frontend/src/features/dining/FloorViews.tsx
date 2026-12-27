@@ -1,8 +1,9 @@
 import { KeyRound, Plus } from "lucide-react";
+import { OpenedAt } from "@/components/order-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatMoney, formatTime } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { CodeResult, FloorTable } from "./api";
@@ -13,11 +14,13 @@ import { diningMessages } from "./messages";
 // before tapping the tile. Short table numbers stay large.
 export function TableTile({
   table,
+  now,
   selected,
   disabled,
   onSelect,
 }: {
   table: FloorTable;
+  now: number;
   selected: boolean;
   disabled: boolean;
   onSelect: () => void;
@@ -63,9 +66,7 @@ export function TableTile({
           <span className="block text-sm font-semibold tabular-nums @min-[5.25rem]/tile:text-base @min-[6rem]/tile:text-lg">
             {formatMoney(session.totalAmountCents, language)}
           </span>
-          <span className="block text-xs text-muted-foreground tabular-nums">
-            {m.openedAt(formatTime(session.openedAt, language))}
-          </span>
+          <OpenedAt at={session.openedAt} now={now} tableSummary={m.openedAt} />
         </span>
       ) : (
         <span className="flex w-full flex-wrap items-center justify-between gap-1 text-sm">

@@ -90,10 +90,11 @@ Kitchen order fields: `id`, `sessionId`, `channel`, `tableLabel`, `online`, `sta
 [order line DTO](dining-ordering.md#order-apis-and-snapshots). `channel` is `DINE_IN`, `PICKUP` or
 `DELIVERY`; dine-in orders have a `tableLabel` and a null `online`, accepted online orders a null
 `tableLabel` and `online: { number, customerName, estimatedAt, requestedPickupAt }`, never the phone or address. Screens
-name both through `lib/session-label.ts`. Immediate online orders show an estimated time such as
-"Expected 18:25". In the dish view it appears with the wait, without a customer-name row.
-For scheduled pickup, kitchen, pass and bill cards show the agreed date and time. The dish view
-puts this on its own line below the controls. Orders are created when staff accept them, and
+name both through `lib/session-label.ts`. On both screens, online tickets show the expected pickup
+or delivery, or the agreed pickup date and time, on their own row. In the dish view this row sits
+below the controls without a separate customer name. Scheduled order tickets distinguish kitchen
+entry from acceptance. Time warnings follow the [staff time rules](online-ordering.md#kitchen-pass-bills-and-history).
+Orders are created when staff accept them, and
 immediate orders enter the kitchen then. Scheduled orders enter on the first kitchen poll at or after their stored
 preparation time. Counts, wait time, grouping, pagination and the arrival watermark use the kitchen
 entry time (`queuedAt`), which is the creation time for immediate orders. A reservation cancelled before release is absent from both kitchen views and does not
@@ -187,7 +188,7 @@ again. Legacy whole-order markers use null itemId and permit GET-only review. Th
 
 Pass deliberately persists no marker: the refreshed waiting list reconciles an unknown write. If the
 line remains, staff can explicitly tap again; the conditional endpoint prevents a second state change.
-Kitchen writes invalidate kitchen, pass, Floor, dining and bill queries. Served writes refresh the pass
+Kitchen writes invalidate kitchen, kitchen count, pass, Floor, dining, active online order and bill queries. Served writes refresh the pass
 list itself. Old responses
 are cancelled/discarded after hiding, disconnecting or changing identity; kitchen confirmation closes.
 

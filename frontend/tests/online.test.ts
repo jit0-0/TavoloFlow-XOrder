@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { billingMessages } from "../src/features/billing/messages.ts";
 import { onlineOrdersMessages } from "../src/features/online/messages.ts";
 import { pickupMessages } from "../src/features/online/pickup-messages.ts";
 import {
   activeProgress,
+  canReviewOnline,
+  canCancelPickup,
+  onlineSync,
   applyTierAmount,
   bandMinOrderShortfall,
   CLOSING_MINUTES,
@@ -215,7 +219,7 @@ test("waiting cards and the banner identify an authorization, not a captured pay
     const m = onlineOrdersMessages[language];
     assert.equal(m.cardHold, label);
     assert.equal(m.bannerHolds(2), banner);
-    assert.notEqual(m.heldAmount("€ 20"), m.paidOnline("€ 20"));
+    assert.notEqual(m.heldAmount("€ 20"), billingMessages[language].online.paidOnline("€ 20"));
   }
 });
 
@@ -279,6 +283,7 @@ test("an accepted order is cooking, ready or entirely cancelled", () => {
 });
 
 test("sessions are named by their table or their online ticket in every language", () => {
+  const now = Date.parse("2026-11-16T17:10:00Z");
   const table: SessionNaming = { channel: "DINE_IN", tableLabel: "5", online: null };
   const pickup: SessionNaming = {
     channel: "PICKUP",
@@ -290,21 +295,21 @@ test("sessions are named by their table or their online ticket in every language
   assert.equal(sessionText(table, "en"), "Table 5");
   assert.equal(sessionTitle(pickup, "zh"), "自取 #12");
   assert.equal(sessionTitle(pickup, "it"), "Ritiro #12");
-  assert.equal(sessionText(pickup, "en"), "Pickup #12 · Marco · Expected 18:25");
+  assert.equal(sessionText(pickup, "en", now), "Pickup #12 · Marco · Expected pickup · 18:25");
   assert.equal(sessionTitle({ ...pickup, channel: "DELIVERY" }, "it"), "Consegna #12");
   const scheduled: SessionNaming = {
     ...pickup,
     online: { ...pickup.online!, requestedPickupAt: "2026-11-22T11:00:00Z" },
   };
   assert.match(
-    sessionDetail(scheduled, "en")?.time ?? "",
+    sessionDetail(scheduled, "en", now)?.time ?? "",
     /^Scheduled pickup · Sun,? 22 Nov,? 12:00$/,
   );
-  assert.match(sessionDetail(scheduled, "it")?.time ?? "", /^Ritiro programmato · .*12:00$/);
-  assert.match(sessionDetail(scheduled, "zh")?.time ?? "", /^预约取餐 · .*12:00$/);
+  assert.match(sessionDetail(scheduled, "it", now)?.time ?? "", /^Ritiro programmato · .*12:00$/);
+  assert.match(sessionDetail(scheduled, "zh", now)?.time ?? "", /^预约取餐 · .*12:00$/);
   // Contact data cleared after 30 days leaves the number and the estimated time.
   const cleared = { ...pickup, online: { ...pickup.online!, customerName: null } };
-  assert.equal(sessionText(cleared, "zh"), "自取 #12 · 预计 18:25");
+  assert.equal(sessionText(cleared, "zh", now), "自取 #12 · 预计取餐 18:25");
   assert.equal(namesSession(table), true);
   assert.equal(namesSession(pickup), true);
   assert.equal(namesSession({ ...table, tableLabel: null }), false);
@@ -734,4 +739,49 @@ test("online payment only warns that delivery cannot be ordered without automati
   for (const mode of ["OFFLINE_ONLY", "EITHER"] as const)
     assert.equal(paymentDeliveryWarning(mode, { enabled: true, autoQuote: false }), false);
   assert.equal(paymentDeliveryWarning("ONLINE_ONLY", { enabled: false, autoQuote: false }), false);
+});
+
+test("online bill links and reservation cancellation follow role, progress and kitchen time", () => {
+  const order = {
+    awaitingPreparation: false,
+    newItemCount: 0,
+    readyItemCount: 1,
+    totalAmountCents: 900,
+  };
+  assert.equal(canReviewOnline("OWNER", order), true);
+  assert.equal(canReviewOnline("STAFF", order), false);
+  for (const change of [
+    { awaitingPreparation: true },
+    { newItemCount: 1 },
+    { readyItemCount: 0 },
+    { totalAmountCents: 0 },
+  ]) {
+    assert.equal(canReviewOnline("OWNER", { ...order, ...change }), false);
+  }
+  const scheduled = { awaitingPreparation: true, kitchenStartsAt: "2026-12-28T06:30:00Z" };
+  const start = Date.parse(scheduled.kitchenStartsAt);
+  assert.equal(canCancelPickup(scheduled, start - 1), true);
+  assert.equal(canCancelPickup(scheduled, start), false);
+  assert.equal(canCancelPickup({ ...scheduled, awaitingPreparation: false }, start - 1), false);
+});
+
+test("online lists go stale independently, and sync reports the oldest read", () => {
+  const view = { now: 50_000, active: true, resumeAfter: 10_000 };
+  const ok = { at: 49_000, failed: false };
+  const failed = { ...ok, failed: true };
+  const all = { pending: ok, active: ok, notAccepted: { at: 42_000, failed: false } };
+  const sync = onlineSync(all, view, 10_000);
+  assert.equal(sync.receivedAt, 42_000);
+  assert.equal(sync.partial, false);
+  const partial = onlineSync({ ...all, active: failed }, view, 10_000);
+  assert.equal(partial.partial, true);
+  assert.equal(partial.pending.fresh, true);
+  assert.equal(partial.active.fresh, false);
+  assert.equal(partial.stalled, false);
+  const history = onlineSync({ ...all, notAccepted: { ...ok, at: 20_000 } }, view, 10_000);
+  assert.equal(history.notAccepted.stalled, true);
+  assert.equal(history.active.fresh, true);
+  assert.equal(history.pending.fresh, true);
+  assert.equal(onlineSync(all, { ...view, active: false }, 10_000).stalled, true);
+  assert.equal(onlineSync(all, { ...view, resumeAfter: 50_000 }, 10_000).pending.fresh, false);
 });

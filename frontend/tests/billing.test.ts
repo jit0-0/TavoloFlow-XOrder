@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   billAmounts,
+  awaitingKitchen,
+  billPhase,
+  billBackToOnline,
+  canSettle,
+  groupBills,
   canEditDeliveryFee,
   closedAmountKind,
   closureCopy,
@@ -141,6 +146,7 @@ test("an online order the owner could check out may instead close as not collect
     online: {
       number: 12,
       customerName: "Marco",
+      kitchenStartsAt: null,
       customerPhone: "+393331234567",
       estimatedAt: "2026-10-23T12:30:00Z",
       deliveryAddress: null,
@@ -211,6 +217,7 @@ test("a delivery bill splits into dishes and a fee that stops counting once ever
     online: {
       number: 4,
       customerName: "Marco",
+      kitchenStartsAt: null,
       customerPhone: "+393331234567",
       estimatedAt: "2026-10-23T12:30:00Z",
       deliveryAddress: "Via Roma 1",
@@ -247,6 +254,7 @@ test("a bill paid online refunds what its closure no longer charges", () => {
     online: {
       number: 4,
       customerName: "Marco",
+      kitchenStartsAt: null,
       customerPhone: "+393331234567",
       estimatedAt: "2026-10-23T12:30:00Z",
       deliveryAddress: null,
@@ -276,6 +284,7 @@ test("an online coupon comes off the dishes, never the fee, and the bill total a
     number: 7,
     customerName: "Marco",
     estimatedAt: "2026-10-23T12:30:00Z",
+    kitchenStartsAt: null,
     customerPhone: "+393331234567",
     deliveryAddress: "Via Roma 1",
     deliveryNotes: null,
@@ -327,6 +336,7 @@ test("closures are worded for the channel and an online payment", () => {
     online: {
       number: 4,
       customerName: "Marco",
+      kitchenStartsAt: null,
       customerPhone: "+393331234567",
       estimatedAt: "2026-10-23T12:30:00Z",
       deliveryAddress: channel === "DELIVERY" ? "Via Roma 1" : null,
@@ -365,6 +375,7 @@ test("a prepaid closure splits the payment into the refund and what the restaura
     online: {
       number: 4,
       customerName: "Marco",
+      kitchenStartsAt: null,
       customerPhone: "+393331234567",
       estimatedAt: "2026-10-23T12:30:00Z",
       deliveryAddress: null,
@@ -386,6 +397,7 @@ test("a closed bill's amount is received, not received or only the bill", () => 
   const online = (paid: boolean) => ({
     number: 4,
     customerName: "Marco",
+    kitchenStartsAt: null,
     customerPhone: null,
     estimatedAt: "2026-10-23T12:30:00Z",
     deliveryAddress: null,
@@ -427,4 +439,83 @@ test("the history names the range its dates show, keeping the picked one where t
   assert.equal(historyRange(firstWeek, today, "MONTH"), "MONTH");
   assert.equal(historyRange({}, today, "MONTH"), "TODAY");
   assert.equal(historyRange({ fromDate: "2026-11-02", toDate: "2026-11-03" }, today, "WEEK"), null);
+});
+
+test("ready bills agree with the home count and keep reservations separate until release", () => {
+  const starts = "2026-12-28T06:30:00Z";
+  const before = Date.parse(starts) - 1;
+  const pickup: BillSummary = {
+    ...bill,
+    channel: "PICKUP",
+    tableId: null,
+    tableLabel: null,
+    newItemCount: 1,
+    online: {
+      number: 2,
+      customerName: "Anna",
+      customerPhone: null,
+      kitchenStartsAt: starts,
+      estimatedAt: "2026-12-28T07:00:00Z",
+      requestedPickupAt: "2026-12-28T07:00:00Z",
+      deliveryAddress: null,
+      deliveryNotes: null,
+      coupon: null,
+      payment: null,
+    },
+  };
+  const later = {
+    ...pickup,
+    online: {
+      ...pickup.online!,
+      requestedPickupAt: "2026-12-29T07:00:00Z",
+      kitchenStartsAt: "2026-12-29T06:30:00Z",
+    },
+  };
+  const prepaid = {
+    ...pickup,
+    newItemCount: 0,
+    online: {
+      ...pickup.online!,
+      kitchenStartsAt: null,
+      requestedPickupAt: null,
+      payment: { paidCents: 1700, refundedAt: null, refundCents: null },
+    },
+  };
+  const empty = { ...bill, orderCount: 0, itemCount: 0, totalAmountCents: 0 };
+  const voided = { ...bill, cancelledItemCount: 2, totalAmountCents: 0 };
+  const waiting = { ...bill, newItemCount: 1 };
+  const input: BillSummary[] = [
+    later,
+    empty,
+    bill,
+    waiting,
+    pickup,
+    voided,
+    prepaid,
+    { ...bill, status: "CLOSED" },
+  ];
+  const groups = groupBills(input, before);
+  assert.deepEqual(groups, {
+    payable: [bill, prepaid],
+    preparing: [waiting],
+    other: [empty, voided],
+    scheduled: [pickup, later],
+  });
+  assert.deepEqual(input.filter(canSettle), groups.payable);
+  assert.equal(billPhase(pickup, before), "scheduled");
+  assert.equal(billPhase(pickup, before + 1), "preparing");
+  assert.equal(billPhase(prepaid, before), "ready");
+  assert.equal(billPhase(voided, before), "cancelled");
+  assert.deepEqual(groupBills(input, before + 1).preparing, [waiting, pickup]);
+  assert.equal(
+    awaitingKitchen({ ...pickup, online: { ...pickup.online!, kitchenStartsAt: null } }, before),
+    true,
+  );
+});
+
+test("only closing the same bill opened from Online returns there", () => {
+  assert.equal(billBackToOnline(id, id), true);
+  assert.equal(billBackToOnline(id), false);
+  assert.equal(billBackToOnline("other", id), false);
+  assert.equal(billBackToOnline(), false);
 });

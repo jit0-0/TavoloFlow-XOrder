@@ -68,9 +68,9 @@ visit's lines no longer change, so it still matches the stored total. Closed tot
 order's own amounts never include the fee or the discount, which belong to the session. The bills page
 shows the dishes, the coupon line and the fee under the total, and the closure confirmation repeats the
 coupon's discount, because the restaurant's till issues the receipt and needs the same discount.
-A prepaid bill keeps the same total, labelled "Bill total", with "Paid online X €" under it in the
-success colour, on the bills page and in history; the bills list marks it "Paid online" beside its
-amount, whatever still waits in the kitchen, and history rows mark it too.
+Active prepaid bills lead with the amount paid online in green and an explicit reminder to collect
+nothing further. Details show the bill total separately. The list also shows that total when a
+refund is due. History retains the amount paid online and the refund status.
 
 Every closure of a prepaid bill refunds the payment less the final bill (design §17.6, as changed on
 2026-12-10): the closing update stores `refund_due_cents = max(online_paid_cents − closed total, 0)`.
@@ -88,11 +88,29 @@ job, so an unknown closure result still recovers by GET.
 
 Orders reuse the [kitchen DTO](kitchen-pass.md#kitchen-apis-and-transactions): original amount,
 remaining payable amount, status and immutable line snapshots with READY/cancellation timestamps.
-The bills list puts each session's name and its line of counts and opening time on the left (counts
-that are zero are left out) and the amount on the
-right, with the badges that need action under it: dishes still in the kitchen, "Paid online" and a
-refund. The bill summary and payment information appear before the closure controls, followed by
-the orders. The secondary action to close a table where nobody ordered remains at the bottom.
+
+The bills page groups open sessions in this order, with a count beside each nonempty group.
+
+1. Ready to close includes positive bills with no NEW lines, including prepaid orders.
+2. To prepare shows the remaining NEW line count for sessions already in the kitchen.
+3. Other bills includes empty tables and orders with all dishes cancelled.
+4. Scheduled shows confirmed pickups awaiting preparation, earliest pickup first. Other groups
+   preserve the server's opening order.
+
+The whole card opens the bill. A prominent action on the first group invites the owner to review
+the bill or, for prepaid orders, check pickup or delivery. Collection and closure still require the
+existing confirmation. Online confirmations identify the customer, channel, number, acceptance date
+and time and any scheduled pickup. The bill summary and payment information appear before the closure
+controls, followed by the orders. The secondary action to close a table where nobody ordered remains
+at the bottom.
+
+Before a scheduled order's kitchen start, its NEW lines read as scheduled. The card and detail show the
+agreed pickup and when the order will automatically appear in the kitchen. The kitchen warning and
+link appear only after release if lines remain NEW. An open detail refreshes at the transition.
+A missing kitchen start leaves the reservation marked as waiting for its start time.
+
+![Mobile bills and a scheduled pickup in the staff interface](../images/staff-checkout-zh.webp)
+
 An open bill's orders follow one another without cards of their own and show only what
 checkout needs: each line's quantity, name, options, remark, price and state, the state as coloured
 text (saffron to do, basil ready, muted cancelled) rather than a badge, the unit price only for several

@@ -3,8 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
-import { formatPickupDateTime, formatTime } from "@/lib/format";
-import { syncIsFresh, syncIsStalled } from "@/lib/live-view";
+import { appointmentTime, restaurantNow, staffTime } from "@/lib/staff-time";
 import { invalidateStoreViews } from "@/lib/store-views";
 import { onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
@@ -20,7 +19,12 @@ import {
 } from "./api";
 import { pickupMessages } from "./pickup-messages";
 import { onlineOrdersMessages } from "./messages";
-import type { RejectReason, ReservationCancelReason } from "./state";
+import {
+  canCancelPickup,
+  onlineSync,
+  type RejectReason,
+  type ReservationCancelReason,
+} from "./state";
 
 type OrdersNotice = { tone: "success" | "warning" | "error"; text: string; requestId?: string };
 
@@ -45,27 +49,30 @@ export function useOnlineOrders(account: CurrentAccount) {
   const active = useQuery({ ...onlineActiveQuery(account), ...polling });
   // Read only, so freshness never gates anything: it only follows the lists above.
   const notAccepted = useQuery({ ...onlineNotAcceptedQuery(account), ...polling });
-  const fresh = syncIsFresh(
-    pending.data?.receivedAt ?? 0,
-    view.now,
-    view.resumeAfter,
-    view.active,
-    pending.isError,
+  const sync = onlineSync(
+    {
+      pending: { at: pending.data?.receivedAt ?? 0, failed: pending.isError },
+      active: { at: active.dataUpdatedAt, failed: active.isError },
+      notAccepted: { at: notAccepted.dataUpdatedAt, failed: notAccepted.isError },
+    },
+    view,
+    openedAt,
   );
-  const activeFresh = syncIsFresh(
-    active.dataUpdatedAt,
-    view.now,
-    view.resumeAfter,
-    view.active,
-    active.isError,
+  const fresh = sync.pending.fresh;
+  const activeFresh = sync.active.fresh;
+  const now = restaurantNow(pending.data, view.now);
+  // Reread once when a reservation reaches its start between polls. The server confirms release.
+  const due = active.data?.items.some(
+    (order) =>
+      order.awaitingPreparation &&
+      order.kitchenStartsAt &&
+      Date.parse(order.kitchenStartsAt) <= now,
   );
-  const stalled = syncIsStalled(
-    fresh,
-    view.now,
-    Math.max(view.resumeAfter, openedAt),
-    view.active,
-    pending.isError,
-  );
+  useEffect(() => {
+    if (due && view.active)
+      invalidateStoreViews(client, account, ["online-active", "kitchen", "kitchen-count"]);
+  }, [due, view.active, client, account]);
+
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<OrdersNotice | null>(null);
   const ops = useOperations();
@@ -98,6 +105,7 @@ export function useOnlineOrders(account: CurrentAccount) {
         "online-active",
         "online-not-accepted",
         "kitchen",
+        "kitchen-count",
         "pass",
         "billing",
       ]),
@@ -169,7 +177,8 @@ export function useOnlineOrders(account: CurrentAccount) {
     notAccepted,
     fresh,
     activeFresh,
-    stalled,
+    sync,
+    now,
     busy,
     notice,
     clearNotice: () => setNotice(null),
@@ -183,8 +192,8 @@ export function useOnlineOrders(account: CurrentAccount) {
       decide(request.id, async (signal) => {
         const order = await acceptOnlineRequest(request.id, minutes, fee, maxMeters, signal);
         if (order.requestedPickupAt)
-          return `#${order.number} · ${pickupMessages[language].awaiting} · ${formatPickupDateTime(order.requestedPickupAt, language)}`;
-        const time = formatTime(order.estimatedAt, language);
+          return `#${order.number} · ${pickupMessages[language].awaiting} · ${appointmentTime(order.requestedPickupAt, language, now)}`;
+        const time = staffTime(order.estimatedAt, language, now);
         return order.channel === "DELIVERY"
           ? m.acceptedDelivery(order.number, time)
           : m.accepted(order.number, time);
@@ -206,7 +215,7 @@ export function useOnlineOrders(account: CurrentAccount) {
             activeFresh &&
             !active.isFetching &&
             active.data?.items.some(
-              (order) => order.sessionId === sessionId && order.awaitingPreparation,
+              (order) => order.sessionId === sessionId && canCancelPickup(order, now),
             ) === true,
           inlineCancellation: true,
         },
