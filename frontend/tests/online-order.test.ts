@@ -28,6 +28,7 @@ import {
   orderProgress,
   orderTokenKey,
   orderView,
+  orderingIssue,
   otherUnpaidOrder,
   paymentChoice,
   paymentOptions,
@@ -159,10 +160,33 @@ test("the fee summary spans the cheapest and dearest band up to the farthest", (
   });
 });
 
+test("live availability distinguishes a closed restaurant from a disabled delivery choice", () => {
+  const menu = { status: "OPEN" as const, restaurant: { deliveryEnabled: true } };
+  const pickupOnly = { ...menu, restaurant: { deliveryEnabled: false } };
+  assert.equal(orderingIssue(menu, "DELIVERY"), null);
+  assert.equal(orderingIssue(pickupOnly), null);
+  assert.equal(orderingIssue(pickupOnly, "DELIVERY"), "deliveryOff");
+  assert.equal(orderingIssue(pickupOnly, "PICKUP"), null);
+  const scheduled = { ...menu, status: "SCHEDULED_ONLY" as const };
+  assert.equal(orderingIssue(scheduled, "PICKUP"), null);
+  assert.equal(orderingIssue(scheduled, "DELIVERY"), "deliveryOff");
+  for (const [status, reason] of [
+    ["PAUSED", "paused"],
+    ["CLOSED_HOURS", "closed"],
+    ["BUSY", "busy"],
+    ["SUSPENDED", "suspended"],
+    ["NOT_OFFERED", "notOffered"],
+  ] as const) {
+    assert.equal(orderingIssue({ ...menu, status }), reason);
+    assert.equal(orderingIssue({ ...pickupOnly, status }, "DELIVERY"), reason);
+  }
+});
+
 test("the checkout button says the first reason it cannot go", () => {
   const ready = {
     live: true,
     contextReady: true,
+    availabilityIssue: null,
     fee: "manual" as const,
     shortfallCents: 0,
     amountTooLarge: false,
@@ -171,6 +195,14 @@ test("the checkout button says the first reason it cannot go", () => {
     verifying: false,
   };
   assert.equal(checkoutBlock(ready), null);
+  assert.equal(
+    checkoutBlock({ ...ready, availabilityIssue: "paused", fee: "lookup" }),
+    "unavailable",
+  );
+  assert.equal(
+    checkoutBlock({ ...ready, availabilityIssue: "deliveryOff", fee: "OUT_OF_RANGE" }),
+    "unavailable",
+  );
   assert.equal(checkoutBlock({ ...ready, amountTooLarge: true }), "amount");
   assert.equal(checkoutBlock({ ...ready, live: false, contextReady: false }), "offline");
   assert.equal(checkoutBlock({ ...ready, contextReady: false, fee: "OUT_OF_RANGE" }), "context");

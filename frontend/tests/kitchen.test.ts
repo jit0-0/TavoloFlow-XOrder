@@ -6,6 +6,7 @@ import { formatKitchenOrderTime } from "../src/features/kitchen/messages.ts";
 import type { OrderLine } from "../src/features/orders/api.ts";
 import {
   canCancel,
+  cancellationStatus,
   categoryFilter,
   dishGroups,
   hiddenCategoriesKey,
@@ -185,6 +186,25 @@ const ticket = (id: string, table: string, createdAt: string, items: OrderLine[]
     payableAmountCents: 0,
     items,
   }) satisfies KitchenOrder;
+
+test("cancellation requires the original line in the current queue, including later pages", () => {
+  const item = dish("line", rice, "炒饭");
+  const order = ticket("order", "1", "2026-10-28T12:00:00Z", [item]);
+  const page = { items: [order] };
+  const empty = { items: [] };
+  assert.equal(canCancel(cancellationStatus([empty, page], order, item.id)), true);
+  assert.equal(canCancel(cancellationStatus([empty], order, item.id)), false);
+  assert.equal(canCancel(cancellationStatus([page], order, "other")), false);
+  assert.equal(
+    canCancel(cancellationStatus([page], { ...order, sessionId: "other" }, item.id)),
+    false,
+  );
+  for (const status of ["READY", "CANCELLED"] as const) {
+    const updated = { items: [{ ...order, items: [{ ...item, status }] }] };
+    assert.equal(cancellationStatus([page, updated], order, item.id), status);
+    assert.equal(cancellationStatus([updated], order, item.id), status);
+  }
+});
 
 test("dish groups gather one dish across orders, the longest wait first", () => {
   const t1 = ticket("00000000-0000-4000-8000-000000000011", "1", "2026-10-28T12:00:00Z", [

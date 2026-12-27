@@ -27,7 +27,6 @@ import {
   readSubmission,
   submitOnlineRequest,
   type OnlineMenu,
-  type OnlineStatus,
   type OnlineSubmission,
 } from "./api";
 import { onlineOrderError, type OnlineOrderMessage } from "./messages";
@@ -47,6 +46,7 @@ import {
   omitRefusedPickupTime,
   onlineCartAmounts,
   onlineCartKey,
+  orderingIssue,
   otherUnpaidOrder,
   paymentChoice,
   paymentOptions,
@@ -61,18 +61,6 @@ import {
   type CheckoutForm,
   type OnlineCart,
 } from "./state";
-
-// Why the checkout cannot continue when the restaurant is not taking orders.
-const closedMessages: Record<
-  Exclude<OnlineStatus, "OPEN" | "SCHEDULED_ONLY">,
-  OnlineOrderMessage
-> = {
-  BUSY: "busy",
-  PAUSED: "paused",
-  CLOSED_HOURS: "closed",
-  NOT_OFFERED: "notOffered",
-  SUSPENDED: "suspended",
-};
 
 // The customer's online cart in this tab and the request it becomes. The full intent (request ID,
 // fulfillment, name, phone, address, lines and coupon) is saved and read back before the POST, so a lost
@@ -125,20 +113,19 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
   });
   const contextReady = !!context.data && !context.isError && !context.data.pending;
   const checkoutBlocked = !active || !contextReady;
+  const availabilityIssue = orderingIssue(data, form.fulfillment);
   // Set for a moment after a delivery fee answer arrives, so a repeated tap on the button that asked
   // for it cannot place the order before the customer has seen the fee.
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
-  const tier = quotedDeliveryTier(form, data.restaurant.deliveryTiers);
+  const tiers = data.restaurant.deliveryEnabled ? data.restaurant.deliveryTiers : [];
+  const tier = quotedDeliveryTier(form, tiers);
   const amounts = onlineCartAmounts(cart, review, form, tier);
   // Delivery only: the minimum this order must reach (the quoted band's, otherwise the lowest band's)
   // and what the amount shown still lacks. A new delivery order cannot be sent while it lacks
   // anything; the server checks again.
-  const minOrderCents =
-    form.fulfillment === "DELIVERY"
-      ? deliveryMinOrderCents(data.restaurant.deliveryTiers, tier)
-      : null;
+  const minOrderCents = form.fulfillment === "DELIVERY" ? deliveryMinOrderCents(tiers, tier) : null;
   const minOrderShortfall = cart.pending
     ? 0
     : deliveryShortfallCents(amounts.totalCents, minOrderCents);
@@ -354,19 +341,12 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
       const latest = await readOnlineMenu(slug, work.signal);
       if (!work.active()) return;
       client.setQueryData(onlineMenuKey(slug), latest);
-      if (latest.status !== "OPEN" && latest.status !== "SCHEDULED_ONLY") {
-        setMessage(closedMessages[latest.status]);
-        return;
-      }
+      // The cart shows the reason from the refreshed menu until ordering resumes.
+      if (orderingIssue(latest)) return;
       const next = refreshCart(current.current, latest.menu.items, latest.menu.optionGroups);
       remember(next);
       setReview(next);
       setRequestId(randomUuid());
-      // Delivery was turned off since the customer chose it: back to pickup, and say why.
-      if (form.fulfillment === "DELIVERY" && !latest.restaurant.deliveryEnabled) {
-        setForm({ ...form, fulfillment: "PICKUP" });
-        setMessage("deliveryOff");
-      }
       // The checkout is a page of its own, so the system back gesture returns to the menu.
       void navigate({ to: "/r/$slug/checkout", params: { slug } });
     } catch (e) {
@@ -383,12 +363,12 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
     }
   }
 
-  function back() {
+  const back = useCallback(() => {
     if (current.current.pending) return;
     // Closing during checkout preparation must not let a late response restore the review.
     if (ops.has("checkout")) cancel();
     setReview(null);
-  }
+  }, [cancel, ops]);
 
   // Asks the restaurant whether a typed code works today before showing its discount; the order then
   // sends that percentage, which the server checks again.
@@ -418,7 +398,7 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
   // and the customer can ask again.
   async function lookupFee() {
     if (current.current.pending || !isLive() || !live.current.restaurant.deliveryAutoQuote) return;
-    if (form.fulfillment !== "DELIVERY") return;
+    if (form.fulfillment !== "DELIVERY" || orderingIssue(live.current, form.fulfillment)) return;
     const address = form.address.trim();
     if (!address || address.length > MAX_ADDRESS_LENGTH) return;
     const work = start("checkout");
@@ -450,7 +430,14 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
 
   async function send(retry: boolean, turnstileToken: string | null) {
     if (blocked || !isLive()) return;
-    if (!retry && (checkoutBlocked || minOrderShortfall > 0)) return;
+    // A previous submission may have succeeded before the restaurant stopped taking orders.
+    // Its lookup and explicit retry must still use the saved intent.
+    if (
+      !retry &&
+      (checkoutBlocked || minOrderShortfall > 0 || orderingIssue(live.current, form.fulfillment))
+    )
+      return;
+    if (!retry && live.current.status === "SCHEDULED_ONLY" && !form.pickupTime) return;
     if (!retry && pickupTimeIssue(form, live.current.pickupTimes, refusedPickupTime)) return;
     if (!retry && (payment === null || payment === "choose")) return;
     // A delivery is placed only once its fee is known for this address, and never out of range.
@@ -581,6 +568,7 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
     live: active,
     contextReady,
     checkoutBlocked,
+    availabilityIssue,
     settling,
     minOrderCents,
     minOrderShortfall,

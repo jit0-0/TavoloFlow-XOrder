@@ -285,7 +285,7 @@ function OnlineCheckout(checkout: OnlineCheckoutContextValue) {
                 {m.couponToggle}
               </Button>
             )}
-            {(delivery || (!form.pickupDate && !form.pickupTime)) && (
+            {!model.availabilityIssue && (delivery || (!form.pickupDate && !form.pickupTime)) && (
               <p className="text-sm leading-6 text-muted-foreground">
                 {delivery ? m.asapDelivery : m.asap}
               </p>

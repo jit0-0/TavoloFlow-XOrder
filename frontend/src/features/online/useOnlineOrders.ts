@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
+import { errorTranslations } from "@/lib/api-messages";
+import { syncIsFresh } from "@/lib/live-view";
 import { appointmentTime, restaurantNow, staffTime } from "@/lib/staff-time";
 import { invalidateStoreViews } from "@/lib/store-views";
-import { onLifecycleChange, useLiveView } from "@/lib/useLiveView";
+import { isLive, onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import {
@@ -14,7 +16,9 @@ import {
   onlineActiveQuery,
   onlineNotAcceptedQuery,
   onlinePendingQuery,
+  onlinePendingKey,
   rejectOnlineRequest,
+  type OnlinePendingPage,
   type OnlinePendingRequest,
 } from "./api";
 import { pickupMessages } from "./pickup-messages";
@@ -22,6 +26,7 @@ import { onlineOrdersMessages } from "./messages";
 import {
   canCancelPickup,
   onlineSync,
+  pendingDecisionIssue,
   type RejectReason,
   type ReservationCancelReason,
 } from "./state";
@@ -112,14 +117,38 @@ export function useOnlineOrders(account: CurrentAccount) {
     [client, account],
   );
 
+  function decisionWarning(id: string, minutes?: number) {
+    if (!fresh) return m.stale;
+    const request = pending.data?.items.find((item) => item.id === id);
+    const issue = pendingDecisionIssue(request, now, minutes);
+    return issue ? errorTranslations[language][issue] : null;
+  }
+
+  // A poll or deadline can land between the last render and the tap.
+  function canDecide(id: string, minutes?: number) {
+    const latest = client.getQueryState<OnlinePendingPage>(onlinePendingKey(account));
+    const page = latest?.data;
+    const at = Date.now();
+    return (
+      !!page &&
+      syncIsFresh(page.receivedAt, at, view.resumeAfter, isLive(), latest.status === "error") &&
+      !pendingDecisionIssue(
+        page.items.find((item) => item.id === id),
+        restaurantNow(page, at),
+        minutes,
+      )
+    );
+  }
+
   async function decide(
     id: string,
     send: (signal: AbortSignal) => Promise<string>,
-    { canSend = fresh, inlineCancellation = false } = {},
+    { canSend, inlineCancellation = false }: { canSend: boolean; inlineCancellation?: boolean },
   ) {
-    if (!canSend || busy || !isSameAccount(client, account)) return false;
+    // Null means no write started: keep the confirmation open with its current warning.
+    if (!canSend || busy || !isSameAccount(client, account)) return null;
     const op = ops.start(id);
-    if (!op) return false;
+    if (!op) return null;
     const current = () => op.isCurrent() && isSameAccount(client, account);
     if (inlineCancellation) cancellingId.current = id;
     setBusy(id);
@@ -181,6 +210,7 @@ export function useOnlineOrders(account: CurrentAccount) {
     now,
     busy,
     notice,
+    decisionWarning,
     clearNotice: () => setNotice(null),
     refresh,
     accept: (
@@ -189,20 +219,28 @@ export function useOnlineOrders(account: CurrentAccount) {
       fee: number | null,
       maxMeters: number | null,
     ) =>
-      decide(request.id, async (signal) => {
-        const order = await acceptOnlineRequest(request.id, minutes, fee, maxMeters, signal);
-        if (order.requestedPickupAt)
-          return `#${order.number} · ${pickupMessages[language].awaiting} · ${appointmentTime(order.requestedPickupAt, language, now)}`;
-        const time = staffTime(order.estimatedAt, language, now);
-        return order.channel === "DELIVERY"
-          ? m.acceptedDelivery(order.number, time)
-          : m.accepted(order.number, time);
-      }),
+      decide(
+        request.id,
+        async (signal) => {
+          const order = await acceptOnlineRequest(request.id, minutes, fee, maxMeters, signal);
+          if (order.requestedPickupAt)
+            return `#${order.number} · ${pickupMessages[language].awaiting} · ${appointmentTime(order.requestedPickupAt, language, now)}`;
+          const time = staffTime(order.estimatedAt, language, now);
+          return order.channel === "DELIVERY"
+            ? m.acceptedDelivery(order.number, time)
+            : m.accepted(order.number, time);
+        },
+        { canSend: canDecide(request.id, minutes) },
+      ),
     reject: (request: OnlinePendingRequest, reason: RejectReason | null) =>
-      decide(request.id, async (signal) => {
-        await rejectOnlineRequest(request.id, reason, signal);
-        return m.rejected(request.number);
-      }),
+      decide(
+        request.id,
+        async (signal) => {
+          await rejectOnlineRequest(request.id, reason, signal);
+          return m.rejected(request.number);
+        },
+        { canSend: canDecide(request.id) },
+      ),
     cancelPickup: (sessionId: string, reason: ReservationCancelReason | null) =>
       decide(
         sessionId,

@@ -40,7 +40,9 @@ export function FulfillmentFields({
   const { form } = model;
   const m = onlineOrderMessages[language];
   // Before the address is priced, the delivery choice states the lowest minimum: "from" when bands differ.
-  const minimum = deliveryMinimumLabel(data.restaurant.deliveryTiers);
+  const minimum = data.restaurant.deliveryEnabled
+    ? deliveryMinimumLabel(data.restaurant.deliveryTiers)
+    : null;
   const delivery = form.fulfillment === "DELIVERY";
   // Outside the hours only a scheduled pickup can be ordered: no choice of fulfillment or of "as soon
   // as possible", and the hint says by when the restaurant confirms.
@@ -278,13 +280,15 @@ export function ContactFields({
               </p>
             )}
           </div>
-          <DeliveryDetails
-            fee={fee}
-            quote={model.quote}
-            finalFee={model.amounts.deliveryFeeCents}
-            data={data}
-            language={language}
-          />
+          {data.restaurant.deliveryEnabled && (
+            <DeliveryDetails
+              fee={fee}
+              quote={model.quote}
+              finalFee={model.amounts.deliveryFeeCents}
+              data={data}
+              language={language}
+            />
+          )}
         </>
       )}
       <div className={cn("space-y-4", delivery && "border-t pt-4")}>

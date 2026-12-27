@@ -113,7 +113,26 @@ export function waitLevel(minutes: number): "normal" | "late" | "overdue" {
   return minutes >= 20 ? "overdue" : minutes >= 10 ? "late" : "normal";
 }
 
-export function canCancel(status: OrderItemStatus) {
+// Both polls and individual write/recovery reads update these pages. A dialog's original
+// snapshot only identifies the line. It cannot authorize a cancellation after the order leaves.
+export function cancellationStatus(
+  pages: readonly { items: KitchenOrder[] }[] | undefined,
+  order: Pick<KitchenOrder, "id" | "sessionId">,
+  itemId: string,
+): OrderItemStatus | undefined {
+  let status: OrderItemStatus | undefined;
+  for (const page of pages ?? []) {
+    const current = page.items.find((o) => o.id === order.id && o.sessionId === order.sessionId);
+    const line = current?.items.find((i) => i.id === itemId);
+    if (!line) continue;
+    // A terminal result on either side of a page boundary wins.
+    if (line.status !== "NEW") return line.status;
+    status = line.status;
+  }
+  return status;
+}
+
+export function canCancel(status: OrderItemStatus | undefined) {
   return status === "NEW";
 }
 

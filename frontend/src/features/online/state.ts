@@ -2,7 +2,7 @@
 // mistake before sending; the server stays the authority.
 import { formatCents, minutesSince, parsePrice } from "../../lib/format.ts";
 import { syncIsFresh, syncIsStalled } from "../../lib/live-view.ts";
-import type { OnlineActiveOrder } from "./api.ts";
+import type { OnlineActiveOrder, OnlinePendingRequest } from "./api.ts";
 
 export const MINUTES_PER_DAY = 1440;
 
@@ -511,19 +511,35 @@ export function pendingBanner(items: readonly { paid: boolean }[]) {
   };
 }
 
-// Waited and remaining time of a request on the server's clock. The list carries the server's now,
-// received at receivedAt on this device; the device clock only measures time since then.
+// The list, dialogs and writes all use the same restaurant clock.
 export function requestTimes(
-  request: { submittedAt: string; expiresAt: string },
-  serverNow: string,
-  receivedAt: number,
+  request: Pick<OnlinePendingRequest, "submittedAt" | "expiresAt">,
   now: number,
 ) {
-  const at = Date.parse(serverNow) + Math.max(0, now - receivedAt);
   return {
-    waitedMinutes: minutesSince(request.submittedAt, at),
-    remainingSeconds: Math.max(0, Math.ceil((Date.parse(request.expiresAt) - at) / 1000)),
+    waitedMinutes: minutesSince(request.submittedAt, now),
+    remainingSeconds: Math.max(0, Math.ceil((Date.parse(request.expiresAt) - now) / 1000)),
   };
+}
+
+// A confirmation freezes the request shown to staff. Only the latest list can still authorize it.
+// Rejecting needs no preparation time, even when all the choices have elapsed.
+export function pendingDecisionIssue(
+  request:
+    | Pick<OnlinePendingRequest, "expiresAt" | "requestedPickupAt" | "availablePreparationMinutes">
+    | undefined,
+  now: number,
+  minutes?: number,
+) {
+  if (!request || Date.parse(request.expiresAt) <= now) return "ONLINE_REQUEST_CHANGED";
+  if (
+    minutes !== undefined &&
+    request.requestedPickupAt &&
+    (!request.availablePreparationMinutes?.includes(minutes) ||
+      Date.parse(request.requestedPickupAt) - minutes * 60_000 < now)
+  )
+    return "ONLINE_PICKUP_PREP_TIME_UNAVAILABLE";
+  return null;
 }
 
 // Every request is decided within ten minutes of reaching staff, except a reservation made outside the

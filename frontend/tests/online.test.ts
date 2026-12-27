@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { restaurantNow } from "../src/lib/staff-time.ts";
 import { billingMessages } from "../src/features/billing/messages.ts";
 import { onlineOrdersMessages } from "../src/features/online/messages.ts";
 import { pickupMessages } from "../src/features/online/pickup-messages.ts";
@@ -33,6 +34,7 @@ import {
   OPENING_MINUTES,
   paymentDeliveryWarning,
   pendingBanner,
+  pendingDecisionIssue,
   PICKUP_MINUTES,
   rejectReasons,
   requestTimes,
@@ -256,17 +258,45 @@ test("waiting and remaining time follow the server's clock, not the device's", (
   const request = { submittedAt: "2026-11-16T11:00:00Z", expiresAt: "2026-11-16T11:10:00Z" };
   // The device clock runs an hour behind; only the time since the list arrived comes from it.
   const receivedAt = Date.parse("2026-11-16T10:03:00Z");
-  assert.deepEqual(requestTimes(request, "2026-11-16T11:03:00Z", receivedAt, receivedAt + 30_500), {
-    waitedMinutes: 3,
-    remainingSeconds: 390,
-  });
-  assert.deepEqual(requestTimes(request, "2026-11-16T11:12:00Z", receivedAt, receivedAt), {
+  assert.deepEqual(
+    requestTimes(
+      request,
+      restaurantNow({ now: "2026-11-16T11:03:00Z", receivedAt }, receivedAt + 30_500),
+    ),
+    {
+      waitedMinutes: 3,
+      remainingSeconds: 390,
+    },
+  );
+  assert.deepEqual(requestTimes(request, Date.parse("2026-11-16T11:12:00Z")), {
     waitedMinutes: 12,
     remainingSeconds: 0,
   });
   assert.equal(formatCountdown(390), "6:30");
   assert.equal(formatCountdown(65), "1:05");
   assert.equal(formatCountdown(0), "0:00");
+});
+
+test("a pending decision follows removal, expiry and the latest preparation choices", () => {
+  const request = {
+    expiresAt: "2026-11-16T11:10:00Z",
+    requestedPickupAt: "2026-11-16T11:30:00Z",
+    availablePreparationMinutes: [10, 20, 30],
+  };
+  const now = Date.parse("2026-11-16T11:00:00Z");
+  for (const minutes of [undefined, 10]) {
+    assert.equal(pendingDecisionIssue(undefined, now, minutes), "ONLINE_REQUEST_CHANGED");
+    assert.equal(
+      pendingDecisionIssue(request, Date.parse(request.expiresAt), minutes),
+      "ONLINE_REQUEST_CHANGED",
+    );
+  }
+  assert.equal(pendingDecisionIssue(request, now, 30), null);
+  assert.equal(pendingDecisionIssue(request, now + 1, 30), "ONLINE_PICKUP_PREP_TIME_UNAVAILABLE");
+  const changed = { ...request, availablePreparationMinutes: [] };
+  assert.equal(pendingDecisionIssue(changed, now, 10), "ONLINE_PICKUP_PREP_TIME_UNAVAILABLE");
+  assert.equal(pendingDecisionIssue(changed, now), null);
+  assert.equal(pendingDecisionIssue({ ...changed, requestedPickupAt: null }, now, 10), null);
 });
 
 test("only a request with more than ten minutes left shows by when to confirm", () => {

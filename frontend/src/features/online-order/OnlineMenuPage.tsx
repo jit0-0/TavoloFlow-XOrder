@@ -26,28 +26,19 @@ import {
   RecentReservations,
   UnpaidNotice,
 } from "./OnlineViews";
+import { orderingIssue } from "./state";
 import { useOnlineCart } from "./useOnlineCart";
 
 // Why customers cannot order right now, or null while they can.
 function closedNotice(data: OnlineMenu, language: Language): string | null {
   const m = onlineOrderMessages[language];
-  switch (data.status) {
-    case "OPEN":
-    case "SCHEDULED_ONLY":
-      return null;
-    case "BUSY":
-      return m.busy;
-    case "PAUSED":
-      return m.paused;
-    case "CLOSED_HOURS":
-      return data.nextOpensAt
-        ? m.closedHours(formatWeekdayTime(data.nextOpensAt, language))
-        : m.closedNoHours;
-    case "NOT_OFFERED":
-      return m.notOffered;
-    case "SUSPENDED":
-      return m.suspended;
-  }
+  const issue = orderingIssue(data);
+  if (!issue) return null;
+  if (issue === "closed")
+    return data.nextOpensAt
+      ? m.closedHours(formatWeekdayTime(data.nextOpensAt, language))
+      : m.closedNoHours;
+  return m[issue];
 }
 
 function MenuContent({
@@ -115,6 +106,21 @@ function MenuContent({
     leaving.current = false;
     cart.back();
   });
+  // System Back skips the drawer's onOpenChange. Cancel the read as soon as the
+  // cart history entry is left, but let a successful navigation to checkout through.
+  const back = cart.back;
+  useEffect(
+    () =>
+      router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+        if (
+          fromLocation?.state.sheet === "cart" &&
+          toLocation.state.sheet !== "cart" &&
+          fromLocation.pathname === toLocation.pathname
+        )
+          back();
+      }),
+    [router, back],
+  );
   // The router scrolls every navigation to the top; coming back from the checkout returns to where
   // the customer left the menu instead.
   useEffect(

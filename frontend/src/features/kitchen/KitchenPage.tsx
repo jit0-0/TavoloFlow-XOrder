@@ -29,7 +29,7 @@ import type { KitchenOrder } from "./api";
 import { CategoryDialog } from "./CategoryDialog";
 import { DishCard, OrderTicket, type LineControls } from "./KitchenViews";
 import { kitchenMessages } from "./messages";
-import { canCancel, type KitchenView } from "./state";
+import { canCancel, cancellationStatus, type KitchenView } from "./state";
 import { useKitchen } from "./useKitchen";
 
 type ItemConfirmation = { order: KitchenOrder; item: OrderLine };
@@ -57,18 +57,10 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
     },
   };
 
-  // The confirmed line as last seen in a write result or a poll.
-  const candidates = confirmation
-    ? [
-        model.latest[confirmation.order.id],
-        model.query.data?.pages
-          .flatMap((page) => page.items)
-          .find((o) => o.id === confirmation.order.id),
-      ].flatMap((o) => o?.items.filter((i) => i.id === confirmation.item.id) ?? [])
-    : [];
-  // Terminal states cannot be undone. Any observed terminal response invalidates the confirmation.
-  const current = candidates.find((i) => i.status !== "NEW") ?? candidates[0] ?? confirmation?.item;
-  const changed = !!confirmation && current?.status !== "NEW";
+  const current = confirmation
+    ? cancellationStatus(model.query.data?.pages, confirmation.order, confirmation.item.id)
+    : undefined;
+  const changed = !!confirmation && !canCancel(current);
   const confirmingBusy =
     !!confirmation &&
     (model.busy.includes(confirmation.order.id) ||
@@ -248,9 +240,7 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
         onCancel={() => setConfirmation(null)}
       >
         {changed && (
-          <Notice tone="error">
-            {m.changed(current ? m.item[current.status] : m.unknownStatus)}
-          </Notice>
+          <Notice tone="error">{current ? m.changed(m.item[current]) : m.noLongerQueued}</Notice>
         )}
       </ConfirmDialog>
     </Tabs>

@@ -23,6 +23,7 @@ import {
   deliveryFeeFits,
   DELIVERY_MINUTES,
   formatCountdown,
+  pendingDecisionIssue,
   PICKUP_MINUTES,
   requestTimes,
   sameDeliveryTier,
@@ -303,15 +304,12 @@ export function PendingRequestCard({
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
   const pickup = pickupMessages[language];
-  const times = requestTimes(request, page.now, page.receivedAt, model.view.now);
-  const disabled = !model.fresh || !!model.busy || times.remainingSeconds === 0;
+  const serverNow = model.now;
+  const times = requestTimes(request, serverNow);
+  const disabled = !model.fresh || !!model.busy || !!pendingDecisionIssue(request, serverNow);
   const delivery = request.fulfillment === "DELIVERY";
   const reservation = request.requestedPickupAt;
-  const serverNow = model.now;
-  const minutesFit = (minutes: number) =>
-    !reservation ||
-    (request.availablePreparationMinutes?.includes(minutes) &&
-      Date.parse(reservation) - minutes * 60_000 >= serverNow);
+  const minutesFit = (minutes: number) => !pendingDecisionIssue(request, serverNow, minutes);
   // Delivery is accepted with one of the restaurant's current fee bands. A band edited or removed
   // meanwhile is no longer picked, so a new fee is never sent without being chosen again.
   const tiers = page.delivery?.tiers ?? [];
@@ -369,7 +367,7 @@ export function PendingRequestCard({
             {m.reject}
           </Button>
         </div>
-        {reservation && !PICKUP_MINUTES.some(minutesFit) && (
+        {reservation && times.remainingSeconds > 0 && !PICKUP_MINUTES.some(minutesFit) && (
           <Notice tone="warning">{pickup.noPrepOptions}</Notice>
         )}
         <div

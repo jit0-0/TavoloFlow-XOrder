@@ -964,7 +964,8 @@ return from the status page replaces it with the menu. Most refusals that free t
 with a notice. A refused pickup time keeps checkout open so the customer can choose another time.
 The header's back arrow and the system back return to the menu with
 the cart open again; "Add dishes" (below) returns with it closed. Leaving keeps the cart and the form,
-cancels in-flight checkout preparation and keeps any submission or recovery in progress. The header
+cancels in-flight checkout preparation and keeps any submission or recovery in progress. Closing the
+mobile cart with system back also cancels preparation, so a late read cannot reopen checkout. The header
 also has the language switch. The page scrolls as an ordinary document. The footer sticks to the
 bottom except at heights up to `30rem`, when it scrolls with the form to leave room for the fields.
 
@@ -1001,10 +1002,11 @@ the delivery privacy line also names the address.
 
 The footer holds the amounts, the one reason the button cannot be tapped and the button.
 `checkoutBlock` picks the first reason: offline, the ordering context unknown or blocked (its own
-notice, with the waiting order's link or a retry), out of range, below the minimum, a fee that has just
-appeared, the security check. While a delivery has no fee yet the button reads "Calculate delivery
-fee" and asks for it; then only the address must be valid, and only the context and the minimum block
-it. Below the minimum (`deliveryShortfallCents` against `deliveryMinOrderCents`, the server's rule:
+notice, with the waiting order's link or a retry), ordering or delivery unavailable, out of range,
+below the minimum, total too large, no payment method, a fee that has just appeared, the security
+check. While a delivery needs a quote the button reads "Calculate delivery fee". Only the address
+needs to be filled in for this step. Connectivity, ordering context, availability and amount checks
+still apply. Below the minimum (`deliveryShortfallCents` against `deliveryMinOrderCents`, the server's rule:
 the quoted band's minimum, otherwise the lowest band's; on the total after the coupon, as the server
 compares) the reason reads "minimum X, Y to go" with "Add dishes" and "Switch to pickup"; ordinary
 cart editing shows the same line with the item total, so customers who went back to add dishes see
@@ -1050,9 +1052,14 @@ quote so checkout asks again, and rereads the menu. `DELIVERY_FEE_CHANGED` likew
 customer to the cart for another review, keeping any available distance and refreshing the fee
 settings. Checkout blocks a new order when the dishes plus the final delivery fee exceed the
 supported amount. A saved intent from an earlier client still permits lookup by its original ID.
-If "Checkout" finds delivery turned
-off since the customer chose it, the form goes back to pickup and says so; a `DELIVERY_NOT_OFFERED`
-refusal says the restaurant isn't delivering and pickup is possible. Placing the order builds the
+If the restaurant stops taking orders while checkout is open, the next menu refresh explains why
+beside the disabled button. The form stays filled in and becomes usable again when ordering resumes.
+If the restaurant turns off delivery after the customer selected it, checkout keeps the selection
+and address, hides delivery prices and offers "Switch to pickup". This also applies when returning
+to checkout. A new delivery requires delivery to be enabled again. The scheduled-pickup-only rule
+still applies outside opening hours. These checks leave lookup and explicit retry of an unresolved
+submission available. A `DELIVERY_NOT_OFFERED` refusal also explains the pickup option.
+Placing the order builds the
 intent (request ID from `randomUuid`, fulfillment, trimmed name, normalized phone, trimmed address and
 notes for delivery and null for pickup, lines with confirmed prices, the confirmed coupon or null),
 writes it into the cart and reads
@@ -1342,6 +1349,10 @@ the automatic kitchen start. Cancellation requires both the server's awaiting fl
 in the future. The confirmation distinguishes keeping and cancelling the reservation. It includes the
 customer, dated acceptance and pickup, the optional reason and any full refund. Rejection and card
 capture confirmations also identify the original request by customer and submission date.
+Both confirmations follow the pending list and the restaurant clock. A missing or expired request
+disables confirmation and shows a warning in the dialog. Capture also requires the chosen preparation
+time to remain available and its start to be no earlier than now. Staff actions check the latest
+cached pending list and time again on tap before sending.
 
 The header tracks the oldest successful read of the three lists. If only some lists stall, it reports
 a partial update and each affected section explains which data may be stale. Pending freshness gates
@@ -1673,10 +1684,14 @@ discarded.
   the fee of an address without a house number, with one, and beyond the bands, and tap again right
   after an answer. Use the back arrow, the system back and a reload on the checkout page, and the back
   gesture (an iPhone's edge swipe, the browser's back) with the cart or a dish's options open. Close
-  during a delayed checkout read and verify that the cart is editable. Leave during an unresolved
+  the cart with system back during a delayed checkout read and verify that the cart remains editable
+  after the read finishes. Pause and resume orders with checkout open, then disable delivery with
+  an address filled in and check the explicit switch to pickup. Leave during an unresolved
   submission and verify that the original request remains available to recover. Staff side at 360px in zh,
   it and en: the banner and its tap hint on every staff page, the ringing continuing with the kitchen
   sound off, the tabs with Online last (and the menu on 首页 with dine-in on), the call and route
   buttons and the band cells, accept and reject (with the dialog), a lost accept response, the kitchen, pass, bills and
   history labels with a 30-character name, checkout of a pickup order, and closing one as not
-  collected with the history filter.
+  collected with the history filter. Keep a confirmation open while another device handles the
+  request, the request expires or a preparation time becomes unavailable. Check that the dialog
+  explains the change and sends no write.

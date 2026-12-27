@@ -36,10 +36,10 @@ export function RejectDialog({
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
   const request = value?.request;
+  const warning = request && !model.busy ? model.decisionWarning(request.id) : null;
   async function reject() {
     if (!value) return;
-    await model.reject(value.request, value.reason);
-    onChange(null);
+    if ((await model.reject(value.request, value.reason)) !== null) onChange(null);
   }
   return (
     <ConfirmDialog
@@ -49,7 +49,7 @@ export function RejectDialog({
       description={m.rejectHint}
       confirmLabel={m.rejectConfirm}
       busy={!!request && model.busy === request.id}
-      confirmDisabled={!model.fresh || !!model.busy}
+      confirmDisabled={!!warning || !!model.busy}
       onConfirm={() => void reject()}
       onCancel={() => onChange(null)}
     >
@@ -62,6 +62,7 @@ export function RejectDialog({
       )}
       {value && (
         <RadioGroup
+          disabled={!!warning || !!model.busy}
           value={value.reason ?? "NONE"}
           onValueChange={(reason) =>
             onChange({ ...value, reason: reason === "NONE" ? null : (reason as RejectReason) })
@@ -86,6 +87,7 @@ export function RejectDialog({
       {request?.requestedPickupAt && (
         <p className="text-sm font-medium">{m.rejectReservationCall}</p>
       )}
+      {warning && <Notice tone="warning">{warning}</Notice>}
     </ConfirmDialog>
   );
 }
@@ -104,10 +106,11 @@ export function CaptureDialog({
 }) {
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
+  const warning =
+    value && !model.busy ? model.decisionWarning(value.request.id, value.minutes) : null;
   async function capture() {
     if (!value) return;
-    await model.accept(value.request, value.minutes, null, null);
-    close();
+    if ((await model.accept(value.request, value.minutes, null, null)) !== null) close();
   }
   return (
     <ConfirmDialog
@@ -120,7 +123,7 @@ export function CaptureDialog({
       }
       confirmLabel={m.captureConfirm}
       busy={!!value && model.busy === value.request.id}
-      confirmDisabled={!model.fresh || !!model.busy}
+      confirmDisabled={!!warning || !!model.busy}
       onConfirm={() => void capture()}
       onCancel={close}
     >
@@ -132,6 +135,7 @@ export function CaptureDialog({
         />
       )}
       {value && <p className="text-sm font-medium">{value.label}</p>}
+      {warning && <Notice tone="warning">{warning}</Notice>}
     </ConfirmDialog>
   );
 }

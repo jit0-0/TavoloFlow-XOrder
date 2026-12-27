@@ -7,6 +7,7 @@ import type {
   OnlineOrder,
   OnlineOrderingContext,
   OnlineSubmission,
+  OnlineStatus,
   PickupCalendar,
 } from "./api.ts";
 import { isLanguage, type Language } from "../../lib/language.ts";
@@ -367,8 +368,34 @@ export function feeRange(tiers: readonly { maxMeters: number; feeCents: number }
   };
 }
 
+// The menu and cart only need the restaurant status. Once in checkout, a poll can
+// also disallow the chosen fulfillment. Keep that choice until the customer changes it.
+const closedMessages = {
+  BUSY: "busy",
+  PAUSED: "paused",
+  CLOSED_HOURS: "closed",
+  NOT_OFFERED: "notOffered",
+  SUSPENDED: "suspended",
+} as const satisfies Record<Exclude<OnlineStatus, "OPEN" | "SCHEDULED_ONLY">, string>;
+
+type OrderingIssue = (typeof closedMessages)[keyof typeof closedMessages] | "deliveryOff";
+
+export function orderingIssue(
+  menu: { status: OnlineStatus; restaurant: { deliveryEnabled: boolean } },
+  fulfillment?: Fulfillment,
+): OrderingIssue | null {
+  if (menu.status !== "OPEN" && menu.status !== "SCHEDULED_ONLY")
+    return closedMessages[menu.status];
+  if (
+    fulfillment === "DELIVERY" &&
+    (!menu.restaurant.deliveryEnabled || menu.status === "SCHEDULED_ONLY")
+  )
+    return "deliveryOff";
+  return null;
+}
+
 // Why "Place order" cannot be tapped now, shown right above it; null when it can. The first reason
-// wins: the browser must be live and the ordering context known, then the address must be in range
+// wins: the browser must be live, the context known and ordering open. The address must be in range
 // and the dishes must reach the minimum. While the fee still has to be asked for, the same button asks
 // for it, so nothing else blocks. A restaurant taking only online payments cannot take a delivery
 // whose fee it confirms itself (paymentOptions offers nothing). A fee that has just appeared holds the
@@ -377,6 +404,7 @@ export function feeRange(tiers: readonly { maxMeters: number; feeCents: number }
 export type CheckoutBlock =
   | "offline"
   | "context"
+  | "unavailable"
   | "outOfRange"
   | "minOrder"
   | "amount"
@@ -386,6 +414,7 @@ export type CheckoutBlock =
 export function checkoutBlock(state: {
   live: boolean;
   contextReady: boolean;
+  availabilityIssue: OrderingIssue | null;
   fee: FeeStatus;
   shortfallCents: number;
   amountTooLarge: boolean;
@@ -395,6 +424,7 @@ export function checkoutBlock(state: {
 }): CheckoutBlock | null {
   if (!state.live) return "offline";
   if (!state.contextReady) return "context";
+  if (state.availabilityIssue) return "unavailable";
   if (state.fee === "OUT_OF_RANGE") return "outOfRange";
   if (state.shortfallCents > 0) return "minOrder";
   if (state.amountTooLarge) return "amount";

@@ -56,7 +56,7 @@ const zh = {
     `取消「${dish}」后不能撤销，这道菜会从账单中去掉。请先确认厨房不再制作。`,
   confirmCancel: "确认取消菜品",
   changed: (status: string) => `菜品已变为「${status}」，本次取消确认已失效。`,
-  unknownStatus: "未知",
+  noLongerQueued: "这道菜已不在待做列表中，无法继续取消。",
   // Hook feedback.
   recovered: (table: string, outcome: Outcome) =>
     `${table}：${
@@ -135,7 +135,7 @@ export const kitchenMessages: Record<Language, typeof zh> = {
       `Annullando «${dish}» non si torna indietro e il piatto esce dal conto. Prima verifica con la cucina che non venga preparato.`,
     confirmCancel: "Annulla piatto",
     changed: (status) => `Il piatto ora è «${status}»: questa conferma non è più valida.`,
-    unknownStatus: "sconosciuto",
+    noLongerQueued: "Il piatto non è più tra quelli da preparare. Non puoi più annullarlo qui.",
     recovered: (table, outcome) =>
       `${table}: ${
         {
@@ -210,7 +210,7 @@ export const kitchenMessages: Record<Language, typeof zh> = {
       `Cancelling “${dish}” can’t be undone, and the dish leaves the bill. First check with the kitchen that it won’t be made.`,
     confirmCancel: "Cancel dish",
     changed: (status) => `The dish is now “${status}”: this confirmation no longer applies.`,
-    unknownStatus: "unknown",
+    noLongerQueued: "This dish is no longer in the queue. You can’t cancel it here.",
     recovered: (table, outcome) =>
       `${table}: ${
         {

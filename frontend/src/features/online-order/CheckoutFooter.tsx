@@ -32,6 +32,7 @@ export function CheckoutFooter({
   const block = checkoutBlock({
     live: model.live,
     contextReady: model.contextReady,
+    availabilityIssue: model.availabilityIssue,
     fee,
     shortfallCents: model.minOrderShortfall,
     amountTooLarge: model.amounts.payableCents === null,
@@ -40,7 +41,11 @@ export function CheckoutFooter({
     verifying,
   });
   const pickup = (
-    <Button variant="outline" onClick={() => model.editPickup({ fulfillment: "PICKUP" })}>
+    <Button
+      variant="outline"
+      disabled={model.busy}
+      onClick={() => model.editPickup({ fulfillment: "PICKUP" })}
+    >
       {m.switchToPickup}
     </Button>
   );
@@ -50,6 +55,15 @@ export function CheckoutFooter({
   if (block === "offline") reason = <Notice tone="warning">{m.offlineNow}</Notice>;
   else if (block === "context")
     reason = <OrderingContextNotice model={model} language={language} />;
+  else if (block === "unavailable" && model.availabilityIssue)
+    reason = (
+      <Notice
+        tone="warning"
+        action={model.availabilityIssue === "deliveryOff" ? pickup : callAction}
+      >
+        {m[model.availabilityIssue]}
+      </Notice>
+    );
   else if (block === "outOfRange")
     reason = (
       <Notice
@@ -139,7 +153,7 @@ export function CheckoutFooter({
         )}
         <AmountLines model={model} language={language} />
         {!pending && reason}
-        {!pending && payOnline && (
+        {!pending && payOnline && !model.availabilityIssue && (
           <p className="text-xs leading-5 text-muted-foreground">
             {m.holdTerms(formatMoney(payable, language))}
           </p>

@@ -180,6 +180,11 @@ routine synchronization warnings, not write gating; failures/offline status warn
 status line beside the green dot gives only the time of the last update ("Updated 13:16"); once the
 view is stalled (red dot) it gives the full date and time of the last successful one.
 
+An open cancellation dialog checks the line against the loaded pages of the NEW queue, including
+updates from writes and recovery. If the line has changed or the whole order has left the queue,
+the dialog explains the change and disables confirmation. The tap checks the cache again before
+sending. The screen keeps no separate history of processed orders for these checks.
+
 Kitchen persists minimal `{ orderId, sessionId, itemId, kind }` markers per tab/restaurant/account before
 writing; one pending action blocks its order. The marker appears only once the result is unknown.
 Recovery GETs the original order and target line. A terminal state is reported as observed, without
@@ -239,3 +244,5 @@ Tests: [kitchen/pass integration](../../backend/TavoloFlow.Api.Tests/KitchenTest
 Manual scenarios: two devices race on one line, cancellation versus closure, lost responses with
 GET-only recovery, category selection, multiple pages, first-load/resume sound baselines, offline write
 gating and delivery/closure removing the correct waiting lines. Check phones and tablets in all languages.
+Keep cancellation open while another device completes the last NEW line. After the next refresh,
+verify that the order disappears and the dialog prevents cancellation.

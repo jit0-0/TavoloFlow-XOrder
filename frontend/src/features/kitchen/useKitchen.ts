@@ -27,6 +27,8 @@ import {
 } from "./api";
 import { kitchenMessages } from "./messages";
 import {
+  canCancel,
+  cancellationStatus,
   dishGroups,
   kitchenViewKey,
   pendingKitchenKey,
@@ -122,8 +124,6 @@ export function useKitchen(account: CurrentAccount) {
   // Orders with any operation running (write or recovery), and those with a write running.
   const [busy, setBusy] = useState<string[]>([]);
   const [writing, setWriting] = useState<string[]>([]);
-  // The newest version of each order a write or recovery returned, for the cancel confirmation.
-  const [latest, setLatest] = useState<Record<string, KitchenOrder>>({});
   const { play, ...sound } = useAlertSound("tavoloflow:kitchen-sound", orderChime);
 
   const ops = useOperations();
@@ -172,7 +172,6 @@ export function useKitchen(account: CurrentAccount) {
     // Stop older list reads before applying a newer mutation/recovery result.
     await client.cancelQueries({ queryKey: scope });
     if (!valid()) return;
-    setLatest((values) => ({ ...values, [order.id]: order }));
     client.setQueriesData<InfiniteData<KitchenPage>>({ queryKey: scope }, (data) =>
       data
         ? {
@@ -242,6 +241,10 @@ export function useKitchen(account: CurrentAccount) {
 
   async function perform(order: KitchenOrder, item: OrderLine, kind: "ready" | "cancel") {
     if (!fresh || item.status !== "NEW" || markers.has(order.id) || !sameAccount()) return;
+    if (kind === "cancel") {
+      const latest = client.getQueryData<InfiniteData<KitchenPage>>([...scope, "NEW"]);
+      if (!canCancel(cancellationStatus(latest?.pages, order, item.id))) return;
+    }
     const op = ops.start(order.id);
     if (!op) return;
     const current = () => op.isCurrent() && sameAccount();
@@ -324,7 +327,6 @@ export function useKitchen(account: CurrentAccount) {
     // timed-out request, or a reload); while the request is in flight only its ticket is locked.
     pending: markers.markers.filter((p) => !writing.includes(p.orderId)),
     storageWarning: markers.storageWarning,
-    latest,
     ...sound,
     perform,
     recover,
