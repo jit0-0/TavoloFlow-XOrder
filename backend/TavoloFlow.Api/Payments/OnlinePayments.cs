@@ -10,8 +10,8 @@ namespace TavoloFlow.Api.Payments;
 // An online payment (design §17.4, §17.5): the Stripe payment page that holds the amount, the one
 // conditional write that records the hold, shared by Stripe's webhook, the status page's return check
 // and the settlement, and the capture when staff accept. Stripe is always called outside transactions,
-// with the restaurant's own key. Staff see the request only once the hold is recorded, and have ten
-// minutes from its authorization. Releases and refunds belong to StripeSettlement.
+// with the restaurant's own key. Staff see the request only once the hold is recorded and while
+// they can still decide. Releases and refunds belong to StripeSettlement.
 public sealed class OnlinePayments(
     ApplicationDbContext db,
     StripeClient stripe,
@@ -171,8 +171,8 @@ public sealed class OnlinePayments(
 
     // The hold is recorded only for a completed page of this request whose payment intent waits for
     // capture with exactly the request's amount and currency. Authorization comes from Stripe's charge,
-    // kept within [submission, now] so clock differences cannot break the row's checks; staff then have
-    // ten minutes from it. A hold learned too late is recorded already expired, so staff never see it
+    // kept within [submission, now] so clock differences cannot break the row's checks.
+    // A hold learned too late is recorded already expired, so staff never see it
     // and the settlement releases it; the settlement also calls this for a notice that never came. A
     // request the settlement already closed stays closed, so it can never wait for staff again.
     internal async Task RecordAsync(
@@ -228,7 +228,8 @@ public sealed class OnlinePayments(
             : OnlinePickup.DecideBy(
                 await OnlineAvailability.HoursAsync(db, restaurantId, ct),
                 TimeZoneInfo.FindSystemTimeZoneById(restaurant.TimeZone),
-                authorizedAt
+                authorizedAt,
+                request.RequestedPickupAt
             );
         await db
             .OnlineRequests.Where(r => r.Id == requestId && r.AuthorizedAt == null)

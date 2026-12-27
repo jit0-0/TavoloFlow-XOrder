@@ -37,10 +37,23 @@ public static class OnlinePickup
             : null;
     }
 
-    // A reservation's deadline: ten minutes after staff can next decide, so one made outside the hours
-    // waits for the opening. Staff may decide earlier.
-    public static DateTime DecideBy(OnlineSlot[] hours, TimeZoneInfo zone, DateTime at) =>
-        (DecisionOpensAt(hours, zone, at) ?? at) + OnlineRequestService.WaitingTime;
+    // Outside the hours a reservation waits for opening. A late card hold can leave less
+    // than ten minutes to decide, or none if even the shortest preparation can no longer fit.
+    public static DateTime DecideBy(
+        OnlineSlot[] hours,
+        TimeZoneInfo zone,
+        DateTime at,
+        DateTime? pickup = null
+    )
+    {
+        var deadline = (DecisionOpensAt(hours, zone, at) ?? at) + OnlineRequestService.WaitingTime;
+        if (pickup is null)
+            return deadline;
+        var lastStart = pickup.Value.AddMinutes(-PreparationChoices[0]);
+        if (lastStart <= at)
+            return at;
+        return lastStart < deadline ? lastStart : deadline;
+    }
 
     public static OnlinePickupCalendar Calendar(
         OnlineSlot[] hours,

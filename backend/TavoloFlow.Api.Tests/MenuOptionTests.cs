@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TavoloFlow.Api.Accounts;
@@ -82,6 +83,33 @@ public sealed class MenuOptionTests(PostgreSqlFixture database) : IClassFixture<
         Assert.All(menu.Items, item => Assert.Equal([created.Id], item.OptionGroupIds));
         await using var db = database.CreateContext();
         Assert.False(await db.MenuOptions.AnyAsync(x => x.Id == medium.Id));
+    }
+
+    [Theory]
+    [InlineData("minSelect")]
+    [InlineData("priceDeltaCents")]
+    public async Task SaveGroup_OmittedSelectionMinimumOrPrice_KeepsExistingValues(string field)
+    {
+        using var host = new AccountTestHost(database);
+        var seed = await SeedAsync();
+        using var owner = await LoginAsync(host, seed.Owner);
+        var input = Size([seed.Tea.Id, seed.Juice.Id]);
+        var group = await CreateGroupAsync(owner, input);
+        var body = JsonSerializer.SerializeToNode(input, JsonSerializerOptions.Web)!;
+        var options = body["options"]!;
+        options[0]!["id"] = group.Options[0].Id;
+        options[1]!["id"] = group.Options[1].Id;
+        var target = field == "minSelect" ? body : options[1]!;
+        Assert.True(target.AsObject().Remove(field));
+
+        await AssertErrorAsync(
+            await SendAsync(owner, HttpMethod.Put, $"{Groups}/{group.Id}", body),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        var saved = Assert.Single((await ReadMenuAsync(owner)).OptionGroups);
+        Assert.Equal(1, saved.MinSelect);
+        Assert.Equal([0L, 100L], saved.Options.Select(o => o.PriceDeltaCents));
     }
 
     [Theory]

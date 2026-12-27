@@ -121,7 +121,7 @@ public sealed record CouponDiscountResponse(string Code, int PercentOff, long Di
 }
 
 // The first submission and every repeat of it return the same values, except for online payment, where
-// ExpiresAt moves to ten minutes after the hold's authorization and PaymentStatus follows the payment:
+// ExpiresAt moves to the staff decision deadline and PaymentStatus follows the payment:
 // AWAITING (the customer has not paid yet), AUTHORIZED (the hold is placed; the request waits for staff
 // or has ended) or LAPSED (the payment page lapsed unpaid). PaymentUrl is Stripe's payment page, only in
 // a submission's answer while it is AWAITING. Offline requests have neither.

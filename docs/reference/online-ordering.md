@@ -112,10 +112,11 @@ Outside the hours customers can still book a pickup: the status is `SCHEDULED_ON
 [Availability](#availability)) while scheduling is on, the next opening is at most six days away (an
 online payment's card hold lasts seven) and the calendar offers a time. Only a scheduled pickup can be
 sent then; an immediate order or a delivery gets `ONLINE_CLOSED` with `nextOpensAt`. The decision
-window is `OnlinePickup.DecideBy`: ten minutes after the current or next opening, so a booking sent
-at night waits until ten past opening (an online payment's from its authorization, see
-[the hold](#online-payment)). Staff may accept it any time before; the lock-screen notification goes
-out at once and names the pickup (`pickupAt`). The bootstrap adds `confirmBy`, `DecideBy` of now, only
+deadline comes from `OnlinePickup.DecideBy`. A booking sent at night normally waits until ten past
+opening. For a card payment the deadline also depends on when the hold was authorized and how much
+preparation time remains (see [online payment](#online-payment)). Staff can accept before opening.
+The lock-screen notification goes out as soon as the booking reaches staff and names the pickup
+(`pickupAt`). The bootstrap adds `confirmBy`, `DecideBy` of now, only
 with `SCHEDULED_ONLY`. A pause, a closed online service or the 20-request cap stop bookings as they stop
 orders. The customer pages say the restaurant confirms as soon as someone sees the booking, by that
 time at the latest: the menu notice (neutral, in place of the usual line), the checkout (no
@@ -404,7 +405,7 @@ opens the payment page outside any transaction; the answer adds:
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `paymentStatus` | `AWAITING` (not paid), `AUTHORIZED` (hold placed: with staff, or ended) or `LAPSED` (page expired unpaid); omitted offline |
 | `paymentUrl`    | Stripe's payment page, only in a POST's answer while `AWAITING`                                                  |
-| `expiresAt`     | for an online request, ten minutes after the hold once it is placed (a booking outside the hours: the next opening + 10 min) |
+| `expiresAt`     | payment deadline while awaiting the hold, then the staff decision deadline described below |
 
 Recovery by client request ID returns the same fields without `paymentUrl`. A page that cannot be
 created (Stripe unreachable, the key refused, the connection gone) is `ONLINE_PAYMENT_UNAVAILABLE` (503)
@@ -434,7 +435,10 @@ restaurant's currency. It locks the restaurant SHARE and then the request UPDATE
 decided nor authorized, and writes `authorized_at` (the charge's creation time, kept within
 `[submitted_at, now]`), `payment_intent_id`, the page ID and `expires_at` = authorization + 10 minutes
 (a scheduled pickup: `OnlinePickup.DecideBy` from the authorization, so a booking paid at night waits
-for the opening + 10 minutes).
+for the opening + 10 minutes). Staff must accept before the shortest preparation would start
+(currently ten minutes before pickup). If authorization comes at or after that cutoff, the request
+expires immediately. Settlement releases the hold without the request entering the pending list
+or sending a notification. The payment page keeps its 35-minute window.
 A pause, closing time or the 20-request cap does not invalidate an existing submission. If the
 platform turned online ordering off after the payment window expired, the hold keeps that expired
 deadline. Settlement then releases the hold or refunds a capture. Only a hold still waiting for staff
@@ -590,7 +594,7 @@ as a status:
 | `ACCEPTED`         | `accepted_at` is set (with `estimated_at` and `session_id`)                               |
 | `REJECTED`         | `rejected_at` is set (`reject_reason` optional)                                           |
 | `AWAITING_PAYMENT` | neither, online and not yet authorized, and now is before `expires_at` (submission + 35 min) |
-| `WAITING`          | neither, offline or authorized, and now is before `expires_at` (submission, or the hold, + 10 min; a booking outside the hours, the next opening + 10 min) |
+| `WAITING`          | neither, offline or authorized, and now is before `expires_at` (submission or hold + 10 min for immediate orders, `OnlinePickup.DecideBy` for reservations) |
 | `EXPIRED`          | neither, and now is at or after `expires_at`                                              |
 
 `Online/OnlineRequestState` holds the only copy of this rule: `Undecided`, `Waiting` and
@@ -854,10 +858,11 @@ for this address and the final fee the customer saw, including any waiver. The s
    and the current band. A different fee from the one submitted returns `DELIVERY_FEE_CHANGED` (409)
    after the duplicate check. The undiscounted dishes plus the final fee must fit in a JavaScript
    safe integer. An excess returns `DELIVERY_TOTAL_TOO_LARGE` (409) and the transaction rolls back.
-7. Inserts the request with a random 32-byte Base64URL status token, `expires_at` ten minutes after
-   submission (a scheduled pickup: `OnlinePickup.DecideBy`, ten minutes after the current or next
-   opening), the coupon's code and percentage and a quote's fee and distance (`delivery_fee_cents`,
-   `delivery_distance_meters`, both or neither, delivery only: `ck_online_request_delivery_quote`), and
+7. Inserts the request with a random 32-byte Base64URL status token. Offline requests expire ten minutes
+   after submission or at `OnlinePickup.DecideBy` for a reservation. Online payments begin with the
+   35-minute payment window. The row stores the coupon's code and percentage and a quote's fee and
+   distance (`delivery_fee_cents`, `delivery_distance_meters`). The constraint
+   `ck_online_request_delivery_quote` permits this pair only on deliveries and requires both or neither. The API
    returns `{ statusToken, number, expiresAt, requestedPickupAt? }`, omitting the time for immediate
    orders. Acceptance uses the stored coupon and quoted fee.
 8. In the same transaction, clears the name, phone, address, notes and source digests of the restaurant's requests
@@ -1181,10 +1186,10 @@ transaction-scoped and release on commit or rollback.
 | `POST /api/staff/online/requests/{id}/reject` | STAFF/OWNER | `{ reason }`: null, `SOLD_OUT`, `BUSY`, `CLOSING` (`OUT_OF_RANGE`, `BELOW_MIN_ORDER` delivery) → 204 |
 | `POST /api/staff/online/sessions/{id}/cancel-reservation` | STAFF/OWNER | `{ reason? }` → 204 for cancellation before preparation |
 
-The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`; the cap and the
-ten-minute window keep it small, so it has no paging and no limit, and `now` is the server's clock for
-the page's countdown. It is ordered by `expires_at`, then ID: a card request's ten minutes start at its
-hold, so submission order would misplace it. Each item carries `paid` (the hold is placed), shown as a
+The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`. It has no
+paging or limit and returns `now` for the page's countdown. It is ordered by `expires_at`, then ID,
+because the time of card authorization and the pickup time can change which order expires first.
+Each item carries `paid` (the hold is placed), shown as a
 neutral "Card hold" badge beside the number, and `heldCents`, the held amount (null until the hold).
 Each pending item carries the number, fulfillment, name, phone, delivery address
 and notes, submission and expiry times, the default language, the submitted lines (the status page's

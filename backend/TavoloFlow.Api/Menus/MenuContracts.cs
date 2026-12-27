@@ -41,7 +41,7 @@ public sealed record OptionGroupInput(
     string? NameZh,
     string? NameIt,
     string? NameEn,
-    int MinSelect,
+    [property: JsonRequired] int MinSelect,
     int MaxSelect,
     OptionInput?[]? Options,
     Guid[]? MenuItemIds,
@@ -54,7 +54,7 @@ public sealed record OptionInput(
     string? NameZh,
     string? NameIt,
     string? NameEn,
-    long PriceDeltaCents,
+    [property: JsonRequired] long PriceDeltaCents,
     string[]? AllergenCodes
 );
 

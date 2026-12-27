@@ -128,12 +128,11 @@ public sealed class OnlineRequestService(
             DefaultLanguageSnapshot = restaurant.DefaultLanguage,
             RequestedPickupAt = form.RequestedPickupAt,
             SubmittedAt = submittedAt,
-            // Until the payment page lapses; the hold's authorization then gives staff ten minutes. A
-            // reservation made outside the hours waits for the opening instead (OnlinePickup.DecideBy).
+            // Online payments use the payment window until authorization sets the decision deadline.
             ExpiresAt =
                 online ? submittedAt + OnlinePayments.PaymentWindow
                 : form.RequestedPickupAt is null ? submittedAt + WaitingTime
-                : OnlinePickup.DecideBy(hours, zone, submittedAt),
+                : OnlinePickup.DecideBy(hours, zone, submittedAt, form.RequestedPickupAt),
             PaymentMethod = form.PaymentMethod,
             // The bill at acceptance: the discounted dishes plus the quoted fee.
             PaymentAmountCents = online ? discountedItems + (deliveryFee ?? 0) : null,

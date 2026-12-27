@@ -233,6 +233,8 @@ exceed 50 in total. Required groups are never preselected for the guest.
   availability, options without an id are added (available), options left out are deleted, and the
   array order is the option order. `menuItemIds` replaces the dishes that use the group. Foreign ids
   return `MENU_RESOURCE_NOT_FOUND`. `0 <= minSelect <= maxSelect <= options`, `maxSelect >= 1`.
+  Send `minSelect` and every option's `priceDeltaCents` even when zero. Omitting either returns
+  `VALIDATION_FAILED` and leaves the shared group unchanged.
 - Every save requires `allergenReviewed: true`, as for dishes; options store canonical allergen codes.
   Orders add the chosen options' allergens to the dish's, so the dish never has to list them. Like the
   dish editor, the group editor keeps an existing group's review ticked and clears it when an option's

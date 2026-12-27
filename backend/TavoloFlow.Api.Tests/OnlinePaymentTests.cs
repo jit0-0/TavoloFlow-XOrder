@@ -397,6 +397,56 @@ public sealed class OnlinePaymentTests(PostgreSqlFixture database)
         );
     }
 
+    [Theory]
+    [InlineData(15)]
+    [InlineData(20)]
+    [InlineData(31)]
+    public async Task PaymentCheck_ReservationPaidLate_StopsWaitingAtLastPreparationStart(
+        int paidAfterMinutes
+    )
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await SeedShopAsync(database);
+        await ConnectAsync(database, host, shop.RestaurantId, PaymentMode.OnlineOnly);
+        await using (var db = database.CreateContext())
+            await db
+                .Restaurants.Where(r => r.Id == shop.RestaurantId)
+                .ExecuteUpdateAsync(u => u.SetProperty(r => r.PickupMinNoticeMinutes, 30));
+        using var staff = await LoginAsync(host, shop.Staff);
+        using var customer = host.Browser();
+        var pickup = MondayNoon.UtcDateTime.AddMinutes(30);
+        var id = Guid.NewGuid();
+        var submitted = await SubmittedAsync(
+            await SubmitAsync(customer, shop, Body(id, shop, requestedPickupAt: pickup))
+        );
+        var checkoutId = (await RequestAsync(database, id)).CheckoutSessionId!;
+
+        host.Clock.Set(MondayNoon.AddMinutes(paidAfterMinutes));
+        host.StripeService.Complete(checkoutId, host.Clock.GetUtcNow());
+        Assert.Null(await PaymentUrlAsync(customer, submitted.StatusToken));
+        // Paying at 12:15 leaves five minutes to accept. At 12:20 or later the hold expires immediately.
+        if (paidAfterMinutes < 20)
+        {
+            var pending = Assert.Single(
+                (
+                    await staff.GetFromJsonAsync<OnlinePendingPage>("/api/staff/online/pending")
+                )!.Items
+            );
+            Assert.Equal(new[] { 10 }, pending.AvailablePreparationMinutes);
+            Assert.Equal(pickup.AddMinutes(-10), pending.ExpiresAt);
+            host.Clock.Set(MondayNoon.AddMinutes(20));
+        }
+        Assert.Empty(
+            (await staff.GetFromJsonAsync<OnlinePendingPage>("/api/staff/online/pending"))!.Items
+        );
+        await host.SettleAsync();
+        var status = await StatusAsync(customer, submitted.StatusToken);
+        Assert.Equal("EXPIRED", status.Phase);
+        Assert.Equal(host.Clock.GetUtcNow().UtcDateTime, status.ExpiresAt);
+        Assert.True(status.Payment!.Released);
+    }
+
     [Fact]
     public async Task PaymentCheck_LateHoldAndUnpaidPage_NeverReachStaff()
     {
