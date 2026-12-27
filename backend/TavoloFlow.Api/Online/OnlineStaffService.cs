@@ -20,7 +20,7 @@ public sealed class OnlineStaffService(
 {
     // The fixed estimated-time choices: ready to collect, or delivered.
     public static readonly int[] PickupMinutes = OnlinePickup.PreparationChoices;
-    public static readonly int[] DeliveryMinutes = [30, 45, 60, 90];
+    public static readonly int[] DeliveryMinutes = [15, 30, 45, 60, 75, 90];
 
     // The soonest deadline comes first. A later authorization can exceed the submission cap,
     // so limiting this list to the cap could hide a request until it expires.

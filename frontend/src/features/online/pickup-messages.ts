@@ -52,7 +52,8 @@ const zh = {
   preparing: "正在备餐",
   delayed: "仍在备餐，请稍等",
   appointment: (time: string) => `预约 · ${time} 取餐`,
-  prepChoice: "接单并选择提前多久备餐",
+  prepChoice: (held: boolean): string =>
+    held ? "提前多久备餐 · 选好后确认扣款" : "提前多久备餐 · 点选即接单",
   prepLabel: (n: number) => `接单，提前 ${n} 分钟备餐`,
   noPrepOptions: "已没有足够的备餐时间，请拒绝这笔预约。",
   cancel: "取消预约",
@@ -134,7 +135,10 @@ export const pickupMessages: Record<Language, typeof zh> = {
     preparing: "In preparazione",
     delayed: "Stiamo ancora preparando l’ordine. Attendi ancora un po’.",
     appointment: (time) => `Ritiro programmato · ${time}`,
-    prepChoice: "Accetta scegliendo il tempo di preparazione",
+    prepChoice: (held) =>
+      held
+        ? "Scegli il tempo di preparazione, poi conferma l’addebito"
+        : "Tocca il tempo di preparazione per accettare",
     prepLabel: (n) => `Accetta e inizia a preparare ${n} min prima`,
     noPrepOptions: "Il tempo per preparare l’ordine è insufficiente. Rifiuta la richiesta.",
     cancel: "Annulla il ritiro",
@@ -215,7 +219,8 @@ export const pickupMessages: Record<Language, typeof zh> = {
     preparing: "Preparing your order",
     delayed: "Still preparing your order. Please wait a little longer.",
     appointment: (time) => `Scheduled pickup · ${time}`,
-    prepChoice: "Accept with a preparation time",
+    prepChoice: (held) =>
+      held ? "Choose a prep time, then confirm the charge" : "Tap a prep time to accept",
     prepLabel: (n) => `Accept and start preparing ${n} min before pickup`,
     noPrepOptions: "There’s no longer enough time to prepare this order. Decline the request.",
     cancel: "Cancel reservation",

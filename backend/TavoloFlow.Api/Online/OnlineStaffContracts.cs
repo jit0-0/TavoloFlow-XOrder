@@ -7,7 +7,7 @@ using TavoloFlow.Api.Entities;
 namespace TavoloFlow.Api.Online;
 
 // EstimatedMinutes is one of the fixed choices for the request's fulfillment (pickup: 10/20/30/45,
-// delivery: 30/45/60/90). For manual delivery, send the current band's upper distance and the fee
+// delivery: 15/30/45/60/75/90). For manual delivery, send the current band's upper distance and the fee
 // shown to staff. Legacy clients can send just the fee when there are no free-delivery thresholds.
 // Pickup and already quoted deliveries take neither field.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

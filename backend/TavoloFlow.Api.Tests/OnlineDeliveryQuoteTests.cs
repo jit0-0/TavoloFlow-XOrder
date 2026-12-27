@@ -330,9 +330,10 @@ public sealed class OnlineDeliveryQuoteTests(PostgreSqlFixture database)
             HttpStatusCode.BadRequest,
             "VALIDATION_FAILED"
         );
-        var accepted = await PostAsync(staff, path, new { estimatedMinutes = 30 });
+        var accepted = await PostAsync(staff, path, new { estimatedMinutes = 15 });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var order = (await accepted.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
+        Assert.Equal(order.AcceptedAt.AddMinutes(15), order.EstimatedAt);
         Assert.Equal((200L, 2600L), (order.DeliveryFeeCents!.Value, order.TotalAmountCents));
     }
 

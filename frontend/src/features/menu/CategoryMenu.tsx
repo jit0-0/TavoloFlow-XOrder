@@ -41,14 +41,9 @@ export function CategoryMenu({
   const name = selected && displayName(selected, menu.defaultLanguage, language).text;
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="outline" aria-label={m.manageCategories} className="max-sm:px-2" />
-        }
-      >
-        <ListTree />
-        <span className="sm:hidden">{m.categories}</span>
-        <span className="max-sm:hidden">{m.manageCategories}</span>
+      <DropdownMenuTrigger render={<Button variant="outline" className="max-sm:px-2" />}>
+        <ListTree className="max-sm:hidden" aria-hidden="true" />
+        {m.manageCategories}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-52">
         <DropdownMenuItem disabled={disabled} onClick={() => open({ kind: "category" })}>

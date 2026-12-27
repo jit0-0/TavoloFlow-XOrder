@@ -72,7 +72,13 @@ public sealed class OnlinePaymentCaptureTests(PostgreSqlFixture database)
         )!;
         Assert.Equal(2360, Assert.Single(pending.Items).HeldCents);
 
-        var response = await AcceptAsync(staff, paid.Request.Id, 45);
+        await AssertErrorAsync(
+            await AcceptAsync(staff, paid.Request.Id, 25),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        Assert.Empty(host.StripeService.Captures);
+        var response = await AcceptAsync(staff, paid.Request.Id, 15);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var order = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
         Assert.Equal(2360, order.TotalAmountCents);
@@ -90,6 +96,7 @@ public sealed class OnlinePaymentCaptureTests(PostgreSqlFixture database)
 
         var stored = await RequestAsync(database, paid.Request.ClientRequestId);
         Assert.Equal(stored.AcceptedAt, stored.CapturedAt);
+        Assert.Equal(order.AcceptedAt.AddMinutes(15), stored.EstimatedAt);
         await using (var db = database.CreateContext())
             Assert.Equal(
                 2360,
@@ -105,6 +112,7 @@ public sealed class OnlinePaymentCaptureTests(PostgreSqlFixture database)
         Assert.Equal(2360, Assert.Single(active.Items).PaidCents);
         var status = await StatusAsync(paid.Customer, paid.Submitted.StatusToken);
         Assert.Equal("ACCEPTED", status.Phase);
+        Assert.Equal(stored.EstimatedAt, status.EstimatedAt);
         Assert.Equal(new OnlineOrderPaymentResponse(2360, true, true, true), status.Payment);
     }
 

@@ -692,18 +692,21 @@ const ordersZh = {
   itemSeparator: "、",
   fulfillment: { PICKUP: "自取", DELIVERY: "配送" },
   waited: (minutes: number) => `已等 ${minutes} 分钟`,
-  remaining: (time: string) => `剩 ${time}`,
+  remaining: (time: string) => `接单剩余 ${time}`,
   // A reservation made outside the hours waits until the opening: the deadline instead of a countdown.
   submittedAt: (time: string) => `${time} 下单`,
   confirmBy: (time: string) => `${time} 前确认`,
   callButton: "拨打",
   routeButton: "路线",
+  mapShort: "地图",
   mapButton: "在地图中打开",
   subtotal: (amount: string) => `小计 ${amount}`,
-  acceptWith: "接单并选择预计取餐时间",
+  acceptWith: (held: boolean): string =>
+    held ? "预计取餐时间 · 选好后确认扣款" : "预计取餐时间 · 点选即接单",
+  acceptWithDelivery: (held: boolean): string =>
+    held ? "预计送达时间 · 选好后确认扣款" : "预计送达时间 · 点选即接单",
   minutes: (minutes: number) => `${minutes} 分钟`,
   acceptLabel: (number: number, minutes: number) => `接单 #${number}，${minutes} 分钟后可取`,
-  acceptWithDelivery: "接单并选择预计送达时间",
   acceptAfterBand: "先选配送档位，再选预计送达时间",
   acceptDeliveryLabel: (number: number, minutes: number) =>
     `接单 #${number}，${minutes} 分钟内送达`,
@@ -783,17 +786,24 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     itemSeparator: ", ",
     fulfillment: { PICKUP: "Ritiro", DELIVERY: "Consegna" },
     waited: (minutes) => `In attesa da ${minutes} min`,
-    remaining: (time) => `Scade tra ${time}`,
+    remaining: (time) => `${time} per accettare`,
     submittedAt: (time) => `Ordinato ${time}`,
     confirmBy: (time) => `Conferma entro ${time}`,
     callButton: "Chiama",
     routeButton: "Percorso",
+    mapShort: "Mappa",
     mapButton: "Apri in Maps",
     subtotal: (amount) => `Subtotale ${amount}`,
-    acceptWith: "Accetta e scegli tra quanto sarà pronto",
+    acceptWith: (held) =>
+      held
+        ? "Scegli tra quanto sarà pronto, poi conferma l’addebito"
+        : "Tocca il tempo di ritiro per accettare",
+    acceptWithDelivery: (held) =>
+      held
+        ? "Scegli il tempo di consegna, poi conferma l’addebito"
+        : "Tocca il tempo di consegna per accettare",
     minutes: (minutes) => `${minutes} min`,
     acceptLabel: (number, minutes) => `Accetta #${number}, pronto tra ${minutes} min`,
-    acceptWithDelivery: "Accetta e scegli tra quanto arriva",
     acceptAfterBand: "Scegli prima la fascia, poi tra quanto arriva",
     acceptDeliveryLabel: (number, minutes) => `Accetta #${number}, consegna entro ${minutes} min`,
     tierChoice: "Fascia di consegna (in base ai km del percorso)",
@@ -868,17 +878,20 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     itemSeparator: ", ",
     fulfillment: { PICKUP: "Pickup", DELIVERY: "Delivery" },
     waited: (minutes) => `Waiting ${minutes} min`,
-    remaining: (time) => `Expires in ${time}`,
+    remaining: (time) => `${time} to accept`,
     submittedAt: (time) => `Ordered ${time}`,
     confirmBy: (time) => `Confirm by ${time}`,
     callButton: "Call",
     routeButton: "Route",
+    mapShort: "Map",
     mapButton: "Open in Maps",
     subtotal: (amount) => `Subtotal ${amount}`,
-    acceptWith: "Accept and choose when it’s ready",
+    acceptWith: (held) =>
+      held ? "Choose a pickup time, then confirm the charge" : "Tap a pickup time to accept",
+    acceptWithDelivery: (held) =>
+      held ? "Choose a delivery time, then confirm the charge" : "Tap a delivery time to accept",
     minutes: (minutes) => `${minutes} min`,
     acceptLabel: (number, minutes) => `Accept #${number}, ready in ${minutes} min`,
-    acceptWithDelivery: "Accept and choose when it arrives",
     acceptAfterBand: "Pick the delivery band first, then when it arrives",
     acceptDeliveryLabel: (number, minutes) => `Accept #${number}, delivered within ${minutes} min`,
     tierChoice: "Delivery band (by route distance)",

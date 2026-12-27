@@ -219,6 +219,20 @@ test("waiting cards and the banner identify an authorization, not a captured pay
   }
 });
 
+test("the time hint explains when a charge still needs confirmation", () => {
+  for (const [language, accept, confirm] of [
+    ["zh", "点选即接单", "确认扣款"],
+    ["it", "per accettare", "conferma l’addebito"],
+    ["en", "to accept", "confirm the charge"],
+  ] as const) {
+    const m = onlineOrdersMessages[language];
+    for (const hint of [m.acceptWith, m.acceptWithDelivery, pickupMessages[language].prepChoice]) {
+      assert.ok(hint(false).includes(accept));
+      assert.ok(hint(true).includes(confirm));
+    }
+  }
+});
+
 test("the banner counts waiting requests and card holds and warns once the cap stops new orders", () => {
   const requests = (count: number, paid = 0) =>
     Array.from({ length: count }, (_, i) => ({ paid: i < paid }));
@@ -612,7 +626,7 @@ test("a typed delivery fee is a decimal amount, 0 when free, within the safe tot
 
 test("delivery has its own times and its own reasons: out of range and below the minimum", () => {
   assert.deepEqual([...PICKUP_MINUTES], [10, 20, 30, 45]);
-  assert.deepEqual([...DELIVERY_MINUTES], [30, 45, 60, 90]);
+  assert.deepEqual([...DELIVERY_MINUTES], [15, 30, 45, 60, 75, 90]);
   assert.deepEqual(rejectReasons("PICKUP"), ["SOLD_OUT", "BUSY", "CLOSING"]);
   assert.deepEqual(rejectReasons("DELIVERY"), [
     "SOLD_OUT",

@@ -264,6 +264,7 @@ function MenuContent({ account }: { account: CurrentAccount }) {
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <FilterChips
+                    centerSelection
                     label={m.categories}
                     value={selected?.id ?? ""}
                     onChange={(id) => {
@@ -271,12 +272,11 @@ function MenuContent({ account }: { account: CurrentAccount }) {
                       setCategoryId(id || null);
                     }}
                     items={[
-                      { value: "", label: `${m.all} (${menu.items.length})` },
+                      { value: "", label: m.all, count: menu.items.length },
                       ...menu.categories.map((category) => ({
                         value: category.id,
-                        label: `${displayName(category, menu.defaultLanguage, language).text} (${
-                          menu.items.filter((item) => item.categoryId === category.id).length
-                        })`,
+                        label: displayName(category, menu.defaultLanguage, language).text,
+                        count: menu.items.filter((item) => item.categoryId === category.id).length,
                       })),
                     ]}
                   />

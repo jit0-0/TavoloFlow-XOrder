@@ -9,12 +9,8 @@ import {
   saveLanguage,
   selectedLanguage,
 } from "../src/features/public-menu/language.ts";
-import {
-  categoryAt,
-  centeredScroll,
-  isHeld,
-  isPageEnd,
-} from "../src/features/public-menu/category-spy.ts";
+import { categoryAt, isHeld, isPageEnd } from "../src/features/public-menu/category-spy.ts";
+import { categoryFade, centeredScroll } from "../src/lib/category-scroll.ts";
 import { publicMenuUrl, isLocalOnlyUrl } from "../src/features/tables/qr-url.ts";
 
 test("guest language uses the owner's preference unless a valid explicit choice exists", () => {
@@ -207,4 +203,14 @@ test("the category row centres the marked category as far as it can scroll", () 
   // A row that fits the screen never moves.
   assert.equal(centeredScroll(0, 80, 0), 0);
   assert.equal(centeredScroll(0, 80, -4), 0);
+});
+
+test("only edges with more categories fade, including fractional and overscrolled positions", () => {
+  const rail = { scrollWidth: 480, clientWidth: 222, scrollLeft: 0 };
+  assert.equal(categoryFade(rail), "right");
+  assert.equal(categoryFade({ ...rail, scrollLeft: -5 }), "right");
+  assert.equal(categoryFade({ ...rail, scrollLeft: 256 }), "both");
+  assert.equal(categoryFade({ ...rail, scrollLeft: 257.5 }), "left");
+  assert.equal(categoryFade({ ...rail, scrollLeft: 266 }), "left");
+  assert.equal(categoryFade({ ...rail, clientWidth: 480, scrollLeft: -5 }), "none");
 });

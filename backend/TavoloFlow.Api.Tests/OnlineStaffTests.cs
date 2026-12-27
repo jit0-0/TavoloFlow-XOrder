@@ -773,13 +773,16 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         foreach (
             var (id, minutes, fee) in new (Guid, int, long?)[]
             {
-                (delivery.Id, 20, 250), // a pickup time
+                (delivery.Id, 10, 250), // pickup times
+                (delivery.Id, 20, 250),
                 (delivery.Id, 120, 250),
                 (delivery.Id, 60, null), // the fee is required, 0 when free
                 (delivery.Id, 60, -1),
                 (delivery.Id, 60, InputRules.MaxSafeCents - 2400 + 1),
                 (pickup.Id, 20, 0), // pickup takes no fee
+                (pickup.Id, 15, null),
                 (pickup.Id, 60, null),
+                (pickup.Id, 75, null),
             }
         )
             await AssertErrorAsync(
@@ -882,10 +885,11 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
                 "DELIVERY_FEE_CHANGED"
             );
 
-        var accepted = await AcceptAsync(staff, request.Id, 30, 0, 4000);
+        var accepted = await AcceptAsync(staff, request.Id, 75, 0, 4000);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var order = (await accepted.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
         Assert.Equal((0L, 2160L), (order.DeliveryFeeCents, order.TotalAmountCents));
+        Assert.Equal(Noon.AddMinutes(75), order.EstimatedAt);
     }
 
     // The fee counts in the bill while any dish does: PAID and NO_SHOW record it, a fully cancelled

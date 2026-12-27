@@ -19,8 +19,3 @@ export const isHeld = (heldAt: number | null, scrollY: number) =>
 // first category.
 export const isPageEnd = (scrollY: number, viewHeight: number, pageHeight: number) =>
   scrollY > 0 && scrollY + viewHeight >= pageHeight - 2;
-
-// Where the category row scrolls to bring the marked category to its middle (offset: how far that
-// category's centre is from the row's), as far as the row can go.
-export const centeredScroll = (scrollLeft: number, offset: number, maxScroll: number) =>
-  Math.min(Math.max(scrollLeft + offset, 0), Math.max(maxScroll, 0));

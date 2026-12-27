@@ -12,7 +12,7 @@ import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { OnlinePendingPage, OnlinePendingRequest } from "./api";
-import { CallIcon, DeliveryAddress, RouteIcon } from "./DeliveryAddress";
+import { CallIcon, DeliveryAddress, MapButton } from "./DeliveryAddress";
 import { onlineOrdersMessages } from "./messages";
 import type { Capture } from "./OnlineOrderDialogs";
 import { pickupMessages } from "./pickup-messages";
@@ -201,7 +201,7 @@ function DeliveryTerms({
         <DeliveryAddress
           address={request.deliveryAddress}
           notes={request.deliveryNotes}
-          action={<RouteIcon address={request.deliveryAddress} origin={origin} />}
+          action={<MapButton address={request.deliveryAddress} origin={origin} compact />}
         />
       )}
       {quoted !== null ? (
@@ -323,8 +323,11 @@ export function PendingRequestCard({
   const quoted = request.deliveryFeeCents;
   const fee = quoted ?? (tier ? deliveryFeeForTier(tier, discountedTotal(request)) : null);
   const amountTooLarge = fee !== null && !deliveryFeeFits(request.itemsTotalCents, fee);
+  const timeHint = delivery ? m.acceptWithDelivery : reservation ? pickup.prepChoice : m.acceptWith;
+  const needsBand = delivery && quoted === null && tiers.length > 0 && fee === null;
+  const hintId = `accept-time-${request.id}`;
   return (
-    <article className="surface space-y-3 p-4">
+    <article className="surface @container space-y-3 p-4">
       <RequestHeader request={request} times={times} serverNow={serverNow} />
       {reservation && (
         <p className="text-base font-semibold tabular-nums">
@@ -351,14 +354,8 @@ export function PendingRequestCard({
         {/* The times stay disabled until a band is picked: say so where they are. Rejecting, the other
             way out, sits beside it as a secondary action that opens a confirmation. */}
         <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 text-sm font-medium">
-            {!delivery
-              ? reservation
-                ? pickup.prepChoice
-                : m.acceptWith
-              : quoted === null && tiers.length > 0 && fee === null
-                ? m.acceptAfterBand
-                : m.acceptWithDelivery}
+          <p id={hintId} className="min-w-0 text-sm font-medium text-balance">
+            {needsBand ? m.acceptAfterBand : timeHint(request.heldCents !== null)}
           </p>
           <Button
             variant="outline"
@@ -372,7 +369,14 @@ export function PendingRequestCard({
         {reservation && !PICKUP_MINUTES.some(minutesFit) && (
           <Notice tone="warning">{pickup.noPrepOptions}</Notice>
         )}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div
+          role="group"
+          aria-labelledby={hintId}
+          className={cn(
+            "grid gap-2",
+            delivery ? "grid-cols-3 @xl:grid-cols-6" : "grid-cols-2 sm:grid-cols-4",
+          )}
+        >
           {(delivery ? DELIVERY_MINUTES : PICKUP_MINUTES).map((minutes) => {
             const label = delivery
               ? m.acceptDeliveryLabel(request.number, minutes)
@@ -384,6 +388,7 @@ export function PendingRequestCard({
                 key={minutes}
                 variant="soft"
                 size="lg"
+                className={delivery ? "px-2" : undefined}
                 disabled={
                   disabled || !minutesFit(minutes) || amountTooLarge || (delivery && fee === null)
                 }

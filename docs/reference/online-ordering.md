@@ -1211,9 +1211,11 @@ order restaurant → online request), and requires the request to be still waiti
 otherwise `ONLINE_REQUEST_CHANGED` (409). A waiting request left over from an older deployment
 with online ordering switched off returns `ONLINE_NOT_OFFERED` (409) before capture. A suspended
 restaurant returns `SERVICE_SUSPENDED`. A pause, the current hours, sold-out items and the delivery
-switch do not affect acceptance. Prices come from the submitted snapshot. `estimatedMinutes` is 10, 20, 30 or 45 for pickup and 30, 45, 60 or 90 for
-delivery. A quoted delivery keeps its stored fee. It and pickup take neither delivery field. For
-manual delivery, the staff member sends the chosen current band's `deliveryTierMaxMeters` and the
+switch do not affect acceptance. Prices come from the submitted snapshot. `estimatedMinutes` is
+10, 20, 30 or 45 for pickup and 15, 30, 45, 60, 75 or 90 for delivery. A delivery estimate covers
+preparation and travel from acceptance to arrival. A quoted delivery keeps its stored fee.
+Pickup and quoted delivery take neither delivery field. For manual delivery, the staff member
+sends the chosen current band's `deliveryTierMaxMeters` and the
 final `deliveryFeeCents` shown in the card. The server recomputes the fee under the same restaurant
 lock from the current band and the request's submitted subtotal and coupon. A changed fee or missing
 band returns `DELIVERY_FEE_CHANGED` (409) so staff can review the refreshed choices. Older clients may
@@ -1287,19 +1289,20 @@ detail column uses the banner's current height for its sticky top offset and ava
 `/staff/online` (the last tab, so without a back link) lists the pending requests. Counts show "–"
 until the first read. When only active orders remain, the pending count shows zero and the active
 orders follow immediately. Each pending card starts with its number, fulfillment and any card hold.
-In the last ten minutes (`showsCountdown`) the card shows elapsed and remaining time by the server's
-clock (`requestTimes`, red under three minutes). Earlier, a booking shows when it was placed and
+In the last ten minutes (`showsCountdown`) the card shows elapsed time and time left to accept
+by the server's clock (`requestTimes`, red under three minutes). Earlier, a booking shows when it was placed and
 when to confirm it by. `formatNearTime` includes the weekday for dates other than today.
 The name and phone sit beside a 44px call button (`CallIcon`, outlined in the restaurant's primary
 colour, labelled "Call +39 …" for screen readers). The requested pickup time, dishes, options and
 remarks follow. Delivery and orders with coupons show the subtotal. Coupons show their code and
-discount. Pickup shows the amount to collect or the amount held. A delivery then shows the address with the doorbell notes as text and a route icon button beside it (`RouteIcon`):
-the driving route from the restaurant's coordinates (`routeUrl`, the customer's own text as
-destination, so Google Maps shows the road distance that decides the band) or, without coordinates, a
-plain search (`mapsUrl`, labelled "Open in Maps"), right above the band choice it decides. The line
-that says how to accept carries a small outlined red "Reject" button on its right. The times are soft buttons in the
-restaurant's accent colour, two to a row, so the one-tap choices never read as a single main action.
-One tap on 10, 20, 30 or 45 minutes accepts an immediate pickup. A reservation shows the requested date and time and offers only
+discount. Pickup shows the amount to collect or the amount held. A delivery then shows the address
+and doorbell notes, with a labelled Google Maps button (`MapButton`) beside them. "Route" opens
+driving directions from the restaurant's coordinates to the customer's address (`routeUrl`) so staff
+can check the distance before choosing a band. Without coordinates, "Map" searches for the address
+(`mapsUrl`). The line above the times explains whether a tap accepts immediately or leads to charge
+confirmation, with a small outlined red "Reject" button on its right. Times are soft buttons in the
+restaurant's accent colour. Pickup offers 10, 20, 30 or 45 minutes, two per row on phones and four
+on larger screens. A reservation shows the requested date and time and offers only
 the preparation times that still fit. A quoted delivery shows "delivery fee X · about Y km · quoted to the
 customer", with no band to pick and its times enabled at once. Any other delivery first takes a band,
 picked from the restaurant's current ones (compact cells, four to a row, so eight bands fit two rows,
@@ -1310,9 +1313,10 @@ after discounts, with the included delivery fee underneath.
 When the dishes after the coupon fall short of the picked band's minimum, a warning below says "below
 this band's minimum order X, Y short" (`bandMinOrderShortfall`); it never blocks, because the
 customer could only be held to the lowest band's minimum at submission, so staff accept anyway, call
-or reject with "below the minimum order". Only then are enabled 30, 45, 60 and
-90 minutes, two by two on phones (one tap accepts); until a band is picked, the line above the times
-says to pick the band first. A card request shows "X € held, charged on acceptance" instead of the
+or reject with "below the minimum order". Delivery times run from 15 to 90 minutes in 15-minute steps,
+three per row on phones and six when the card has room. Until a required band is picked, the times
+are disabled and the line above them says to pick the band first.
+A card request shows "X € held, charged on acceptance" instead of the
 amount to collect, and a tap on its time opens `ConfirmDialog` ("Accept #12 and charge", naming the
 amount and the time) because it charges the card; offline requests keep one tap. A failed capture
 shows on its card, like a changed fee, with retry, reject or call as the ways on. Reject opens `ConfirmDialog` with an optional reason (a card request's dialog adds that the hold

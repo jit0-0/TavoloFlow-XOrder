@@ -138,6 +138,13 @@ beside them. The search finds dishes across every category by code or by name in
 case and accents (`searchDishes` in `features/menu/dish-search.ts`, shared with staff ordering);
 choosing a category clears it.
 
+Below the wide breakpoint the category row scrolls horizontally. Choosing a category brings it
+to the centre as far as the row allows, instantly with reduced motion. The edges fade where more
+categories are offscreen, except during keyboard focus. A long name truncates before its dish count.
+A background refresh leaves the row where the user scrolled it. Wide screens wrap the chips.
+The owner's outlined "Manage categories" button
+stays beside the row and uses just its text on phones.
+
 "Manage categories" holds the less frequent work: add a category, sort the categories, and sort the
 dishes of, rename or delete the category the chips show. While they show all dishes, it says to choose
 a category first.

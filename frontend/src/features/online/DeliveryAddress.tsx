@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { MapPin, Navigation, Phone } from "lucide-react";
+import { Map, MapPin, Navigation, Phone } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { formatPhone } from "@/lib/phone";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { onlineOrdersMessages } from "./messages";
 import { mapsUrl, routeUrl, type Coordinates } from "./state";
 
-// A delivery address and its doorbell and floor notes, as text; action (a map icon) sits beside it.
+// The pending card puts the map button beside the address and its doorbell and floor notes.
 export function DeliveryAddress({
   address,
   notes,
@@ -35,11 +35,6 @@ export function DeliveryAddress({
 // Contact actions are outlined in the restaurant's colour so they read as actions at a glance.
 const contactStyle = "border-primary/40 text-primary hover:text-primary";
 
-// With the restaurant's coordinates the map opens the driving route from the restaurant, whose road
-// distance decides the fee band; otherwise a plain search for the address.
-const mapHref = (address: string, origin: Coordinates | null) =>
-  origin ? routeUrl(origin, address) : mapsUrl(address);
-
 // An icon that calls the customer, beside the number it calls.
 export function CallIcon({ phone }: { phone: string }) {
   const m = onlineOrdersMessages[useStaffLanguage()];
@@ -54,24 +49,34 @@ export function CallIcon({ phone }: { phone: string }) {
   );
 }
 
-// An icon that opens the address on the map, beside the address.
-export function RouteIcon({
+// For a pending delivery the route from the restaurant helps staff pick the band. Without
+// coordinates (including the rider's view after acceptance), open a search for the address.
+export function MapButton({
   address,
   origin = null,
+  compact = false,
 }: {
   address: string;
   origin?: Coordinates | null;
+  compact?: boolean;
 }) {
   const m = onlineOrdersMessages[useStaffLanguage()];
+  const label = origin ? m.routeButton : compact ? m.mapShort : m.mapButton;
+  const Icon = origin ? Navigation : Map;
   return (
     <a
-      href={mapHref(address, origin)}
+      href={origin ? routeUrl(origin, address) : mapsUrl(address)}
       target="_blank"
       rel="noreferrer"
-      aria-label={`${origin ? m.routeButton : m.mapButton}: ${address}`}
-      className={cn(buttonVariants({ variant: "outline", size: "icon" }), contactStyle, "shrink-0")}
+      aria-label={`${label} · Google Maps · ${address}`}
+      className={cn(
+        buttonVariants({ variant: "outline" }),
+        contactStyle,
+        compact && "gap-1.5 px-2.5",
+      )}
     >
-      <Navigation aria-hidden="true" />
+      <Icon aria-hidden="true" />
+      {label}
     </a>
   );
 }
@@ -81,33 +86,25 @@ export function RouteIcon({
 export function ContactActions({
   phone,
   address,
-  origin = null,
 }: {
   phone: string | null;
   address: string | null;
-  origin?: Coordinates | null;
 }) {
   const m = onlineOrdersMessages[useStaffLanguage()];
   if (!phone && !address) return null;
-  const action = cn(buttonVariants({ variant: "outline" }), contactStyle);
   return (
     <div className={cn("grid gap-2", phone && address && "grid-cols-2")}>
       {phone && (
         <a
           href={`tel:${phone}`}
           aria-label={`${m.callButton} ${formatPhone(phone)}`}
-          className={action}
+          className={cn(buttonVariants({ variant: "outline" }), contactStyle)}
         >
           <Phone aria-hidden="true" />
           {m.callButton}
         </a>
       )}
-      {address && (
-        <a href={mapHref(address, origin)} target="_blank" rel="noreferrer" className={action}>
-          <Navigation aria-hidden="true" />
-          {origin ? m.routeButton : m.mapButton}
-        </a>
-      )}
+      {address && <MapButton address={address} />}
     </div>
   );
 }

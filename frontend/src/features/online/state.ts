@@ -458,7 +458,7 @@ export const MAX_WAITING_REQUESTS = 20;
 
 // The estimated-time choices for accepting an order, in minutes: ready to collect, or delivered.
 export const PICKUP_MINUTES = [10, 20, 30, 45] as const;
-export const DELIVERY_MINUTES = [30, 45, 60, 90] as const;
+export const DELIVERY_MINUTES = [15, 30, 45, 60, 75, 90] as const;
 
 // Optional reasons staff give for rejecting; OUT_OF_RANGE and BELOW_MIN_ORDER are for delivery only.
 export type RejectReason = "SOLD_OUT" | "BUSY" | "CLOSING" | "OUT_OF_RANGE" | "BELOW_MIN_ORDER";

@@ -9,35 +9,16 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { orderMessages } from "@/features/orders/messages";
+import { centerCategory, hasMoreCategories } from "@/lib/category-scroll";
 import type { Language } from "@/lib/language";
 import { useHistorySheet } from "@/lib/useHistorySheet";
 import { cn } from "@/lib/utils";
-import { centeredScroll } from "./category-spy";
 import { messages } from "./messages";
 
 export type MenuCategory = { id: string; label: string; lang: Language };
 
 function selectedChip(viewport: HTMLElement | null) {
   return viewport?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
-}
-
-// The selected category sits in the middle, so the ones before and after it show too. A change of
-// category glides there (never with reduced motion), however far: a row that jumps sideways reads as a
-// flash, most of all under the category directory as it closes. The first paint and a resize put it
-// there at once.
-function centerSelected(rail: HTMLElement, mayGlide: boolean) {
-  const chip = selectedChip(rail)?.getBoundingClientRect();
-  if (!chip) return;
-  const bounds = rail.getBoundingClientRect();
-  const current = Math.max(0, rail.scrollLeft);
-  const left = centeredScroll(
-    current,
-    chip.left + chip.width / 2 - (bounds.left + bounds.width / 2),
-    rail.scrollWidth - rail.clientWidth,
-  );
-  if (Math.abs(left - current) < 1) return;
-  const smooth = mayGlide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  rail.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
 }
 
 // Runs `run` once the page can scroll again. A modal sheet locks the page by hiding its overflow (Base
@@ -88,14 +69,14 @@ export function MenuCategoryNav({
     if (!bar || !rail || !row) return;
 
     const measureScrollEdge = () => {
-      setCanScrollRight(rail.scrollWidth - rail.clientWidth - Math.max(0, rail.scrollLeft) > 1);
+      setCanScrollRight(hasMoreCategories(rail));
     };
     const measure = () => {
       const available = bar.getBoundingClientRect().width;
       if (!available) return;
       // Compare with the whole toolbar, so showing the trigger cannot keep itself visible.
       setOverflows(row.getBoundingClientRect().width > available);
-      centerSelected(rail, false);
+      centerCategory(rail, false);
       measureScrollEdge();
     };
 
@@ -114,7 +95,7 @@ export function MenuCategoryNav({
   // Runs after the measurement above, which has already centred the first category on the first
   // paint. Kept apart from it, so the observer's first report after a change cannot cut a glide short.
   useLayoutEffect(() => {
-    if (viewport.current) centerSelected(viewport.current, true);
+    if (viewport.current) centerCategory(viewport.current, true);
   }, [value]);
 
   const { open, show, hide, hideThen } = sheet;
