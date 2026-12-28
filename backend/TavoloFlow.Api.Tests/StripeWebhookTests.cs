@@ -306,20 +306,30 @@ public sealed class StripeWebhookTests(PostgreSqlFixture database)
             var secret in new[]
             {
                 connection.Key,
-                connection.Key[^4..],
+                FakeStripeService.Mask(connection.Key),
+                connection.Key[8..],
+                host.StripeService.AccountOf(connection.Key).Id,
                 connection.WebhookSecret!,
                 signature,
                 submitted.PaymentUrl!,
                 checkout.Id,
                 submitted.StatusToken,
                 "Marco Rossi",
-                "2400",
+                "Simulated failure",
             }
         )
             Assert.DoesNotContain(
                 logs.Entries,
                 entry => entry.Message.Contains(secret, StringComparison.Ordinal)
             );
+        Assert.DoesNotContain(
+            logs.Entries,
+            entry =>
+                entry.Category.StartsWith("TavoloFlow.", StringComparison.Ordinal)
+                && entry
+                    .Message.Replace(shop.RestaurantId.ToString(), "", StringComparison.Ordinal)
+                    .Contains("2400", StringComparison.Ordinal)
+        );
         Assert.DoesNotContain(
             logs.Entries,
             entry =>

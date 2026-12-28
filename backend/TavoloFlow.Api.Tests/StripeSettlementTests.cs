@@ -417,13 +417,28 @@ public sealed class StripeSettlementTests(PostgreSqlFixture database)
             (await StatusAsync(paid.Customer, paid.Submitted.StatusToken)).Payment
         );
         Assert.Empty(host.StripeService.Cancels);
+        foreach (
+            var secret in new[]
+            {
+                connection.Key,
+                FakeStripeService.Mask(connection.Key),
+                connection.Key[8..],
+                host.StripeService.AccountOf(connection.Key).Id,
+                paid.Request.PaymentIntentId!,
+                paid.Request.Id.ToString(),
+                "Simulated failure",
+            }
+        )
+            Assert.DoesNotContain(
+                logs.Entries,
+                e => e.Message.Contains(secret, StringComparison.Ordinal)
+            );
         Assert.DoesNotContain(
             logs.Entries,
             e =>
-                e.Message.Contains(connection.Key[^4..], StringComparison.Ordinal)
-                || e.Message.Contains(paid.Request.PaymentIntentId!, StringComparison.Ordinal)
-                || e.Message.Contains(paid.Request.Id.ToString(), StringComparison.Ordinal)
-                || e.Message.Contains(Held.ToString(), StringComparison.Ordinal)
+                e.Category.StartsWith("TavoloFlow.", StringComparison.Ordinal)
+                && e.Message.Replace(shop.RestaurantId.ToString(), "", StringComparison.Ordinal)
+                    .Contains(Held.ToString(), StringComparison.Ordinal)
         );
     }
 

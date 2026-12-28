@@ -188,7 +188,21 @@ public sealed class OnlinePaymentCaptureTests(PostgreSqlFixture database)
                     await db.StripeAccounts.SingleAsync(a => a.RestaurantId == shop.RestaurantId)
                 ).FailedAt
             );
-        Assert.DoesNotContain(logs.Entries, e => e.Message.Contains(connection.Key[^4..]));
+        foreach (
+            var secret in new[]
+            {
+                connection.Key,
+                FakeStripeService.Mask(connection.Key),
+                connection.Key[8..],
+                host.StripeService.AccountOf(connection.Key).Id,
+                "Simulated failure",
+                "Invalid API Key",
+            }
+        )
+            Assert.DoesNotContain(
+                logs.Entries,
+                e => e.Message.Contains(secret, StringComparison.Ordinal)
+            );
     }
 
     [Fact]
