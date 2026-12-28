@@ -12,6 +12,7 @@ import { ApiError, errorMessage } from "@/lib/api";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { changePassword, type CurrentAccount } from "./api";
 import { replaceAccount } from "./queries";
+import { onlineOnly } from "./state";
 import { accountMessages } from "./messages";
 import { VerifyIdentityButton } from "./AccountFeedback";
 import { AccountCard, AccountCardHeader } from "./AccountLayout";
@@ -39,7 +40,11 @@ function PasswordForm({ account }: { account: CurrentAccount }) {
       await replaceAccount(updated);
       // The new credential version stopped this device's notifications; it keeps them.
       void push.sync();
-      await navigate({ to: "/staff", search: { passwordChanged: true }, replace: true });
+      await navigate({
+        to: onlineOnly(updated) && !account.mustChangePassword ? "/staff/manage" : "/staff",
+        search: { passwordChanged: true },
+        replace: true,
+      });
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,9 +131,12 @@ function PasswordForm({ account }: { account: CurrentAccount }) {
       </form>
       <div className="space-y-3">
         {!account.mustChangePassword && !mutation.isPending && (
-          <Link to="/staff" className={buttonVariants({ variant: "ghost", className: "w-full" })}>
+          <Link
+            to={onlineOnly(account) ? "/staff/manage" : "/staff"}
+            className={buttonVariants({ variant: "ghost", className: "w-full" })}
+          >
             <ArrowLeft aria-hidden="true" />
-            {m.back}
+            {onlineOnly(account) ? m.nav.manage.label : m.back}
           </Link>
         )}
         <LogoutButton disabled={mutation.isPending} />

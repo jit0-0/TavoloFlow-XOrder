@@ -7,10 +7,10 @@ import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { managementBack } from "@/features/accounts/navigation";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { getOwnerSubscription, ownerSubscriptionKey } from "./api";
 import { subscriptionMessages } from "./messages";
@@ -28,7 +28,7 @@ function OwnerSubscription({ account }: { account: CurrentAccount }) {
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title={m.title}
-        back={{ to: "/staff", label: staffMessages[language].home }}
+        back={managementBack(account, language)}
         actions={
           <RefreshButton
             label={m.refresh}
@@ -82,7 +82,7 @@ export function OwnerSubscriptionPage() {
         account.role === "OWNER" ? (
           <OwnerSubscription key={`${account.restaurantId}:${account.userId}`} account={account} />
         ) : (
-          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
+          <OwnerOnlyNotice account={account}>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

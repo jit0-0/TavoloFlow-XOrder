@@ -123,6 +123,12 @@ const zh = {
   tableSummary: (orders: number, time: string) => `共 ${orders} 笔 · ${time}\u00a0开桌`,
   // Accepted online orders (pickup): the same bill, worded for a customer who collects.
   online: {
+    verify: "核对订单",
+    pending: (id: string) => `待核对 · 记录 ${id}`,
+    recoveredActive: (name: string) => `${name} 仍未关闭，请核对金额后再决定是否完成。`,
+    recoveredMissing: "找不到原订单，请联系老板核对。",
+    recoverUnknown: "暂时无法确认订单是否已关闭，请在恢复连接后核对。",
+    writeUnknown: "请核对订单是否已关闭，系统不会重复提交。",
     bill: "账单",
     totalDue: "应收",
     times: (accepted: string, closed: string | null) =>
@@ -353,6 +359,13 @@ export const billingMessages: Record<Language, typeof zh> = {
     quantity: (n) => `${n} ×`,
     tableSummary: (orders, time) => `${plural(orders, "ordine", "ordini")} · aperto\u00a0${time}`,
     online: {
+      verify: "Verifica ordine",
+      pending: (id) => `Da verificare · rif. ${id}`,
+      recoveredActive: (name) =>
+        `${name} è ancora aperto. Ricontrolla l’importo prima di chiudere.`,
+      recoveredMissing: "Ordine non disponibile. Chiedi al titolare di verificare.",
+      recoverUnknown: "Chiusura da verificare quando torna la connessione.",
+      writeUnknown: "Verifica se l’ordine è chiuso. La richiesta non verrà reinviata.",
       bill: "Conto",
       totalDue: "Da incassare",
       times: (accepted, closed) => `Accettato: ${accepted}${closed ? ` · Chiuso: ${closed}` : ""}`,
@@ -569,6 +582,12 @@ export const billingMessages: Record<Language, typeof zh> = {
     quantity: (n) => `${n} ×`,
     tableSummary: (orders, time) => `${plural(orders, "order", "orders")} · opened\u00a0${time}`,
     online: {
+      verify: "Check order",
+      pending: (id) => `Check closure · ref. ${id}`,
+      recoveredActive: (name) => `${name} is still open. Check the amount before completing it.`,
+      recoveredMissing: "Order unavailable. Ask the owner to check.",
+      recoverUnknown: "Check the order again when the connection is back.",
+      writeUnknown: "Check whether the order closed. The request won’t be sent again.",
       bill: "Bill",
       totalDue: "Due",
       times: (accepted, closed) => `Accepted: ${accepted}${closed ? ` · Closed: ${closed}` : ""}`,

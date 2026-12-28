@@ -7,7 +7,13 @@ import { formatMoney } from "@/lib/format";
 import { sessionTitle } from "@/lib/session-label";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { billingMessages, closureTexts } from "./messages";
-import { billAmounts, prepaidLedger, type BillSummary, type Confirmation } from "./state";
+import {
+  billAmounts,
+  prepaidLedger,
+  requiresCheck,
+  type BillSummary,
+  type Confirmation,
+} from "./state";
 
 // What a closure confirmation asks the owner to check: the amount to collect or record; for a bill paid
 // online, where the payment goes instead, since nothing is collected; nothing for a zero bill.
@@ -55,6 +61,7 @@ export function ClosureDialog({
   changed,
   locked,
   fresh,
+  stalled,
   busy,
   submit,
   dismiss,
@@ -66,6 +73,7 @@ export function ClosureDialog({
   changed: boolean;
   locked: boolean;
   fresh: boolean;
+  stalled?: boolean;
   busy: boolean;
   submit: () => void;
   dismiss: () => void;
@@ -73,6 +81,7 @@ export function ClosureDialog({
   const language = useStaffLanguage();
   const m = billingMessages[language];
   const checkbox = useRef<HTMLElement>(null);
+  const check = confirmation && requiresCheck(confirmation);
   const copy = confirmation && closureTexts(language, confirmation.kind, confirmation.bill);
   const bill = confirmation?.bill;
   const coupon = bill?.online?.coupon;
@@ -88,10 +97,10 @@ export function ClosureDialog({
       }
       description={copy?.description}
       confirmLabel={copy?.label}
-      cancelLabel={m.backToBill}
+      cancelLabel={confirmation?.onlineCompletion ? undefined : m.backToBill}
       busy={busy}
-      confirmDisabled={!checked || changed || locked || !fresh}
-      initialFocus={checkbox}
+      confirmDisabled={(!!check && !checked) || changed || locked || !fresh}
+      initialFocus={check ? checkbox : undefined}
       onConfirm={submit}
       onCancel={dismiss}
     >
@@ -112,16 +121,22 @@ export function ClosureDialog({
               {m.online.confirmCoupon(coupon.code, formatMoney(coupon.discountCents, language))}
             </p>
           )}
-          {changed && <Notice tone="error">{m.changed}</Notice>}
-          <label className="choice-row font-medium">
-            <Checkbox
-              ref={checkbox}
-              checked={checked}
-              disabled={locked || changed}
-              onCheckedChange={setChecked}
-            />
-            {copy?.checked}
-          </label>
+          {changed ? (
+            <Notice tone="error">{m.changed}</Notice>
+          ) : (
+            stalled && <Notice tone="warning">{m.stalled}</Notice>
+          )}
+          {check && (
+            <label className="choice-row font-medium">
+              <Checkbox
+                ref={checkbox}
+                checked={checked}
+                disabled={locked || changed}
+                onCheckedChange={setChecked}
+              />
+              {copy?.checked}
+            </label>
+          )}
         </div>
       )}
     </ConfirmDialog>

@@ -19,8 +19,8 @@ The technical project name, namespaces and internal identifiers remain TavoloFlo
 | Role                   | Capabilities                                                                                                                              |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Guest                  | Browse without an account; join the current visit; order and view that table's submitted orders                                           |
-| STAFF                  | Open visits, manage incoming work, mark dishes served, toggle availability/ordering, read active bills and close qualifying zero bills    |
-| OWNER                  | All staff capabilities plus menu/table maintenance, payment confirmation, closed history, staff password reset and subscriptions          |
+| STAFF                  | Open visits, manage incoming work, mark dishes served, toggle availability/ordering, read bills and close qualifying zero bills, complete orders in online-only restaurants |
+| OWNER                  | All staff capabilities plus menu/table maintenance, standard checkout, fee corrections, no-show, closed history, staff password reset and subscriptions          |
 | Platform administrator | Create/manage restaurants and store accounts, turn services on, connect Stripe and choose how customers pay, set themes, holiday decorations, menu language, delivery location and join-code policy, manage periods and fees |
 
 Each restaurant has at most one shared OWNER and one shared STAFF account.
@@ -150,7 +150,7 @@ After closure, guests stop recovery and ask staff to check the original visit.
 
 ### 5. Kitchen and delivery
 
-Kitchen defaults to a dish grouping, with order and processed views also available.
+With QR dine-in, Kitchen defaults to a dish grouping, with order and processed views also available.
 Each device may hide menu categories for its station; new categories appear by default.
 Staff process an entire line quantity from NEW to READY or CANCELLED.
 Cancellation requires human confirmation, but no reason; READY cannot be cancelled.
@@ -165,7 +165,11 @@ Stale or unsynchronized screens block writes; arrival sounds are subject to brow
 
 ### 6. Bills and closure
 
-Staff can read the complete active bill; only the owner confirms offline collection.
+Staff can read the complete active bill. With QR dine-in only the owner confirms offline collection.
+In an [online-only restaurant](online-ordering.md#online-only-restaurants), both roles manage
+the entire order from Orders. Estimated times organize the list. Actual handover requires an
+explicit confirmation, which also finishes outstanding dishes. Customer status shows the agreed
+time without a kitchen progress indicator. Future bookings wait for preparation release.
 The system records that confirmation and cannot verify the actual transfer of money.
 An online order paid by card was charged on acceptance; its closure records the handover and any
 refund due (cancelled dishes, or everything for a voided bill), which the server makes through Stripe.
@@ -175,6 +179,7 @@ The server recomputes and compares the bill atomically before closing.
 | Reason  | Conditions                                                                                      | Role        |
 | ------- | ----------------------------------------------------------------------------------------------- | ----------- |
 | PAID    | Positive receivable, no NEW lines, matching version/amount, owner confirms collection           | OWNER       |
+| PAID    | Online-only completion, released order, positive matching version and amount, confirmed handover and any collection | STAFF/OWNER |
 | EMPTY   | No orders ever placed, zero amount, matching version, guests confirmed gone                     | STAFF/OWNER |
 | VOIDED  | Existing orders with every line CANCELLED, zero amount, matching version, guests confirmed gone | STAFF/OWNER |
 | NO_SHOW | Online orders only: PAID's conditions, the customer did not collect or refused the delivery     | OWNER       |

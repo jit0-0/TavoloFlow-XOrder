@@ -14,7 +14,13 @@ import { useInstallOffer, type AppScope } from "./useInstallApp";
 // Hidden inside the installed app. Chromium offers a one-tap installation once the site has seen
 // some use (a tap and about 30 seconds); until then, and in other browsers, the page shows this
 // device's steps, with the other devices' steps folded below.
-export function InstallSection({ scope = "/staff" }: { scope?: AppScope }) {
+export function InstallSection({
+  scope = "/staff",
+  kitchen = true,
+}: {
+  kitchen?: boolean;
+  scope?: AppScope;
+}) {
   const language = useStaffLanguage();
   const m = accountMessages[language];
   const { standalone, installed, canInstall, install } = useInstallOffer(scope);
@@ -69,7 +75,7 @@ export function InstallSection({ scope = "/staff" }: { scope?: AppScope }) {
               </div>
             </>
           )}
-          {scope === "/staff" && (
+          {scope === "/staff" && kitchen && (
             <p className="text-xs leading-5 text-muted-foreground">{m.installKitchenSound}</p>
           )}
         </CardContent>

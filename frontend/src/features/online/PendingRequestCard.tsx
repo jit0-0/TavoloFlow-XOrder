@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { errorTranslations } from "@/lib/api-messages";
-import { formatKm, formatMoney } from "@/lib/format";
+import { formatTime, formatKm, formatMoney } from "@/lib/format";
 import { displayName, type Language } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { formatPhone } from "@/lib/phone";
@@ -21,7 +21,7 @@ import {
   bandMinOrderShortfall,
   deliveryFeeForTier,
   deliveryFeeFits,
-  DELIVERY_MINUTES,
+  discountedTotal,
   formatCountdown,
   pendingDecisionIssue,
   PICKUP_MINUTES,
@@ -30,6 +30,8 @@ import {
   showsCountdown,
   type DeliveryTier,
 } from "./state";
+import { acceptChoices } from "./workspace";
+import { workspaceMessages } from "./workspace-messages";
 import type { useOnlineOrders } from "./useOnlineOrders";
 
 // Less than this left: the countdown turns red, so someone decides before the request expires.
@@ -39,15 +41,14 @@ const URGENT_SECONDS = 180;
 const amount = (cents: number, language: Language) =>
   formatMoney(cents, language).replace(" ", "\u00a0");
 
-const discountedTotal = (request: OnlinePendingRequest) =>
-  request.itemsTotalCents - (request.coupon?.discountCents ?? 0);
-
 // Who ordered, how, and how long staff still have to decide.
 function RequestHeader({
   request,
   times,
   serverNow,
+  detail,
 }: {
+  detail: boolean;
   request: OnlinePendingRequest;
   times: ReturnType<typeof requestTimes>;
   serverNow: number;
@@ -57,11 +58,18 @@ function RequestHeader({
   return (
     <header className="space-y-1">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-bold">
-          <span className="tabular-nums">#{request.number}</span>
-          <Badge variant="secondary">{m.fulfillment[request.fulfillment]}</Badge>
-          {request.paid && <Badge variant="outline">{m.cardHold}</Badge>}
-        </h3>
+        {detail ? (
+          <div className="min-w-0">
+            <p className="font-semibold wrap-break-word">{request.customerName}</p>
+            {request.paid && <Badge variant="outline">{m.cardHold}</Badge>}
+          </div>
+        ) : (
+          <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-bold">
+            <span className="tabular-nums">#{request.number}</span>
+            <Badge variant="secondary">{m.fulfillment[request.fulfillment]}</Badge>
+            {request.paid && <Badge variant="outline">{m.cardHold}</Badge>}
+          </h3>
+        )}
         {showsCountdown(times.remainingSeconds) ? (
           <div className="ml-auto max-w-full text-right text-sm">
             <p className="text-muted-foreground">{m.waited(times.waitedMinutes)}</p>
@@ -86,10 +94,10 @@ function RequestHeader({
           </div>
         )}
       </div>
-      {(request.customerName || request.customerPhone) && (
+      {((!detail && request.customerName) || request.customerPhone) && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            {request.customerName && (
+            {!detail && request.customerName && (
               <p className="text-lg font-medium wrap-break-word">{request.customerName}</p>
             )}
             {request.customerPhone && (
@@ -106,7 +114,7 @@ function RequestHeader({
 }
 
 // What was ordered and what it is worth.
-function RequestLines({ request }: { request: OnlinePendingRequest }) {
+function RequestLines({ request, codes }: { request: OnlinePendingRequest; codes: boolean }) {
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
   const c = staffMessages[language];
@@ -119,7 +127,11 @@ function RequestLines({ request }: { request: OnlinePendingRequest }) {
             <li key={index} className="space-y-1 py-2">
               <div className="flex items-start justify-between gap-3">
                 <p lang={name.language} className="min-w-0 font-medium wrap-break-word">
-                  {line.quantity} × {name.text}
+                  {line.quantity} ×{" "}
+                  {codes && line.itemCode && (
+                    <span className="text-muted-foreground">{line.itemCode} </span>
+                  )}
+                  {name.text}
                 </p>
                 <p className="shrink-0 tabular-nums">
                   {formatMoney(line.unitPriceCents * line.quantity, language)}
@@ -294,7 +306,9 @@ export function PendingRequestCard({
   model,
   onReject,
   onCapture,
+  detail = false,
 }: {
+  detail?: boolean;
   request: OnlinePendingRequest;
   page: OnlinePendingPage;
   model: ReturnType<typeof useOnlineOrders>;
@@ -322,12 +336,18 @@ export function PendingRequestCard({
   const quoted = request.deliveryFeeCents;
   const fee = quoted ?? (tier ? deliveryFeeForTier(tier, discountedTotal(request)) : null);
   const amountTooLarge = fee !== null && !deliveryFeeFits(request.itemsTotalCents, fee);
-  const timeHint = delivery ? m.acceptWithDelivery : reservation ? pickup.prepChoice : m.acceptWith;
+  const timeHint = delivery
+    ? m.acceptWithDelivery
+    : reservation
+      ? detail
+        ? workspaceMessages[language].prepChoice
+        : pickup.prepChoice
+      : m.acceptWith;
   const needsBand = delivery && quoted === null && tiers.length > 0 && fee === null;
   const hintId = `accept-time-${request.id}`;
   return (
-    <article className="surface @container space-y-3 p-4">
-      <RequestHeader request={request} times={times} serverNow={serverNow} />
+    <article className={detail ? "space-y-3" : "surface @container space-y-3 p-4"}>
+      <RequestHeader detail={detail} request={request} times={times} serverNow={serverNow} />
       {reservation && (
         <p className="rounded-lg bg-info-soft px-3 py-2 text-base font-semibold text-info-soft-foreground tabular-nums">
           {staffMessages[language].scheduledPickupAt(
@@ -335,9 +355,9 @@ export function PendingRequestCard({
           )}
         </p>
       )}
-      <RequestLines request={request} />
-      <div className="space-y-2">
-        {delivery && (
+      <RequestLines request={request} codes={detail} />
+      {delivery && (
+        <div className="space-y-2">
           <DeliveryTerms
             request={request}
             delivery={page.delivery}
@@ -348,7 +368,9 @@ export function PendingRequestCard({
             amountTooLarge={amountTooLarge}
             disabled={disabled}
           />
-        )}
+        </div>
+      )}
+      <div className={cn("space-y-2", detail && "sticky bottom-0 z-10 border-t bg-card py-2")}>
         {model.notice?.requestId === request.id && (
           <Notice tone={model.notice.tone}>{model.notice.text}</Notice>
         )}
@@ -375,10 +397,22 @@ export function PendingRequestCard({
           aria-labelledby={hintId}
           className={cn(
             "grid gap-2",
-            delivery ? "grid-cols-3 @xl:grid-cols-6" : "grid-cols-2 sm:grid-cols-4",
+            detail
+              ? reservation
+                ? "grid-cols-2"
+                : "grid-cols-3"
+              : delivery
+                ? "grid-cols-3 @xl:grid-cols-6"
+                : "grid-cols-2 sm:grid-cols-4",
           )}
         >
-          {(delivery ? DELIVERY_MINUTES : PICKUP_MINUTES).map((minutes) => {
+          {acceptChoices(delivery, !!reservation, detail).map((minutes) => {
+            const clock = formatTime(
+              reservation
+                ? Date.parse(reservation) - minutes * 60_000
+                : serverNow + minutes * 60_000,
+              language,
+            );
             const label = delivery
               ? m.acceptDeliveryLabel(request.number, minutes)
               : reservation
@@ -389,15 +423,21 @@ export function PendingRequestCard({
                 key={minutes}
                 variant="soft"
                 size="lg"
-                className={delivery ? "px-2" : undefined}
+                className={
+                  detail ? "flex-col gap-0 px-1 py-1 tabular-nums" : delivery ? "px-2" : undefined
+                }
                 disabled={
                   disabled || !minutesFit(minutes) || amountTooLarge || (delivery && fee === null)
                 }
-                aria-label={label}
+                aria-label={detail ? label + " · " + clock : label}
                 onClick={async () => {
                   // Prepaid requests are pickups or quoted deliveries: no band to send.
                   if (request.heldCents !== null) {
-                    onCapture({ request, minutes, label });
+                    onCapture({
+                      request,
+                      minutes,
+                      label: detail && reservation ? label + " · " + clock : label,
+                    });
                     return;
                   }
                   const manual = delivery && quoted === null;
@@ -411,6 +451,7 @@ export function PendingRequestCard({
                 }}
               >
                 {m.minutes(minutes)}
+                {detail && <span className="text-xs font-medium">{clock}</span>}
               </Button>
             );
           })}

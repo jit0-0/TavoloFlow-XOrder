@@ -66,7 +66,8 @@ public sealed class OnlineMenuService(
                 restaurant.DeliveryNoteIt,
                 restaurant.DeliveryNoteEn,
                 tiers,
-                quotes.AutoQuote(restaurant, tiers)
+                quotes.AutoQuote(restaurant, tiers),
+                restaurant.DineInEnabled
             ),
             availability.Status,
             availability.NextOpensAt,

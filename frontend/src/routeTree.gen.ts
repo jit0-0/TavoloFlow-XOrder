@@ -25,6 +25,7 @@ import { Route as StaffFloorRouteImport } from './routes/staff.floor'
 import { Route as StaffHistoryRouteImport } from './routes/staff.history'
 import { Route as StaffKitchenRouteImport } from './routes/staff.kitchen'
 import { Route as StaffLoginRouteImport } from './routes/staff.login'
+import { Route as StaffManageRouteImport } from './routes/staff.manage'
 import { Route as StaffMenuRouteImport } from './routes/staff.menu'
 import { Route as StaffOnlineRouteImport } from './routes/staff.online'
 import { Route as StaffOnlineSettingsRouteImport } from './routes/staff.online-settings'
@@ -119,6 +120,11 @@ const StaffLoginRoute = StaffLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffManageRoute = StaffManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffMenuRoute = StaffMenuRouteImport.update({
   id: '/menu',
   path: '/menu',
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/staff/history': typeof StaffHistoryRoute
   '/staff/kitchen': typeof StaffKitchenRoute
   '/staff/login': typeof StaffLoginRoute
+  '/staff/manage': typeof StaffManageRoute
   '/staff/menu': typeof StaffMenuRoute
   '/staff/online': typeof StaffOnlineRoute
   '/staff/online-settings': typeof StaffOnlineSettingsRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/staff/history': typeof StaffHistoryRoute
   '/staff/kitchen': typeof StaffKitchenRoute
   '/staff/login': typeof StaffLoginRoute
+  '/staff/manage': typeof StaffManageRoute
   '/staff/menu': typeof StaffMenuRoute
   '/staff/online': typeof StaffOnlineRoute
   '/staff/online-settings': typeof StaffOnlineSettingsRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/staff/history': typeof StaffHistoryRoute
   '/staff/kitchen': typeof StaffKitchenRoute
   '/staff/login': typeof StaffLoginRoute
+  '/staff/manage': typeof StaffManageRoute
   '/staff/menu': typeof StaffMenuRoute
   '/staff/online': typeof StaffOnlineRoute
   '/staff/online-settings': typeof StaffOnlineSettingsRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/staff/history'
     | '/staff/kitchen'
     | '/staff/login'
+    | '/staff/manage'
     | '/staff/menu'
     | '/staff/online'
     | '/staff/online-settings'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/staff/history'
     | '/staff/kitchen'
     | '/staff/login'
+    | '/staff/manage'
     | '/staff/menu'
     | '/staff/online'
     | '/staff/online-settings'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/staff/history'
     | '/staff/kitchen'
     | '/staff/login'
+    | '/staff/manage'
     | '/staff/menu'
     | '/staff/online'
     | '/staff/online-settings'
@@ -495,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffLoginRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/manage': {
+      id: '/staff/manage'
+      path: '/manage'
+      fullPath: '/staff/manage'
+      preLoaderRoute: typeof StaffManageRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/menu': {
       id: '/staff/menu'
       path: '/menu'
@@ -628,6 +647,7 @@ interface StaffRouteChildren {
   StaffHistoryRoute: typeof StaffHistoryRoute
   StaffKitchenRoute: typeof StaffKitchenRoute
   StaffLoginRoute: typeof StaffLoginRoute
+  StaffManageRoute: typeof StaffManageRoute
   StaffMenuRoute: typeof StaffMenuRoute
   StaffOnlineRoute: typeof StaffOnlineRoute
   StaffOnlineSettingsRoute: typeof StaffOnlineSettingsRoute
@@ -645,6 +665,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffHistoryRoute: StaffHistoryRoute,
   StaffKitchenRoute: StaffKitchenRoute,
   StaffLoginRoute: StaffLoginRoute,
+  StaffManageRoute: StaffManageRoute,
   StaffMenuRoute: StaffMenuRoute,
   StaffOnlineRoute: StaffOnlineRoute,
   StaffOnlineSettingsRoute: StaffOnlineSettingsRoute,

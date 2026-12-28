@@ -1,9 +1,10 @@
 # Billing and closed history
 
-OWNER confirms offline collection in `/staff/orders` or the selected Floor visit. The bills page lists
+With QR dine-in, OWNER confirms offline collection in `/staff/orders` or the selected Floor visit. The bills page lists
 every ACTIVE session: dine-in visits and accepted online orders. STAFF can read an active bill on Floor
 and close qualifying EMPTY/VOIDED visits. Closed history at `/staff/history` is
-OWNER-only. The system records confirmation of offline payment, not a payment transaction. An online
+OWNER-only. In [online-only restaurants](online-ordering.md#online-only-restaurants), both roles
+complete orders from `/staff/online`. The system records confirmation of offline payment, not a payment transaction. An online
 order paid online was charged when staff accepted it, through the restaurant's own Stripe account; its
 closure records the handover and the refund due, which the payment settlement pays back.
 
@@ -16,6 +17,7 @@ Store endpoints use trusted restaurant identity, require the first password chan
 | --------------------------------------------- | ----------- | -------------------------------------------------------------------------------------- |
 | `GET /api/staff/sessions/active`              | STAFF/OWNER | `{ items }`: every ACTIVE session's summary, oldest first                              |
 | `GET /api/staff/sessions/{id}/bill`           | STAFF/OWNER | Active bill; cursor, limit default 50/max 100                                          |
+| `POST /api/staff/online/sessions/{id}/complete` | STAFF/OWNER | Online-only service, positive bill, same input and response as checkout             |
 | `POST /api/owner/sessions/{id}/checkout`      | OWNER       | `{ expectedBillVersion, confirmedTotalCents }` → closed summary                        |
 | `POST /api/owner/sessions/{id}/close-no-show` | OWNER       | `{ expectedBillVersion, confirmedTotalCents, noShowConfirmed: true }` → closed summary |
 | `PATCH /api/owner/sessions/{id}/delivery-fee` | OWNER       | `{ expectedBillVersion, deliveryFeeCents }` → active summary                           |
@@ -136,7 +138,8 @@ reading totals/counts/orders, but multiple page requests are not one frozen data
 
 | Reason  | Preconditions                                                                                                                                              | Actor       |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| PAID    | Positive receivable, no NEW lines, matching version/amount, confirmed offline collection (a prepaid bill: confirmed handover, nothing to collect)        | OWNER       |
+| PAID    | Standard checkout with positive amount, matching version and total, no NEW lines, confirmed handover and any offline collection | OWNER |
+| PAID    | Online-only completion with positive amount, matching version and total, released order and confirmed handover and any offline collection | STAFF/OWNER |
 | EMPTY   | No orders of any status, zero amount, matching version and guests-left confirmation                                                                        | STAFF/OWNER |
 | VOIDED  | At least one order and every line CANCELLED, zero amount, matching version and guests-left confirmation                                                    | STAFF/OWNER |
 | NO_SHOW | Online sessions only (`SESSION_NOT_ONLINE` otherwise); PAID's conditions and the customer-did-not-collect confirmation; records the uncollected receivable (a prepaid bill keeps it and refunds only cancelled dishes) | OWNER       |
@@ -155,17 +158,31 @@ closes with "Close and refund Y €". Instead of an amount to check, every prepa
 where the money goes (`prepaidLedger` in `billing/state.ts`): what the customer paid and, when closing
 refunds something, the refund (the cancelled dishes, or everything) and what the restaurant keeps.
 Zero-bill confirmations show no amount either: dine-in confirms the guests left, online that the
-customer was told. Otherwise the owner confirms money received outside the app; no payment provider
+customer was told. Otherwise the operator confirms money received outside the app; no payment provider
 verifies it.
+
+Online-only completion checks the current service configuration under lock. A store with QR
+dine-in or without online ordering gets `403 ONLINE_COMPLETION_UNAVAILABLE`. This path requires
+a pickup or delivery session with one order. The ordinary OWNER checkout endpoint retains its
+existing permissions and kitchen checks. The online-only confirmation omits the extra checkbox
+for ordinary PAID. Refunds, void and no-show retain it. Shortcuts fetch a fresh session for the
+chosen row only, then freeze its version and total just like a detail confirmation.
 
 All reasons share `BillingService.CloseAsync`:
 
-1. Start a transaction and lock only the target session UPDATE. Never acquire restaurant/table locks
-   afterwards. Ordering, kitchen changes and delivery use the same session lock.
+1. Start a transaction. Online-only completion and OWNER no-show take restaurant SHARE before
+   session UPDATE to serialize against service changes. Other closures take session UPDATE alone.
+   Never acquire restaurant/table locks afterwards. Ordering, kitchen changes and delivery use
+   the same session lock.
 2. Read current bill state under that lock. If already closed, return its stored summary only for the
    identical reason/version/amount; otherwise reject with `SESSION_CLOSED`.
 3. Compare version and amount and enforce the reason's conditions. A stale confirmation returns
-   `BILL_CHANGED`; NEW lines return `ORDERS_PENDING`. Zero PAID returns `SESSION_NOT_PAYABLE`; invalid
+   `BILL_CHANGED`. NEW lines normally return `ORDERS_PENDING`. Only online-only completion and
+   online-only OWNER no-show can finish them in the transaction. A reservation before its stored
+   kitchen start returns `KITCHEN_ORDER_NOT_RELEASED` (409). Once released, remaining NEW lines
+   become READY together. Existing ready and cancelled lines keep their timestamps. The order
+   becomes PROCESSED at the latest terminal line time. These new times record closure and do
+   not measure cooking. Zero PAID returns `SESSION_NOT_PAYABLE`; invalid
    VOIDED returns `SESSION_NOT_VOIDABLE`; EMPTY with orders returns `SESSION_HAS_ORDERS`. Closure
    conflicts include `currentBill` for reconfirmation.
 4. Atomically store CLOSED, reason, final amount/time and null code ciphertext. Do not increment

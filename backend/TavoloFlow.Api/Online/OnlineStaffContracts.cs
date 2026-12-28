@@ -6,9 +6,10 @@ using TavoloFlow.Api.Entities;
 
 namespace TavoloFlow.Api.Online;
 
-// EstimatedMinutes is one of the fixed choices for the request's fulfillment (pickup: 10/20/30/45,
-// delivery: 15/30/45/60/75/90). For manual delivery, send the current band's upper distance and the fee
-// shown to staff. Legacy clients can send just the fee when there are no free-delivery thresholds.
+// EstimatedMinutes is one of the fixed choices for the request's fulfillment (mixed pickup and reservation
+// preparation: 10/20/30/45, delivery and immediate online-only pickup: 15/30/45/60/75/90).
+// For manual delivery, send the current band's upper distance and the fee shown to staff.
+// Legacy clients can send just the fee when there are no free-delivery thresholds.
 // Pickup and already quoted deliveries take neither field.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OnlineAcceptInput(
@@ -96,8 +97,8 @@ public sealed record OnlinePendingDelivery(
     DeliveryTierResponse[] Tiers
 );
 
-// An accepted online order whose session is still ACTIVE: the only place STAFF see the customer's phone
-// and address after acceptance, and the amount a rider collects. Built from the session's bill summary,
+// An accepted order whose session is still ACTIVE. The list includes the customer's phone
+// and address and the amount a rider collects. Built from the session's bill summary,
 // so the amount follows the bill's single rule. Progress comes from the item counts (lines, not
 // portions); an online session is opened at its acceptance.
 public sealed record OnlineActiveOrderResponse(

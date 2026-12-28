@@ -65,20 +65,14 @@ test("with dine-in and online ordering, Online takes the last tab and the menu m
   ]);
 });
 
-test("online-only restaurants have no pass and keep both the menu and Online, last", () => {
-  assert.deepEqual(staffNavRoutes(account("OWNER", false, true)), [
-    "/staff",
-    "/staff/kitchen",
-    "/staff/orders",
-    "/staff/menu",
-    "/staff/online",
-  ]);
-  assert.deepEqual(staffNavRoutes(account("STAFF", false, true)), [
-    "/staff",
-    "/staff/kitchen",
-    "/staff/menu",
-    "/staff/online",
-  ]);
+test("online-only staff and owners share the order workspace and keep separate management rights", () => {
+  for (const role of ["OWNER", "STAFF"] as const) {
+    assert.deepEqual(staffNavRoutes(account(role, false, true)), [
+      "/staff/online",
+      "/staff/menu",
+      "/staff/manage",
+    ]);
+  }
   assert.deepEqual(staffManagementRoutes(account("STAFF", false, true)), [
     "/staff/online-settings",
   ]);

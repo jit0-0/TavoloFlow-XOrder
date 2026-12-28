@@ -48,6 +48,7 @@ const zhErrors = {
   MENU_IMAGE_NOT_FOUND: "图片不存在。",
   MENU_RESOURCE_NOT_FOUND: "分类、菜品或选项不存在，请刷新菜单。",
   ONLINE_CLOSED: "现在不在线上点单的营业时间内。",
+  ONLINE_COMPLETION_UNAVAILABLE: "餐厅服务已更改，请刷新后查看可用的结账方式。",
   ONLINE_NOT_OFFERED: "本餐厅未开通线上点单。",
   PUSH_NOT_CONFIGURED: "这台服务器没有开启锁屏通知。",
   PLATFORM_PUSH_DEVICE_LIMIT: "本账号的通知设备已达 20 台。请先在不用的设备上关闭通知。",
@@ -137,6 +138,8 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     MENU_IMAGE_NOT_FOUND: "L’immagine non esiste.",
     MENU_RESOURCE_NOT_FOUND: "Categoria, piatto o opzione inesistente. Aggiorna il menu.",
     ONLINE_CLOSED: "Ora gli ordini online sono fuori orario.",
+    ONLINE_COMPLETION_UNAVAILABLE:
+      "I servizi sono cambiati. Aggiorna per vedere come chiudere il conto.",
     ONLINE_NOT_OFFERED: "Questo ristorante non offre ordini online.",
     PUSH_NOT_CONFIGURED: "Questo server non invia notifiche a schermo bloccato.",
     PLATFORM_PUSH_DEVICE_LIMIT:
@@ -241,6 +244,7 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     MENU_IMAGE_NOT_FOUND: "The image doesn’t exist.",
     MENU_RESOURCE_NOT_FOUND: "Category, dish or option not found. Refresh the menu.",
     ONLINE_CLOSED: "Online ordering is outside its hours right now.",
+    ONLINE_COMPLETION_UNAVAILABLE: "Services have changed. Refresh to see how to close this order.",
     ONLINE_NOT_OFFERED: "This restaurant doesn’t offer online ordering.",
     PUSH_NOT_CONFIGURED: "This server doesn’t send lock-screen notifications.",
     PLATFORM_PUSH_DEVICE_LIMIT:

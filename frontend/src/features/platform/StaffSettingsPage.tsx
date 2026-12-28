@@ -8,10 +8,10 @@ import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { accountMessages } from "@/features/accounts/messages";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { managementBack } from "@/features/accounts/navigation";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api";
-import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { readStaffAccount, resetStaffPassword } from "./api";
 import { managementMessages } from "./management-messages";
@@ -22,7 +22,6 @@ import type { ManagedAccount } from "./state";
 function StaffSettings({ owner }: { owner: CurrentAccount }) {
   const language = useStaffLanguage();
   const m = managementMessages[language];
-  const c = staffMessages[language];
   const query = useQuery({
     queryKey: ["staff-account", owner.restaurantId, owner.userId],
     queryFn: ({ signal }) => readStaffAccount(signal),
@@ -53,7 +52,7 @@ function StaffSettings({ owner }: { owner: CurrentAccount }) {
       <PageHeader
         title={m.staffTitle}
         description={m.staffDescription(owner.restaurantName)}
-        back={{ to: "/staff", label: c.home }}
+        back={managementBack(owner, language)}
         actions={
           <RefreshButton
             label={m.refreshStaff}
@@ -109,7 +108,7 @@ export function StaffSettingsPage() {
         owner.role === "OWNER" ? (
           <StaffSettings key={`${owner.restaurantId}:${owner.userId}`} owner={owner} />
         ) : (
-          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
+          <OwnerOnlyNotice account={owner}>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

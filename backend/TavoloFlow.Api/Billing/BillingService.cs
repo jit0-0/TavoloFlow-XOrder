@@ -29,6 +29,23 @@ public sealed class BillingService(
             ct
         );
 
+    // The staff policy only grants PAID through this path, after checking the current services.
+    public Task<BillSummaryResponse> CompleteOnlineAsync(
+        Guid restaurantId,
+        Guid id,
+        CheckoutInput input,
+        CancellationToken ct
+    ) =>
+        CloseAsync(
+            restaurantId,
+            id,
+            SessionCloseReason.Paid,
+            input.ExpectedBillVersion,
+            input.ConfirmedTotalCents,
+            ct,
+            completeOnline: true
+        );
+
     public Task<BillSummaryResponse> CloseEmptyAsync(
         Guid restaurantId,
         Guid id,
@@ -60,7 +77,7 @@ public sealed class BillingService(
             reservationCancelReason: reason
         );
 
-    // Online orders only, OWNER only (the controller), like PAID: positive receivable and no NEW dishes.
+    // Online orders only, OWNER only (the controller), like PAID: one handover step in online-only restaurants.
     public Task<BillSummaryResponse> CloseNoShowAsync(
         Guid restaurantId,
         Guid id,
@@ -180,7 +197,8 @@ public sealed class BillingService(
         long? amount,
         CancellationToken ct,
         bool cancelReservation = false,
-        ReservationCancelReason? reservationCancelReason = null
+        ReservationCancelReason? reservationCancelReason = null,
+        bool completeOnline = false
     )
     {
         if (
@@ -191,11 +209,36 @@ public sealed class BillingService(
                 "Provide a valid bill version and an amount in whole euro cents."
             );
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // A service change must serialize with the decision to finish the dishes here.
+        // Lock the restaurant BEFORE the session. Generic checkout never bypasses the kitchen.
+        var finishDishes = false;
+        if (completeOnline || reason == SessionCloseReason.NoShow)
+        {
+            var restaurant =
+                await RowLocks.RestaurantAsync(db, restaurantId, RowLock.Share, ct)
+                ?? throw DiningErrors.RestaurantNotFound();
+            finishDishes = restaurant.OnlineEnabled && !restaurant.DineInEnabled;
+            if (completeOnline && !finishDishes)
+                throw new ApiException(
+                    403,
+                    "ONLINE_COMPLETION_UNAVAILABLE",
+                    "Completion here requires online ordering as the sole service."
+                );
+        }
         // Never lock an entrance (restaurant or table) row after this one.
         var session =
             await RowLocks.SessionAsync(db, restaurantId, id, RowLock.Update, ct)
             ?? throw DiningErrors.SessionNotFound();
         var bill = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
+        if (
+            finishDishes
+            && (
+                session.Channel == SessionChannel.DineIn
+                || bill.Online is null
+                || bill.OrderCount != 1
+            )
+        )
+            throw DiningErrors.SessionNotFound();
         DateTime? reservationCancelledAt = null;
         if (cancelReservation)
         {
@@ -238,7 +281,19 @@ public sealed class BillingService(
             await tx.CommitAsync(ct);
             return bill;
         }
-        ValidateClosure(bill, session.Channel, reason, version, amount.Value);
+        ValidateClosure(bill, session.Channel, reason, version, amount.Value, finishDishes);
+        if (finishDishes)
+        {
+            var at = clock.GetUtcNow().UtcDateTime;
+            if (bill.Online!.KitchenStartsAt > at)
+                throw new ApiException(
+                    409,
+                    "KITCHEN_ORDER_NOT_RELEASED",
+                    "This reservation is not due for preparation."
+                );
+            if (bill.NewItemCount > 0)
+                await FinishOnlineOrderAsync(restaurantId, bill, at, ct);
+        }
 
         var latest = await db
             .Orders.Where(o => o.RestaurantId == restaurantId && o.DiningSessionId == id)
@@ -302,7 +357,8 @@ public sealed class BillingService(
         SessionChannel channel,
         SessionCloseReason reason,
         int? version,
-        long amount
+        long amount,
+        bool finishDishes
     )
     {
         if (bill.BillVersion != version)
@@ -322,7 +378,7 @@ public sealed class BillingService(
             );
         if (bill.TotalAmountCents != amount)
             throw BillingErrors.Changed(bill);
-        if (bill.NewItemCount > 0)
+        if (!finishDishes && bill.NewItemCount > 0)
             throw BillingErrors.Conflict(
                 "ORDERS_PENDING",
                 "Some dishes are still waiting: finish them in the kitchen or cancel them.",
@@ -349,6 +405,44 @@ public sealed class BillingService(
                 "SESSION_NOT_VOIDABLE",
                 "A bill closes at zero only if it has orders and every dish is cancelled.",
                 bill
+            );
+    }
+
+    // Under session UPDATE, the single online order can be finished in two set-based writes.
+    // These READY times record closure, not measured cooking times. As in the kitchen, READY
+    // changes neither the bill amount nor its version, and processed time includes earlier work.
+    private async Task FinishOnlineOrderAsync(
+        Guid restaurantId,
+        BillSummaryResponse bill,
+        DateTime at,
+        CancellationToken ct
+    )
+    {
+        if (at < bill.OpenedAt)
+            at = bill.OpenedAt;
+        var lines = db.OrderItems.Where(i =>
+            i.RestaurantId == restaurantId && i.Order.DiningSessionId == bill.SessionId
+        );
+        var changed = await lines
+            .Where(i => i.Status == OrderItemStatus.New)
+            .ExecuteUpdateAsync(
+                u =>
+                    u.SetProperty(i => i.Status, OrderItemStatus.Ready)
+                        .SetProperty(i => i.ReadyAt, at),
+                ct
+            );
+        if (changed != bill.NewItemCount)
+            throw BillingErrors.Changed(bill);
+        var processedAt = await lines.MaxAsync(i => i.CancelledAt ?? i.ReadyAt, ct);
+        await db
+            .Orders.Where(o =>
+                o.RestaurantId == restaurantId && o.DiningSessionId == bill.SessionId
+            )
+            .ExecuteUpdateAsync(
+                u =>
+                    u.SetProperty(o => o.Status, OrderStatus.Processed)
+                        .SetProperty(o => o.ProcessedAt, processedAt),
+                ct
             );
     }
 

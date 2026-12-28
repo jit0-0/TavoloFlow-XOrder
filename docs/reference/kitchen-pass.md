@@ -125,8 +125,10 @@ The pass lists READY lines with null `servedAt` in ACTIVE visits, grouped by vis
 sort by their earliest waiting line, and lines by ready time/ID. Waits of at least five minutes give the
 card's header the soft warning colour without changing order. STAFF reach it from the tabs and OWNER from Home. Without QR
 dine-in neither lists it and a saved link shows the "service not offered" page: in an online-only
-restaurant the handover is the checkout, so the bills page and the In progress list on Online orders
-show what waits to be collected.
+restaurant both roles use [Orders](online-ordering.md#online-only-restaurants) for handover.
+Kitchen redirects there too. Its line cancellation API remains available from order detail.
+[Online-only completion](billing-history.md#closure-conditions-and-transaction) finishes outstanding
+lines and records handover in one transaction. No tap per dish is required.
 
 The page has two sections in that order: tables (dine-in) and pickup & delivery (online). Their headings
 show only while the restaurant also offers online ordering; otherwise the tables section keeps its

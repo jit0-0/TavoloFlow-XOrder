@@ -4,6 +4,7 @@ import type { CurrentAccount } from "./api";
 // turned on. navigation.ts adds the labels and icons.
 export type StaffRoute =
   | "/staff"
+  | "/staff/manage"
   | "/staff/floor"
   | "/staff/kitchen"
   | "/staff/pass"
@@ -18,27 +19,20 @@ export type StaffRoute =
 
 export type NavAccount = Pick<CurrentAccount, "role" | "services">;
 
-// The daily workspaces: the phone tab bar and the tablet/desktop rail show exactly these, in this order.
-// The fourth workspace is each role's own service job: OWNER settles bills, STAFF carry ready dishes.
-// Floor and Pass exist only with QR dine-in: without it an online order is handed over at its checkout,
-// which only OWNER does, so STAFF have no fourth tab. The other tabs keep their order, so a shared
-// tablet that switches accounts looks the same. Online ordering takes the last tab, since every order
-// passes through it; the menu keeps a tab only while that leaves at most five, and otherwise moves to
-// the home page.
-const MAX_TABS = 5;
+export function onlineOnly({ services }: NavAccount) {
+  return services.online && !services.dineIn;
+}
+
+// Shared by phone tabs and the tablet rail. With both services, Menu moves to Home.
 export function staffNavRoutes(account: NavAccount): StaffRoute[] {
-  const job: StaffRoute[] =
-    account.role === "OWNER" ? ["/staff/orders"] : account.services.dineIn ? ["/staff/pass"] : [];
-  const tabs: StaffRoute[] = [
+  if (onlineOnly(account)) return ["/staff/online", "/staff/menu", "/staff/manage"];
+  return [
     "/staff",
-    ...(account.services.dineIn ? (["/staff/floor"] as const) : []),
+    "/staff/floor",
     "/staff/kitchen",
-    ...job,
+    account.role === "OWNER" ? "/staff/orders" : "/staff/pass",
+    account.services.online ? "/staff/online" : "/staff/menu",
   ];
-  if (!account.services.online) return [...tabs, "/staff/menu"];
-  return tabs.length + 2 <= MAX_TABS
-    ? [...tabs, "/staff/menu", "/staff/online"]
-    : [...tabs, "/staff/online"];
 }
 
 // Less frequent pages, listed on the home page only.

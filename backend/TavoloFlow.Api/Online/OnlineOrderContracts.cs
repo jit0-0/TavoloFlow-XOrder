@@ -25,7 +25,8 @@ public sealed record OnlineMenuRestaurantResponse(
     string? DeliveryNoteIt,
     string? DeliveryNoteEn,
     DeliveryTierResponse[] DeliveryTiers,
-    bool DeliveryAutoQuote
+    bool DeliveryAutoQuote,
+    bool DineInEnabled
 );
 
 public sealed record OnlineMenuResponse(
@@ -163,7 +164,8 @@ public sealed record OnlineOrderRestaurantResponse(
     string CurrencyCode,
     string DefaultLanguage,
     string Theme,
-    string? PublicPhone
+    string? PublicPhone,
+    bool DineInEnabled
 );
 
 // Status is null before acceptance (the line is the submitted snapshot), then NEW, READY or CANCELLED.

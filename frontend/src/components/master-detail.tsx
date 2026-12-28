@@ -17,6 +17,9 @@ export function MasterDetail({
   onClose,
   detail,
   closeLabel,
+  detailKey,
+  pinHeader = false,
+  sheetNotice,
   children,
 }: {
   open: boolean;
@@ -24,6 +27,11 @@ export function MasterDetail({
   onClose: () => void;
   detail: ReactNode;
   closeLabel?: string;
+  // Long order details keep their identity visible. A modal also needs its own
+  // attention prompt, since the page banner behind it is inert.
+  detailKey?: string;
+  pinHeader?: boolean;
+  sheetNotice?: ReactNode;
   children: ReactNode;
 }) {
   const wide = useMediaQuery(WIDE_SCREEN);
@@ -34,6 +42,8 @@ export function MasterDetail({
   // The sheet slides out after the selection is cleared: it keeps the record it showed until then.
   const shownTitle = useClosingContent(open, title);
   const shownDetail = useClosingContent(open, detail);
+  const shownKey = useClosingContent(open, detailKey);
+  const shownNotice = useClosingContent(open, sheetNotice);
   if (wide)
     return (
       <div
@@ -45,11 +55,17 @@ export function MasterDetail({
         <div className="min-w-0">{children}</div>
         {open && (
           <aside
+            key={detailKey}
             aria-label={title}
             data-slot="detail-scroll"
             className="surface sticky top-[calc(1.5rem+var(--staff-banner-height,0px))] max-h-[calc(100dvh-3rem-var(--staff-banner-height,0px))] overflow-y-auto p-5"
           >
-            <div className="mb-4 flex items-start justify-between gap-3">
+            <div
+              className={cn(
+                "mb-4 flex items-start justify-between gap-3",
+                pinHeader && "sticky -top-5 z-20 -mt-5 border-b bg-card pt-5 pb-3",
+              )}
+            >
               <h2 className="min-w-0 text-lg font-semibold wrap-break-word">{title}</h2>
               <Button
                 variant="ghost"
@@ -99,7 +115,12 @@ export function MasterDetail({
               <X />
             </SheetClose>
           </SheetHeader>
-          <div data-slot="detail-scroll" className="pb-safe flex-1 overflow-y-auto p-4">
+          {shownNotice}
+          <div
+            key={shownKey}
+            data-slot="detail-scroll"
+            className="pb-safe flex-1 overflow-y-auto p-4"
+          >
             {shownDetail}
           </div>
         </SheetContent>

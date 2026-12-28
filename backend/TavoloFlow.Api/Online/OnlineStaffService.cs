@@ -271,8 +271,12 @@ public sealed class OnlineStaffService(
         // Like opening a table: a suspended restaurant starts no new work.
         if (restaurant.ServiceStatus != RestaurantServiceStatus.Active)
             throw OnlineErrors.Suspended();
+        // Scheduled pickup always uses preparation lead times, including in online-only stores.
         var choices =
-            request.Fulfillment == OnlineFulfillment.Delivery ? DeliveryMinutes : PickupMinutes;
+            request.RequestedPickupAt is not null ? OnlinePickup.PreparationChoices
+            : request.Fulfillment == OnlineFulfillment.Delivery || !restaurant.DineInEnabled
+                ? DeliveryMinutes
+            : PickupMinutes;
         if (input.EstimatedMinutes is not { } minutes || !choices.Contains(minutes))
             throw ApiException.Validation(
                 $"Choose {string.Join(", ", choices)} minutes.",

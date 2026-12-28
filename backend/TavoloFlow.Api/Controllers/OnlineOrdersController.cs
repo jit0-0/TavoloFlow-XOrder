@@ -39,6 +39,10 @@ public sealed class OnlineOrdersController(
         CancellationToken ct
     ) => Ok(await service.AcceptAsync(RestaurantId, id, input, ct));
 
+    [HttpPost("api/staff/online/sessions/{id:guid}/complete")]
+    public async Task<IActionResult> Complete(Guid id, CheckoutInput input, CancellationToken ct) =>
+        Ok(await billing.CompleteOnlineAsync(RestaurantId, id, input, ct));
+
     [HttpPost("api/staff/online/sessions/{id:guid}/cancel-reservation")]
     public async Task<IActionResult> CancelReservation(
         Guid id,

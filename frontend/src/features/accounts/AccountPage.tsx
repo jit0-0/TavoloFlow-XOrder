@@ -1,5 +1,5 @@
 import { OwnerSubscriptionNotices } from "@/features/subscriptions/SubscriptionNotices";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { ChevronRight, KeyRound } from "lucide-react";
 import { HomeSection } from "@/components/home-section";
 import { Notice } from "@/components/notice";
@@ -10,6 +10,7 @@ import { ServiceSuspendedNotice } from "@/features/dining/ServiceNotice";
 import { PushSection } from "@/features/push/PushSection";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import type { CurrentAccount } from "./api";
+import { onlineOnly } from "./state";
 import { accountMessages } from "./messages";
 import { staffManagementItems, type StaffDestination } from "./navigation";
 import { AuthBoundary } from "./AuthBoundary";
@@ -59,7 +60,7 @@ function Home({ account, passwordChanged }: { account: CurrentAccount; passwordC
       )}
       {passwordChanged && <Notice tone="success">{m.changeSuccess}</Notice>}
       <ServiceSuspendedNotice account={account} />
-      <HomeNow account={account} />
+      {!onlineOnly(account) && <HomeNow account={account} />}
       {/* The daily pages are the tabs; home lists only what the tabs leave out. */}
       {management.length > 0 && (
         <HomeSection title={m.management}>
@@ -96,17 +97,31 @@ function Home({ account, passwordChanged }: { account: CurrentAccount; passwordC
         </Card>
       </HomeSection>
       {account.services.online && <PushSection />}
-      <InstallSection />
+      <InstallSection kitchen={account.services.dineIn} />
     </div>
   );
 }
 
-export function AccountPage({ passwordChanged }: { passwordChanged: boolean }) {
+export function AccountPage({
+  passwordChanged,
+  manage = false,
+}: {
+  passwordChanged: boolean;
+  manage?: boolean;
+}) {
   return (
     <AuthBoundary mode="account">
-      {(account) => (
-        <Home key={account.userId} account={account} passwordChanged={passwordChanged} />
-      )}
+      {(account) =>
+        onlineOnly(account) !== manage ? (
+          <Navigate
+            to={manage ? "/staff" : "/staff/online"}
+            search={{ passwordChanged: passwordChanged || undefined }}
+            replace
+          />
+        ) : (
+          <Home key={account.userId} account={account} passwordChanged={passwordChanged} />
+        )
+      }
     </AuthBoundary>
   );
 }

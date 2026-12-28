@@ -4,6 +4,13 @@ import { formatCents, minutesSince, parsePrice } from "../../lib/format.ts";
 import { syncIsFresh, syncIsStalled } from "../../lib/live-view.ts";
 import type { OnlineActiveOrder, OnlinePendingRequest } from "./api.ts";
 
+export const discountedTotal = (request: OnlinePendingRequest) =>
+  request.itemsTotalCents - (request.coupon?.discountCents ?? 0);
+
+// Until staff choose a delivery band the list shows the discounted subtotal.
+export const requestAmount = (request: OnlinePendingRequest) =>
+  discountedTotal(request) + (request.deliveryFeeCents ?? 0);
+
 export const MINUTES_PER_DAY = 1440;
 
 // ISO weekday 1 (Monday) to 7 (Sunday), in the restaurant's local time.

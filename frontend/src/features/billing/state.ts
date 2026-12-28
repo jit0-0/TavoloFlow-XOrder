@@ -38,7 +38,27 @@ export type BillSummary = SessionNaming & {
   cancelledItemCount: number;
   totalAmountCents: number;
 };
-export type Confirmation = { kind: CloseKind; bill: BillSummary };
+export type Confirmation = { kind: CloseKind; bill: BillSummary; onlineCompletion?: boolean };
+
+// Only the dedicated online path may finish outstanding dishes at handover.
+export function onlineClosureKind(bill: BillSummary, awaitingPreparation: boolean) {
+  if (
+    !bill.online ||
+    bill.channel === "DINE_IN" ||
+    bill.status !== "ACTIVE" ||
+    bill.orderCount !== 1 ||
+    awaitingPreparation
+  )
+    return null;
+  if (bill.totalAmountCents > 0) return "PAID";
+  return closureKind(bill, "STAFF") === "VOIDED" ? "VOIDED" : null;
+}
+
+export const requiresCheck = (confirmation: Confirmation) =>
+  !confirmation.onlineCompletion ||
+  confirmation.kind !== "PAID" ||
+  !!refundOnClose(confirmation.bill);
+
 export type PendingClosure = { sessionId: string; kind: CloseKind };
 export const closureKey = (restaurantId: string, userId: string) =>
   `tavoloflow:billing:${restaurantId}:${userId}`;
@@ -276,7 +296,9 @@ export function readClosures(raw: string | null): PendingClosure[] {
 export function closureRequest(confirmation: Confirmation) {
   const { bill, kind } = confirmation;
   const path = {
-    PAID: `/api/owner/sessions/${bill.sessionId}/checkout`,
+    PAID: confirmation.onlineCompletion
+      ? `/api/staff/online/sessions/${bill.sessionId}/complete`
+      : `/api/owner/sessions/${bill.sessionId}/checkout`,
     NO_SHOW: `/api/owner/sessions/${bill.sessionId}/close-no-show`,
     EMPTY: `/api/staff/sessions/${bill.sessionId}/close-empty`,
     VOIDED: `/api/staff/sessions/${bill.sessionId}/close-void`,

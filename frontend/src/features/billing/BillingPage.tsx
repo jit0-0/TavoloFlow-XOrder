@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Navigate } from "@tanstack/react-router";
 import { ChevronRight, Receipt } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { LoadingState } from "@/components/loading-state";
@@ -10,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { SyncStatus } from "@/components/sync-status";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { onlineOnly } from "@/features/accounts/state";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
 import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
@@ -202,14 +204,16 @@ export function BillingPage(props: Props) {
   return (
     <AuthBoundary mode="account">
       {(account) =>
-        account.role === "OWNER" ? (
+        onlineOnly(account) ? (
+          <Navigate to="/staff/online" replace />
+        ) : account.role === "OWNER" ? (
           <BillingContent
             key={`${account.restaurantId}:${account.userId}`}
             account={account}
             {...props}
           />
         ) : (
-          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
+          <OwnerOnlyNotice account={account}>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

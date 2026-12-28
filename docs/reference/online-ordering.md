@@ -16,10 +16,11 @@ restaurant's own Stripe account.
 The platform turns QR dine-in and online ordering on per restaurant and sets the online link. The
 contracts (`services`, `slug`, `SERVICE_HAS_OPEN_WORK`, `SLUG_CONFLICT`, `DINE_IN_NOT_OFFERED`) are in
 [accounts and platform](accounts-platform.md#services-and-online-link). Store identity carries
-`services: { dineIn, online }`: online ordering adds the Online orders tab (`/staff/online`, always
-the last tab; with dine-in also on, the menu moves to 首页 to keep five tabs) and the Online ordering
-settings (`/staff/online-settings`) entry on 首页 for both roles, and pages of a service that is off
-render a "service not offered" state.
+`services: { dineIn, online }`. With both services, Online orders is the last tab and Menu moves to
+Home to keep five tabs. With online ordering alone, both roles start in
+[Orders](#online-only-restaurants) and have Menu and Manage beside it. Online ordering settings
+(`/staff/online-settings`) is reached from Home or Manage. Disabled services show a "service not
+offered" state. This navigation follows services independently of the card payment mode.
 
 ## Settings APIs
 
@@ -135,8 +136,8 @@ the computed kitchen start. Confirmed times are stored independently of later se
 
 An accepted reservation appears in the staff list and customer status page while it awaits
 preparation. The staff card shows when it will enter the kitchen. The status page displays the
-agreed time, shows when preparation is still underway after that time, and shows ready once the
-remaining dishes are ready. Customers can copy the status link. The menu keeps a collapsed entry
+agreed time. With QR dine-in, it also shows when preparation is still underway after that time
+and when the remaining dishes are ready. Online-only orders keep their confirmed time until closure. Customers can copy the status link. The menu keeps a collapsed entry
 for up to five recent reservations on that device. Each link stores only the status token, order
 number, expiry and pickup time. It does not store a payment URL. Expanding it reads and displays their statuses,
 including rejected and expired results while the link still answers. Only links confirmed as gone
@@ -1106,7 +1107,14 @@ there is one, follows on its own line (`statusReason`). An `OUT_OF_RANGE` reject
 "this address is outside the delivery area": a restaurant may refuse a quoted address too, one inside
 the distance but outside the area its note describes, so the wording never contradicts the quote. A
 `BELOW_MIN_ORDER` rejection's reason says the order did not reach the minimum for the customer's
-distance and suggests adding dishes and ordering again, or choosing pickup. The progress line has three steps: sent, accepted and ready.
+distance and suggests adding dishes and ordering again, or choosing pickup. The public menu and order status include `restaurant.dineInEnabled` from the current restaurant.
+When false, the status page omits the entire progress line and uses "Accepted" with the agreed
+pickup or delivery time throughout the active order, including scheduled pickups and overdue
+orders. The menu's recent reservations use the same rule. All-cancelled, rejected, expired, payment,
+refund and closed states still take precedence where applicable. A clock or READY line never
+announces that an online-only order is ready.
+
+With QR dine-in the progress line has three steps: sent, accepted and ready.
 There is no collected or delivered step: the customer meets staff at the handover, pass taps are
 optional and the owner may close the bill much later, so the page could not know in time. A `PAID`
 closure shows every step done and the neutral "order completed".
@@ -1224,7 +1232,9 @@ otherwise `ONLINE_REQUEST_CHANGED` (409). A waiting request left over from an ol
 with online ordering switched off returns `ONLINE_NOT_OFFERED` (409) before capture. A suspended
 restaurant returns `SERVICE_SUSPENDED`. A pause, the current hours, sold-out items and the delivery
 switch do not affect acceptance. Prices come from the submitted snapshot. `estimatedMinutes` is
-10, 20, 30 or 45 for pickup and 15, 30, 45, 60, 75 or 90 for delivery. A delivery estimate covers
+15, 30, 45, 60, 75 or 90 for delivery and for immediate pickup without QR dine-in. With QR
+dine-in immediate pickup takes 10, 20, 30 or 45. Scheduled pickup always uses the feasible
+preparation leads from 10, 20, 30 and 45. A delivery estimate covers
 preparation and travel from acceptance to arrival. A quoted delivery keeps its stored fee.
 Pickup and quoted delivery take neither delivery field. For manual delivery, the staff member
 sends the chosen current band's `deliveryTierMaxMeters` and the
@@ -1297,6 +1307,41 @@ and the banner's line returns, because the online ringing cannot be muted. On wi
 detail column uses the banner's current height for its sticky top offset and available height.
 
 ### Online orders page
+
+#### Online-only restaurants
+
+When online ordering is the only service, `/staff/online` is the first tab. Both roles work from
+the same list. Each row gives the number, channel, pickup name or delivery address, deadline or
+appointment and payment. An unpriced delivery shows a subtotal, with the fee still to add.
+
+- **All** starts with requests awaiting a decision, then orders in progress and future reservations.
+  A compact entry counts orders to complete, flags cancellations or refunds and calls out older days.
+  The last day's unaccepted requests remain available below.
+- **In progress** lists released orders before their target, earliest first. A reservation stays
+  separate until the server clears `awaitingPreparation`. A deadline only regroups rows.
+- **To complete** lists due orders, oldest target first, plus fully cancelled bills at once.
+  Each row offers direct confirmation from a fresh session summary. Reaching the target never writes
+  to the kitchen or bill, sends a customer notification or removes an unpaid order.
+
+The URL selects a request or session. Phones open a full-height sheet, wide screens a detail
+column. New requests remain reachable from an open sheet. The detail brings together contacts,
+route, notes, dish codes and options, discount, delivery fee, payment and refund information.
+Choosing an estimate also shows the corresponding clock time. Card capture still needs confirmation.
+Acceptance opens the resulting order. Staff may finish early from the detail after preparation
+release. More contains line cancellation with a recalculated preview, pre-release reservation
+cancellation, OWNER fee correction and OWNER no-show where applicable. All-cancelled orders require
+an explicit void. See [completion and permissions](billing-history.md#closure-conditions-and-transaction).
+
+The staff layout shares the pending and active reads every ten seconds while visible and online.
+At the scheduled start it asks for a fresh active list. Reservations that changed from waiting to
+released across consecutive successful reads less than 30 seconds apart share one chime and a
+dismissible 30-second prompt. The baseline resets on the first read, resume, lost connectivity or a
+stale read. This is a foreground reminder subject to browser audio permissions. Existing push and
+the repeating ring for unaccepted requests are independent.
+
+![Orders and pickup estimates in an online-only restaurant](../images/online-only-en.png)
+
+#### Restaurants with both services
 
 `/staff/online` (the last tab, so without a back link) lists the pending requests. Counts show "–"
 until the first read. When only active orders remain, the pending count shows zero and the active
@@ -1392,12 +1437,12 @@ Blue identifies a time or appointment. For dishes still in preparation, a warnin
 minutes before the target, then turns red with the delay once the target passes. Ready orders past
 the target prompt staff to check handover. These cues never change the order or payment state.
 
-The bills page lists every ACTIVE session in
+With QR dine-in, the bills page lists every ACTIVE session in
 all channels from `GET /api/staff/sessions/active` (see [billing](billing-history.md)). A delivery bill
 shows the dishes and the fee apart (the fee struck through once every dish is cancelled), the address
 link and doorbell notes, and lets OWNER correct the fee before closure
 (`PATCH /api/owner/sessions/{id}/delivery-fee`, see
-[billing](billing-history.md#delivery-fee-correction)). Online orders close through the existing
+[billing](billing-history.md#delivery-fee-correction)). In this layout online orders close through the existing
 paths: PAID ("collected, check payment"; for delivery "delivered, check payment"; a prepaid bill reads
 "Collected" or "Delivered" with nothing to collect) and VOIDED (after
 telling the customer), plus `NO_SHOW` ("customer didn't come"; for delivery "not delivered": refused

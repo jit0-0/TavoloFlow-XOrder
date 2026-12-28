@@ -840,6 +840,7 @@ export type OrderView =
   | "expired"
   | "rejected"
   | "scheduled"
+  | "accepted"
   | "preparing"
   | "ready"
   | "allCancelled"
@@ -847,7 +848,9 @@ export type OrderView =
   | "closed";
 
 type ViewInput = Pick<OnlineOrder, "phase" | "sessionStatus" | "closeReason" | "items"> &
-  Partial<Pick<OnlineOrder, "awaitingPreparation" | "payment">>;
+  Partial<Pick<OnlineOrder, "awaitingPreparation" | "payment">> & {
+    restaurant?: { dineInEnabled: boolean };
+  };
 
 export function orderView(order: ViewInput): OrderView {
   if (order.phase === "AWAITING_PAYMENT") return "awaitingPayment";
@@ -858,6 +861,7 @@ export function orderView(order: ViewInput): OrderView {
     return order.closeReason === "PAID" ? "collected" : "closed";
   if (order.items.length > 0 && order.items.every((item) => item.status === "CANCELLED"))
     return "allCancelled";
+  if (order.restaurant?.dineInEnabled === false) return "accepted";
   if (order.awaitingPreparation) return "scheduled";
   return order.items.some((item) => item.status === "NEW") ? "preparing" : "ready";
 }
@@ -920,7 +924,8 @@ const steps: Partial<Record<OrderView, OrderStep>> = {
   ready: 2,
   collected: 3,
 };
-export const orderProgress = (view: OrderView): OrderStep | null => steps[view] ?? null;
+export const orderProgress = (view: OrderView, dineInEnabled = true): OrderStep | null =>
+  dineInEnabled ? (steps[view] ?? null) : null;
 
 // The message key of each state; pickup and delivery differ where the customer's next step does.
 export type StatusCopy =
@@ -935,6 +940,7 @@ export type StatusCopy =
   | "rejectedBelowMinOrder"
   | "rejectedNoReason"
   | "scheduled"
+  | "accepted"
   | "preparingPickup"
   | "preparingDelivery"
   | "readyPickup"

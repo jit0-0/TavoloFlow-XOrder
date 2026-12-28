@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { managementBack } from "@/features/accounts/navigation";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
@@ -22,7 +23,6 @@ import { isLocalOnlyUrl, publicMenuUrl } from "@/features/tables/qr-url";
 import { errorMessage, withTimeout } from "@/lib/api";
 import { formatClosingTime, formatWeekdayClosingTime, formatWeekdayTime } from "@/lib/format";
 import { type Language } from "@/lib/language";
-import { staffMessages } from "@/lib/staff-messages";
 import { isLive, onLifecycleChange } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
@@ -383,7 +383,6 @@ function OnlineSettingsContent({ account }: { account: CurrentAccount }) {
   const client = useQueryClient();
   const language = useStaffLanguage();
   const m: Messages = onlineMessages[language];
-  const c = staffMessages[language];
   const options = onlineSettingsQuery(account);
   const query = useQuery(options);
   const owner = account.role === "OWNER";
@@ -448,7 +447,7 @@ function OnlineSettingsContent({ account }: { account: CurrentAccount }) {
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title={m.title}
-        back={{ to: "/staff", label: c.home }}
+        back={managementBack(account, language)}
         actions={
           <RefreshButton
             label={m.refresh}

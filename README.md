@@ -92,6 +92,12 @@ delivery, and the order status page.
 
 ![Online orders, Pass, Bill and dish editing on a tablet](docs/images/staff-en.webp)
 
+**Online-only restaurants** open directly in Orders. Staff and owners can accept an order,
+check its details and confirm handover and any payment in one place. At the estimated time the
+order moves to To complete. It stays open until someone confirms the outcome.
+
+![Pickup request and time choices in the online-only Orders tab](docs/images/online-only-en.png)
+
 **Themes**: five colour presets, chosen per restaurant by the platform administrator.
 
 ![The guest menu in the five restaurant themes](docs/images/themes-en.webp)

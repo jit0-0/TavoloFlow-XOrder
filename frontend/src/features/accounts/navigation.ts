@@ -15,7 +15,13 @@ import {
   TableProperties,
   UserCog,
 } from "lucide-react";
-import { staffManagementRoutes, staffNavRoutes, type NavAccount, type StaffRoute } from "./state";
+import {
+  onlineOnly,
+  staffManagementRoutes,
+  staffNavRoutes,
+  type NavAccount,
+  type StaffRoute,
+} from "./state";
 import { accountMessages } from "./messages";
 
 export type StaffDestination = {
@@ -31,6 +37,8 @@ function destination(to: StaffRoute, account: NavAccount, language: Language): S
   switch (to) {
     case "/staff":
       return { to, ...nav.home, icon: House };
+    case "/staff/manage":
+      return { to, ...nav.manage, icon: Settings2 };
     case "/staff/floor":
       return { to, ...nav.floor, icon: LayoutGrid };
     case "/staff/kitchen":
@@ -54,7 +62,7 @@ function destination(to: StaffRoute, account: NavAccount, language: Language): S
         icon: owner ? QrCode : TableProperties,
       };
     case "/staff/online":
-      return { to, ...nav.onlineOrders, icon: ShoppingBag };
+      return { to, ...(onlineOnly(account) ? nav.orderList : nav.onlineOrders), icon: ShoppingBag };
     case "/staff/online-settings":
       return {
         to,
@@ -77,3 +85,12 @@ export const staffNavItems = (account: NavAccount, language: Language) =>
 
 export const staffManagementItems = (account: NavAccount, language: Language) =>
   staffManagementRoutes(account).map((to) => destination(to, account, language));
+
+export function managementBack(account: NavAccount, language: Language) {
+  const { to, label } = destination(
+    onlineOnly(account) ? "/staff/manage" : "/staff",
+    account,
+    language,
+  );
+  return { to, label };
+}

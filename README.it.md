@@ -97,6 +97,12 @@ ritiro e consegna, e la pagina dello stato dell'ordine.
 
 ![Ordini online, Pass, Conto e modifica di un piatto su un tablet](docs/images/staff-it.webp)
 
+**Nei locali con soli ordini online** l’app si apre su Ordini. Staff e titolare possono accettare
+un ordine, controllarne i dettagli e confermare la consegna e l’eventuale incasso dalla stessa
+schermata. All’ora prevista l’ordine passa in «Da chiudere» e rimane aperto fino alla conferma.
+
+![Richiesta di ritiro e scelta dell’orario per un locale con soli ordini online](docs/images/online-only-it.png)
+
 **Temi**: cinque palette di colori, scelte per ogni ristorante dall'amministratore della piattaforma.
 
 ![Il menu del cliente nei cinque temi](docs/images/themes-it.webp)

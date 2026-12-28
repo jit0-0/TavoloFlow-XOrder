@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { BellRing } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { onlineOnly } from "@/features/accounts/state";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { onlineRing, onlineRingTwice } from "@/lib/alert-sound";
 import { syncIsFresh } from "@/lib/live-view";
@@ -11,6 +12,8 @@ import { useLiveView } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { onlinePendingQuery } from "./api";
 import { onlineOrdersMessages } from "./messages";
+import { PreparationContext } from "./preparation-context";
+import { PreparationNotice } from "./PreparationAlerts";
 import { pendingBanner } from "./state";
 
 // Repeats the ring at this interval while someone is waiting.
@@ -64,39 +67,53 @@ export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
     return () => window.clearInterval(timer);
   }, [ringing, play]);
 
-  // On the online orders page itself the list is right below, so the banner only rings and asks for
-  // the tap that unlocks sound.
+  // The online-only list can be filtered or showing a detail. Keep a direct way to the
+  // incoming requests even on that page.
   const onOrdersPage = !!useMatchRoute()({ to: "/staff/online" });
-  if (!banner) return null;
+  const prep = useContext(PreparationContext);
+  if (!banner && !prep) return null;
   return (
     <div
       ref={measureBanner}
-      role="status"
-      className="sticky top-0 z-30 -mx-4 -mt-[max(1.25rem,env(safe-area-inset-top))] mb-4 bg-warning px-4 pt-safe text-warning-foreground shadow-xs sm:-mx-6 sm:px-6 md:-mt-8 lg:-mx-8 lg:px-8"
+      className="sticky top-0 z-30 -mx-4 -mt-[max(1.25rem,env(safe-area-inset-top))] mb-4 pt-safe bg-shell sm:-mx-6 md:-mt-8 lg:-mx-8"
     >
-      <div className="mx-auto flex max-w-6xl items-center gap-2 py-1.5 sm:gap-3">
-        <BellRing className="size-5 shrink-0" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="font-semibold">{m.banner(count)}</p>
-          {banner.paid > 0 && (
-            <span className="rounded-full bg-card px-2.5 py-0.5 text-sm font-medium text-card-foreground">
-              {m.bannerHolds(banner.paid)}
-            </span>
+      {banner && (
+        <div
+          role="status"
+          className="bg-warning px-4 text-warning-foreground shadow-xs sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto flex max-w-6xl items-center gap-2 py-1.5 sm:gap-3">
+            <BellRing className="size-5 shrink-0" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="font-semibold">{m.banner(count)}</p>
+              {banner.paid > 0 && (
+                <span className="rounded-full bg-card px-2.5 py-0.5 text-sm font-medium text-card-foreground">
+                  {m.bannerHolds(banner.paid)}
+                </span>
+              )}
+            </div>
+            {(!onOrdersPage || onlineOnly(account)) && (
+              <Link to="/staff/online" className={buttonVariants({ variant: "outline" })}>
+                {m.view}
+              </Link>
+            )}
+          </div>
+          {banner.full && (
+            <p className="mx-auto max-w-6xl pb-2 text-sm font-medium">{m.bannerFull}</p>
+          )}
+          {/* Hidden while the page itself asks for the same tap (kitchen and pass, QueueDeviceNotices):
+          one tap unlocks both. With that page's own sound off it asks nothing, so this line stays. */}
+          {(soundBlocked || soundUnsupported) && (
+            <p className="mx-auto max-w-6xl pb-2 text-sm [:root:has([data-sound-prompt])_&]:hidden">
+              {soundUnsupported ? m.soundUnsupported : m.tapForSound}
+            </p>
           )}
         </div>
-        {!onOrdersPage && (
-          <Link to="/staff/online" className={buttonVariants({ variant: "outline" })}>
-            {m.view}
-          </Link>
-        )}
-      </div>
-      {banner.full && <p className="mx-auto max-w-6xl pb-2 text-sm font-medium">{m.bannerFull}</p>}
-      {/* Hidden while the page itself asks for the same tap (kitchen and pass, QueueDeviceNotices):
-          one tap unlocks both. With that page's own sound off it asks nothing, so this line stays. */}
-      {(soundBlocked || soundUnsupported) && (
-        <p className="mx-auto max-w-6xl pb-2 text-sm [:root:has([data-sound-prompt])_&]:hidden">
-          {soundUnsupported ? m.soundUnsupported : m.tapForSound}
-        </p>
+      )}
+      {prep && (
+        <div className="mx-auto max-w-6xl">
+          <PreparationNotice />
+        </div>
       )}
     </div>
   );

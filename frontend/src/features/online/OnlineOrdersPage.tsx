@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getRouteApi } from "@tanstack/react-router";
 import { ShoppingBag } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { LoadingState } from "@/components/loading-state";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { SyncStatus } from "@/components/sync-status";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { onlineOnly } from "@/features/accounts/state";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
 import { closeOrderNotifications } from "@/features/push/device";
@@ -22,6 +24,7 @@ import {
   type Capture,
   type Rejection,
 } from "./OnlineOrderDialogs";
+import { OnlineWorkspace } from "./OnlineWorkspace";
 import { PendingRequestCard } from "./PendingRequestCard";
 import { canCancelPickup } from "./state";
 import { useOnlineOrders } from "./useOnlineOrders";
@@ -29,23 +32,66 @@ import { useOnlineOrders } from "./useOnlineOrders";
 function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
-  const model = useOnlineOrders(account);
+  const simple = onlineOnly(account);
+  const navigate = getRouteApi("/staff/online").useNavigate();
+  const model = useOnlineOrders(
+    account,
+    simple
+      ? (id, sessionId) => {
+          void navigate({
+            replace: true,
+            resetScroll: false,
+            search: (prev) =>
+              prev.requestId === id || prev.sessionId === id ? { tab: prev.tab, sessionId } : prev,
+          });
+        }
+      : undefined,
+  );
   const [cancelling, setCancelling] = useState<Cancellation | null>(null);
   const [rejecting, setRejecting] = useState<Rejection | null>(null);
   const [capturing, setCapturing] = useState<Capture | null>(null);
   const page = model.pending.data;
   const { sync } = model;
-  const active = [...(model.active.data?.items ?? [])].sort((a, b) => {
-    if (!a.awaitingPreparation || !b.awaitingPreparation)
-      return Number(!!a.awaitingPreparation) - Number(!!b.awaitingPreparation);
-    return Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt);
-  });
+  const orders = model.active.data?.items ?? [];
   const fetching =
     model.pending.isFetching || model.active.isFetching || model.notAccepted.isFetching;
   // Opening the page, or returning to it, answers the lock-screen notifications on this device.
   useEffect(() => {
     if (model.view.active) void closeOrderNotifications().catch(() => undefined);
   }, [model.view.active]);
+  const dialogs = (
+    <>
+      <CancelReservationDialog
+        value={cancelling}
+        onChange={setCancelling}
+        available={orders.some(
+          (order) =>
+            order.sessionId === cancelling?.order.sessionId && canCancelPickup(order, model.now),
+        )}
+        model={model}
+      />
+      <CaptureDialog value={capturing} close={() => setCapturing(null)} model={model} />
+      <RejectDialog value={rejecting} onChange={setRejecting} model={model} />
+    </>
+  );
+  if (simple)
+    return (
+      <>
+        <OnlineWorkspace
+          account={account}
+          model={model}
+          onReject={(request) => setRejecting({ request, reason: null })}
+          onCapture={setCapturing}
+          onCancel={(order) => setCancelling({ order, reason: null })}
+        />
+        {dialogs}
+      </>
+    );
+  const active = [...orders].sort((a, b) => {
+    if (!a.awaitingPreparation || !b.awaitingPreparation)
+      return Number(!!a.awaitingPreparation) - Number(!!b.awaitingPreparation);
+    return Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt);
+  });
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
@@ -127,17 +173,7 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
         </Notice>
       )}
       <NotAcceptedRequests now={model.now} requests={model.notAccepted.data?.items ?? []} />
-      <CancelReservationDialog
-        value={cancelling}
-        onChange={setCancelling}
-        available={active.some(
-          (order) =>
-            order.sessionId === cancelling?.order.sessionId && canCancelPickup(order, model.now),
-        )}
-        model={model}
-      />
-      <CaptureDialog value={capturing} close={() => setCapturing(null)} model={model} />
-      <RejectDialog value={rejecting} onChange={setRejecting} model={model} />
+      {dialogs}
     </div>
   );
 }
@@ -148,7 +184,7 @@ export function OnlineOrdersPage() {
       {(account) =>
         account.services.online ? (
           <OnlineOrdersContent
-            key={`${account.restaurantId}:${account.userId}`}
+            key={`${account.restaurantId}:${account.userId}:${account.services.dineIn}`}
             account={account}
           />
         ) : (

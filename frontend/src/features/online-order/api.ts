@@ -22,6 +22,7 @@ export type OnlineMenu = {
     theme: RestaurantTheme;
     // The holiday decorating the menu today (lib/holidays.ts), or null.
     holiday: string | null;
+    dineInEnabled: boolean;
     publicPhone: string | null;
     // With delivery on, checkout offers it and shows the note in the customer's language.
     deliveryEnabled: boolean;
@@ -92,6 +93,7 @@ export type OnlineOrder = {
     currencyCode: string;
     defaultLanguage: Language;
     theme: RestaurantTheme;
+    dineInEnabled: boolean;
     publicPhone: string | null;
   };
   number: number;

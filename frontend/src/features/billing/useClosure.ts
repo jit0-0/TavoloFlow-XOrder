@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
+import { onlineOnly } from "@/features/accounts/state";
 import { isSameAccount } from "@/features/accounts/queries";
 import { sessionKey } from "@/features/dining/api";
 import { ApiError, errorMessage, request, withTimeout, write } from "@/lib/api";
@@ -31,6 +32,7 @@ export function useClosure(account: CurrentAccount) {
   const client = useQueryClient();
   const language = useStaffLanguage();
   const m = billingMessages[language];
+  const recovery = onlineOnly(account) ? m.online : m;
   const scope = useMemo(() => billingKey(account), [account]);
   const sameIdentity = useCallback(() => isSameAccount(client, account), [account, client]);
 
@@ -57,6 +59,7 @@ export function useClosure(account: CurrentAccount) {
       "dining",
       "tables",
       "kitchen",
+      "kitchen-count",
       "pass",
       "online-active",
     ]);
@@ -109,14 +112,14 @@ export function useClosure(account: CurrentAccount) {
               closeLabel(language, data.closeReason!, data.channel),
               formatMoney(data.totalAmountCents, language),
             )
-          : m.recoveredActive(table),
+          : recovery.recoveredActive(table),
       );
     } catch (e) {
       if (!current()) return;
       if (e instanceof ApiError && e.status === 404) {
         markers.remove(action.sessionId);
-        setError(m.recoveredMissing);
-      } else setError(errorMessage(e, m.recoverUnknown, language));
+        setError(recovery.recoveredMissing);
+      } else setError(errorMessage(e, recovery.recoverUnknown, language));
     } finally {
       if (op.finish()) setBusy((ids) => ids.filter((id) => id !== action.sessionId));
     }
@@ -161,7 +164,7 @@ export function useClosure(account: CurrentAccount) {
         setError(errorMessage(e, undefined, language));
         setConflict((e.body.currentBill as BillSummary | undefined) ?? null);
         refresh();
-      } else setError(m.writeUnknown);
+      } else setError(recovery.writeUnknown);
       return false;
     } finally {
       if (op.finish()) setBusy((ids) => ids.filter((x) => x !== id));

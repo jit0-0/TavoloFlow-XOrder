@@ -43,6 +43,7 @@ const viewIcons: Record<OrderView, { Icon: LucideIcon; className: string }> = {
   unpaid: { Icon: X, className: "bg-muted text-muted-foreground" },
   waiting: { Icon: Clock, className: "bg-warning text-warning-foreground" },
   scheduled: { Icon: Clock, className: "bg-accent text-accent-foreground" },
+  accepted: { Icon: Clock, className: "bg-accent text-accent-foreground" },
   preparing: { Icon: ChefHat, className: "bg-accent text-accent-foreground" },
   ready: done,
   collected: done,
@@ -171,7 +172,7 @@ function OrderContent({
   const [copied, setCopied] = useState<boolean | null>(null);
   const m = onlineOrderMessages[language];
   const view = orderView(order);
-  const step = orderProgress(view);
+  const step = orderProgress(view, order.restaurant.dineInEnabled);
   const ended = orderEnded(order);
   const payment = usePayment(token, view === "awaitingPayment", refresh);
   const delivery = order.fulfillment === "DELIVERY";
@@ -215,7 +216,7 @@ function OrderContent({
     ? pickup.cancelReasons[order.reservationCancelReason]
     : null;
   const estimate =
-    !reservationTime && view === "preparing" && order.estimatedAt
+    !reservationTime && (view === "preparing" || view === "accepted") && order.estimatedAt
       ? formatTime(order.estimatedAt, language)
       : null;
   let reservationStatus: string | null = null;

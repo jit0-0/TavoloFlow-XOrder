@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "@tanstack/react-router";
 import { ChefHat, ListFilter } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { onlineOnly } from "@/features/accounts/state";
 import type { CurrentAccount } from "@/features/accounts/api";
 import type { OrderLine } from "@/features/orders/api";
 import { calendarDate, shortId } from "@/lib/format";
@@ -250,9 +252,13 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
 export function KitchenPage() {
   return (
     <AuthBoundary mode="account">
-      {(account) => (
-        <KitchenContent key={`${account.restaurantId}:${account.userId}`} account={account} />
-      )}
+      {(account) =>
+        onlineOnly(account) ? (
+          <Navigate to="/staff/online" replace />
+        ) : (
+          <KitchenContent key={`${account.restaurantId}:${account.userId}`} account={account} />
+        )
+      }
     </AuthBoundary>
   );
 }

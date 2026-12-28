@@ -90,7 +90,8 @@ public sealed class OnlineOrderStatusService(ApplicationDbContext db, TimeProvid
                 restaurant.CurrencyCode,
                 restaurant.DefaultLanguage,
                 ApiEnum.Text(restaurant.Theme),
-                restaurant.PublicPhone
+                restaurant.PublicPhone,
+                restaurant.DineInEnabled
             ),
             request.Number,
             request.CustomerName,

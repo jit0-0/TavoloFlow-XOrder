@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
+import { onlineOnly } from "@/features/accounts/state";
 import { isSameAccount } from "@/features/accounts/queries";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
 import { errorTranslations } from "@/lib/api-messages";
@@ -38,7 +39,10 @@ type OrdersNotice = { tone: "success" | "warning" | "error"; text: string; reque
 // and online. Accept and reject persist no pending marker:
 // each applies only to a request still waiting, so a repeat just gets ONLINE_REQUEST_CHANGED, and after
 // an unknown result the refreshed list shows whether the request is still waiting.
-export function useOnlineOrders(account: CurrentAccount) {
+export function useOnlineOrders(
+  account: CurrentAccount,
+  onDecision?: (id: string, sessionId?: string) => void,
+) {
   const client = useQueryClient();
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
@@ -50,8 +54,10 @@ export function useOnlineOrders(account: CurrentAccount) {
     refetchInterval: view.active ? 10_000 : false,
     refetchIntervalInBackground: false,
   } as const;
-  const pending = useQuery({ ...onlinePendingQuery(account), ...polling });
-  const active = useQuery({ ...onlineActiveQuery(account), ...polling });
+  // In online-only stores the layout owns both timers, including outside this page.
+  const shared = onlineOnly(account) ? { ...polling, refetchInterval: false as const } : polling;
+  const pending = useQuery({ ...onlinePendingQuery(account), ...shared });
+  const active = useQuery({ ...onlineActiveQuery(account), ...shared });
   // Read only, so freshness never gates anything: it only follows the lists above.
   const notAccepted = useQuery({ ...onlineNotAcceptedQuery(account), ...polling });
   const sync = onlineSync(
@@ -67,12 +73,14 @@ export function useOnlineOrders(account: CurrentAccount) {
   const activeFresh = sync.active.fresh;
   const now = restaurantNow(pending.data, view.now);
   // Reread once when a reservation reaches its start between polls. The server confirms release.
-  const due = active.data?.items.some(
-    (order) =>
-      order.awaitingPreparation &&
-      order.kitchenStartsAt &&
-      Date.parse(order.kitchenStartsAt) <= now,
-  );
+  const due =
+    !onlineOnly(account) &&
+    active.data?.items.some(
+      (order) =>
+        order.awaitingPreparation &&
+        order.kitchenStartsAt &&
+        Date.parse(order.kitchenStartsAt) <= now,
+    );
   useEffect(() => {
     if (due && view.active)
       invalidateStoreViews(client, account, ["online-active", "kitchen", "kitchen-count"]);
@@ -142,7 +150,7 @@ export function useOnlineOrders(account: CurrentAccount) {
 
   async function decide(
     id: string,
-    send: (signal: AbortSignal) => Promise<string>,
+    send: (signal: AbortSignal) => Promise<string | { text: string; sessionId: string }>,
     { canSend, inlineCancellation = false }: { canSend: boolean; inlineCancellation?: boolean },
   ) {
     // Null means no write started: keep the confirmation open with its current warning.
@@ -155,9 +163,10 @@ export function useOnlineOrders(account: CurrentAccount) {
     setNotice(null);
     let done = false;
     try {
-      const text = await send(withTimeout(op.signal));
+      const result = await send(withTimeout(op.signal));
       if (!current()) return false;
-      setNotice({ tone: "success", text });
+      onDecision?.(id, typeof result === "string" ? undefined : result.sessionId);
+      setNotice({ tone: "success", text: typeof result === "string" ? result : result.text });
       done = true;
     } catch (e) {
       if (!current()) return false;
@@ -223,12 +232,13 @@ export function useOnlineOrders(account: CurrentAccount) {
         request.id,
         async (signal) => {
           const order = await acceptOnlineRequest(request.id, minutes, fee, maxMeters, signal);
-          if (order.requestedPickupAt)
-            return `#${order.number} · ${pickupMessages[language].awaiting} · ${appointmentTime(order.requestedPickupAt, language, now)}`;
           const time = staffTime(order.estimatedAt, language, now);
-          return order.channel === "DELIVERY"
-            ? m.acceptedDelivery(order.number, time)
-            : m.accepted(order.number, time);
+          const text = order.requestedPickupAt
+            ? `#${order.number} · ${pickupMessages[language].awaiting} · ${appointmentTime(order.requestedPickupAt, language, now)}`
+            : order.channel === "DELIVERY"
+              ? m.acceptedDelivery(order.number, time)
+              : m.accepted(order.number, time);
+          return { text, sessionId: order.sessionId };
         },
         { canSend: canDecide(request.id, minutes) },
       ),

@@ -39,13 +39,15 @@ const itemColors = {
 // One order of a bill. An open bill shows what checkout needs: each line's dishes, options, remark,
 // price and state, with the unit price only for several portions, and for a table the time of each
 // round; the order's ID, exact times, amounts and dish codes stay in history, for disputes.
-function BillOrder({
+export function BillOrder({
   order,
   timeZone,
   history,
   now,
   scheduled,
+  onlineDetail = false,
 }: {
+  onlineDetail?: boolean;
   order: KitchenOrder;
   timeZone: string;
   history: boolean;
@@ -97,7 +99,7 @@ function BillOrder({
                     item.status === "CANCELLED" && "text-muted-foreground line-through",
                   )}
                 >
-                  {history && item.itemCode && (
+                  {(history || onlineDetail) && item.itemCode && (
                     <span className="mr-2 text-muted-foreground">{item.itemCode}</span>
                   )}
                   {m.quantity(item.quantity)} {name.text}
@@ -117,23 +119,30 @@ function BillOrder({
                 </p>
               )}
               {/* In history a dish was made or cancelled at its exact time, which follows below. */}
-              {!(history && item.status === "READY" && item.readyAt) && (
-                <p
-                  className={cn(
-                    "text-sm font-medium",
-                    scheduled ? "text-info-soft-foreground" : itemColors[item.status],
-                  )}
-                >
-                  {scheduled && item.status === "NEW" ? m.awaiting : m.item[item.status]}
-                </p>
-              )}
+              {(!onlineDetail || item.status === "CANCELLED") &&
+                !(history && item.status === "READY" && item.readyAt) && (
+                  <p
+                    className={cn(
+                      "text-sm font-medium",
+                      scheduled ? "text-info-soft-foreground" : itemColors[item.status],
+                    )}
+                  >
+                    {scheduled && item.status === "NEW" ? m.awaiting : m.item[item.status]}
+                  </p>
+                )}
               {item.quantity > 1 && (
                 <p className="text-xs text-muted-foreground">
                   {m.unitPrice(formatMoney(item.unitPriceCents, language))}
                 </p>
               )}
               {item.remark && (
-                <p className="text-sm whitespace-pre-wrap wrap-break-word">
+                <p
+                  className={cn(
+                    "text-sm whitespace-pre-wrap wrap-break-word",
+                    onlineDetail &&
+                      "rounded-lg bg-warning-soft px-2.5 py-1.5 text-warning-soft-foreground",
+                  )}
+                >
                   {c.remark(item.remark)}
                 </p>
               )}

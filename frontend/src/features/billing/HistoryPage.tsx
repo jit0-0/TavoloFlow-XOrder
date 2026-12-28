@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
+import { managementBack } from "@/features/accounts/navigation";
 import type { CurrentAccount } from "@/features/accounts/api";
 import {
   calendarDate,
@@ -24,7 +25,6 @@ import {
 } from "@/lib/format";
 import { errorMessage } from "@/lib/api";
 import { sessionTitle } from "@/lib/session-label";
-import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn, uniqueBy } from "@/lib/utils";
 import { historyKey, readHistory } from "./api";
@@ -47,7 +47,6 @@ type Props = { search: HistorySearch; navigate: (search: HistorySearch) => void 
 function HistoryContent({ account, search, navigate }: Props & { account: CurrentAccount }) {
   const language = useStaffLanguage();
   const m = billingMessages[language];
-  const c = staffMessages[language];
   const filters = useMemo(
     () => ({
       fromDate: search.fromDate,
@@ -91,7 +90,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
     <div>
       <PageHeader
         title={m.historyTitle}
-        back={{ to: "/staff", label: c.home }}
+        back={managementBack(account, language)}
         actions={
           <RefreshButton
             label={m.refreshHistory}
@@ -318,7 +317,7 @@ export function HistoryPage(props: Props) {
             {...props}
           />
         ) : (
-          <OwnerOnlyNotice>{m.ownerOnly}</OwnerOnlyNotice>
+          <OwnerOnlyNotice account={account}>{m.ownerOnly}</OwnerOnlyNotice>
         )
       }
     </AuthBoundary>

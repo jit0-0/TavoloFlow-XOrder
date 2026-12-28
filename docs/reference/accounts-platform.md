@@ -75,7 +75,12 @@ Store identity contains `userId`, `username`, `role`, `restaurantId`, `restauran
 navigation; a platform change reaches open pages at their next identity refresh. Platform identity contains `userId`, `username` and
 `role: PLATFORM_ADMIN`. Neither contains hashes, tickets, guest codes or subscription/contact data.
 
-The store home page (首页) is titled with `restaurantName` and the role. Its "Now" section has one tile
+Without QR dine-in both roles use Orders, Menu and Manage. The staff entry, Kitchen and Bill
+redirect to Orders. Manage (`/staff/manage`) hosts account, device and management controls without
+the Now tiles. History, fee corrections, no-show and owner settings retain their role checks.
+With QR dine-in, Manage redirects to Home.
+
+With QR dine-in the store home page (首页) is titled with `restaurantName` and the role. Its "Now" section has one tile
 per service the restaurant offers: tables in use (dine-in, from the floor read), orders waiting for the
 kitchen (`pendingCount` of `GET /api/staff/orders?status=NEW&limit=1`) and online requests to accept
 (online ordering, from the pending list, in the warning colour while any wait). OWNER also sees the number of bills

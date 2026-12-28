@@ -1312,6 +1312,300 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         );
     }
 
+    private async Task SetDineInAsync(OnlineShop shop, bool enabled)
+    {
+        await using var db = database.CreateContext();
+        await db
+            .Restaurants.Where(r => r.Id == shop.RestaurantId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.DineInEnabled, enabled));
+    }
+
+    private static Task<HttpResponseMessage> CompleteAsync(
+        HttpClient client,
+        Guid id,
+        long amount,
+        int version = 1
+    ) =>
+        PostAsync(
+            client,
+            $"/api/staff/online/sessions/{id}/complete",
+            new { expectedBillVersion = version, confirmedTotalCents = amount }
+        );
+
+    [Fact]
+    public async Task Complete_OnlineOnly_ValidatesCurrentServiceAndBillAndClosesOnce()
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        await SetDineInAsync(shop, false);
+        var request = OnlineTestData.Request(shop.RestaurantId, Noon, 1, shop.Dish.Id);
+        await using (var db = database.CreateContext())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        using var customer = host.Browser();
+        var menu = await customer.GetFromJsonAsync<OnlineMenuResponse>(
+            $"/api/public/r/{shop.Slug}/bootstrap"
+        );
+        Assert.False(menu!.Restaurant.DineInEnabled);
+        await AssertErrorAsync(
+            await AcceptAsync(staff, request.Id, 10),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        var response = await AcceptAsync(staff, request.Id, 75);
+        var active = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
+        Assert.Equal(Noon.AddMinutes(75), active.EstimatedAt);
+        var id = active.SessionId;
+        await AssertErrorAsync(
+            await PostAsync(
+                staff,
+                $"/api/owner/sessions/{id}/checkout",
+                new { expectedBillVersion = 1, confirmedTotalCents = 2400 }
+            ),
+            HttpStatusCode.Forbidden,
+            "FORBIDDEN"
+        );
+        await SetDineInAsync(shop, true);
+        foreach (var client in new[] { staff, owner })
+            await AssertErrorAsync(
+                await CompleteAsync(client, id, 2400),
+                HttpStatusCode.Forbidden,
+                "ONLINE_COMPLETION_UNAVAILABLE"
+            );
+        await SetDineInAsync(shop, false);
+        await AssertErrorAsync(
+            await CompleteAsync(staff, id, 2400, 2),
+            HttpStatusCode.Conflict,
+            "BILL_CHANGED"
+        );
+        await AssertErrorAsync(
+            await CompleteAsync(staff, id, 2399),
+            HttpStatusCode.Conflict,
+            "BILL_CHANGED"
+        );
+        Assert.Equal(1, Assert.Single((await ActiveAsync(staff)).Items).NewItemCount);
+        var results = await Task.WhenAll(
+            CompleteAsync(staff, id, 2400),
+            CompleteAsync(owner, id, 2400)
+        );
+        var bill = await BillAsync(results[0]);
+        Assert.Equal(bill, await BillAsync(results[1]));
+        Assert.Equal(("PAID", 0, 1), (bill.CloseReason, bill.NewItemCount, bill.BillVersion));
+        Assert.Empty((await ActiveAsync(staff)).Items);
+        var status = await customer.GetFromJsonAsync<OnlineOrderStatusResponse>(
+            $"/api/public/online-orders/{request.StatusToken}"
+        );
+        Assert.False(status!.Restaurant.DineInEnabled);
+        Assert.Equal("PAID", status.CloseReason);
+        await using var read = database.CreateContext();
+        var order = await read
+            .Orders.Include(o => o.Items)
+            .SingleAsync(o => o.DiningSessionId == id);
+        Assert.Equal(OrderStatus.Processed, order.Status);
+        Assert.Equal(Noon, order.ProcessedAt);
+        var item = Assert.Single(order.Items);
+        Assert.Equal(
+            (OrderItemStatus.Ready, bill.ClosedAt, bill.ClosedAt),
+            (item.Status, item.ReadyAt, item.ServedAt)
+        );
+    }
+
+    [Fact]
+    public async Task Complete_Reservation_RequiresReleaseAndKeepsNoShowOwnerOnly()
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        await SetDineInAsync(shop, false);
+        var request = OnlineTestData.Request(shop.RestaurantId, Noon, 1, shop.Dish.Id);
+        request.RequestedPickupAt = Noon.AddMinutes(60);
+        await using (var db = database.CreateContext())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        await AssertErrorAsync(
+            await AcceptAsync(staff, request.Id, 15),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        var response = await AcceptAsync(staff, request.Id, 20);
+        var active = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
+        Assert.Equal(Noon.AddMinutes(40), active.KitchenStartsAt);
+        var id = active.SessionId;
+        Task<HttpResponseMessage> NoShow(HttpClient client) =>
+            PostAsync(
+                client,
+                $"/api/owner/sessions/{id}/close-no-show",
+                new
+                {
+                    expectedBillVersion = 1,
+                    confirmedTotalCents = 2400,
+                    noShowConfirmed = true,
+                }
+            );
+        await AssertErrorAsync(
+            await CompleteAsync(staff, id, 2400),
+            HttpStatusCode.Conflict,
+            "KITCHEN_ORDER_NOT_RELEASED"
+        );
+        await AssertErrorAsync(
+            await NoShow(owner),
+            HttpStatusCode.Conflict,
+            "KITCHEN_ORDER_NOT_RELEASED"
+        );
+        host.Clock.Advance(TimeSpan.FromMinutes(40));
+        await AssertErrorAsync(await NoShow(staff), HttpStatusCode.Forbidden, "FORBIDDEN");
+        var bill = await BillAsync(await NoShow(owner));
+        Assert.Equal(
+            ("NO_SHOW", 0, 2400L),
+            (bill.CloseReason, bill.NewItemCount, bill.TotalAmountCents)
+        );
+        await AssertErrorAsync(
+            await CompleteAsync(staff, id, 2400),
+            HttpStatusCode.Conflict,
+            "SESSION_CLOSED"
+        );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Complete_Prepaid_RefundsCancelledLinesAndRequiresVoidWhenAllCancelled(
+        bool cancelAll
+    )
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        await SetDineInAsync(shop, false);
+        var request = OnlineTestData.Request(
+            shop.RestaurantId,
+            Noon.AddMinutes(-2),
+            1,
+            shop.Dish.Id
+        );
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 600, 1));
+        request.ItemsTotalCents += 600;
+        PayOnline(request, true);
+        var session = OnlineTestData.Accept(request, Noon, true);
+        session.OnlinePaidCents = request.PaymentAmountCents;
+        request.CapturedAt = Noon;
+        await using (var db = database.CreateContext())
+        {
+            db.AddRange(request, session);
+            await db.SaveChangesAsync();
+        }
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        var order = session.Orders.Single();
+        var line = order.Items.Single(i => i.Quantity == 1);
+        var cancel = await PostAsync(
+            staff,
+            $"/api/staff/orders/{order.Id}/items/{line.Id}/cancel",
+            new { }
+        );
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        await AssertErrorAsync(
+            await CompleteAsync(staff, session.Id, 3000),
+            HttpStatusCode.Conflict,
+            "BILL_CHANGED"
+        );
+        if (cancelAll)
+        {
+            var remaining = order.Items.Single(i => i.Id != line.Id);
+            var last = await PostAsync(
+                staff,
+                $"/api/staff/orders/{order.Id}/items/{remaining.Id}/cancel",
+                new { }
+            );
+            Assert.Equal(HttpStatusCode.OK, last.StatusCode);
+            await AssertErrorAsync(
+                await CompleteAsync(staff, session.Id, 0, 3),
+                HttpStatusCode.Conflict,
+                "SESSION_NOT_PAYABLE"
+            );
+            var voided = await BillAsync(
+                await PostAsync(
+                    staff,
+                    $"/api/staff/sessions/{session.Id}/close-void",
+                    new
+                    {
+                        expectedBillVersion = 3,
+                        confirmedTotalCents = 0,
+                        guestsLeftConfirmed = true,
+                    }
+                )
+            );
+            Assert.Equal(
+                ("VOIDED", 2, 0),
+                (voided.CloseReason, voided.CancelledItemCount, voided.NewItemCount)
+            );
+            Assert.Equal(3000, voided.Online!.Payment!.RefundCents);
+            return;
+        }
+        var bill = await BillAsync(await CompleteAsync(staff, session.Id, 2400, 2));
+        Assert.Equal((1, 0, 2), (bill.CancelledItemCount, bill.NewItemCount, bill.BillVersion));
+        Assert.Equal(600, bill.Online!.Payment!.RefundCents);
+    }
+
+    [Fact]
+    public async Task Complete_Delivery_UsesCouponAndCorrectedFeeAndPreservesReadyTime()
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        await SetDineInAsync(shop, false);
+        var request = Delivery(shop, Noon, 1);
+        request.CouponCode = "SALE";
+        request.CouponPercentOff = 10;
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 600, 1));
+        request.ItemsTotalCents += 600;
+        await using (var db = database.CreateContext())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        var response = await AcceptAsync(staff, request.Id, 15, 300);
+        var id = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!.SessionId;
+        var page = await staff.GetFromJsonAsync<BillPage>($"/api/staff/sessions/{id}/bill");
+        var order = page!.Orders.Single();
+        var first = order.Items.First();
+        var ready = await PostAsync(
+            staff,
+            $"/api/staff/orders/{order.Id}/items/{first.Id}/ready",
+            new { }
+        );
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        await BillAsync(
+            await FeeAsync(owner, id, new { expectedBillVersion = 1, deliveryFeeCents = 200 })
+        );
+        await AssertErrorAsync(
+            await CompleteAsync(staff, id, 3000),
+            HttpStatusCode.Conflict,
+            "BILL_CHANGED"
+        );
+        host.Clock.Advance(TimeSpan.FromMinutes(16));
+        var bill = await BillAsync(await CompleteAsync(staff, id, 2900, 2));
+        Assert.Equal(
+            ("PAID", 2900L, 0),
+            (bill.CloseReason, bill.TotalAmountCents, bill.NewItemCount)
+        );
+        await using var read = database.CreateContext();
+        var lines = await read.OrderItems.Where(i => i.OrderId == order.Id).ToArrayAsync();
+        Assert.Equal(Noon, lines.Single(i => i.Id == first.Id).ReadyAt);
+        Assert.Equal(bill.ClosedAt, lines.Single(i => i.Id != first.Id).ReadyAt);
+        Assert.All(lines, line => Assert.Equal(bill.ClosedAt, line.ServedAt));
+    }
+
     private static async Task<OnlinePendingPage> PendingAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<OnlinePendingPage>("/api/staff/online/pending"))!;
 

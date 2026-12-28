@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BrandMark } from "@/components/brand";
 import { Card, CardContent } from "@/components/ui/card";
+import { PreparationAlerts } from "@/features/online/PreparationAlerts";
 import { OnlinePendingBanner } from "@/features/online/OnlinePendingBanner";
 import { PushProvider } from "@/features/push/PushProvider";
 import { useDocumentLanguage } from "@/lib/useDocumentLanguage";
 import { useDocumentTheme } from "@/lib/useDocumentTheme";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { accountQuery } from "./queries";
+import { onlineOnly } from "./state";
 import { accountMessages } from "./messages";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { StaffNav } from "./StaffNav";
@@ -53,6 +55,12 @@ export function StaffLayout({ children }: { children: ReactNode }) {
         </div>
       </PushProvider>
     );
+  const content = (
+    <>
+      {account.services.online && <OnlinePendingBanner key={pushScope} account={account} />}
+      <div className="mx-auto w-full max-w-6xl">{children}</div>
+    </>
+  );
   return (
     <PushProvider key={pushScope} account={account}>
       <div
@@ -61,13 +69,11 @@ export function StaffLayout({ children }: { children: ReactNode }) {
       >
         <StaffNav account={account} />
         <main className="min-w-0 flex-1 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 sm:px-6 md:pt-8 md:pb-12 lg:px-8">
-          {account.services.online && (
-            <OnlinePendingBanner
-              key={`${account.restaurantId}:${account.userId}`}
-              account={account}
-            />
+          {onlineOnly(account) ? (
+            <PreparationAlerts account={account}>{content}</PreparationAlerts>
+          ) : (
+            content
           )}
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
     </PushProvider>

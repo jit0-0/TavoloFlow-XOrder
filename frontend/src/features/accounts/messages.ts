@@ -58,6 +58,8 @@ const zh = {
     "厨房提醒声：在 Android 和电脑上从图标打开即可直接播放；iPhone / iPad 仍需先点按一次页面。",
   // Tab labels must stay one short word: the phone tab bar gives each about 70px.
   nav: {
+    manage: { label: "管理", description: "店铺设置与账号" },
+    orderList: { label: "订单", description: "接单、查看订单与确认交付" },
     home: { label: "首页", description: "常用入口与账号" },
     floor: { label: "桌台", description: "开桌、告知入桌码、查看本桌账单" },
     kitchen: { label: "厨房", description: "按下单顺序出餐，逐道完成或取消" },
@@ -153,6 +155,8 @@ export const accountMessages: Record<Language, typeof zh> = {
     installKitchenSound:
       "Suoni della cucina: su Android e computer suonano subito aprendo dall’icona; su iPhone / iPad serve ancora un tocco sulla pagina.",
     nav: {
+      manage: { label: "Gestione", description: "Impostazioni e account" },
+      orderList: { label: "Ordini", description: "Accetta, controlla e chiudi gli ordini" },
       home: { label: "Home", description: "Accessi rapidi e account" },
       floor: { label: "Sala", description: "Apri i tavoli, comunica il codice, vedi il conto" },
       kitchen: { label: "Cucina", description: "Piatti in ordine di arrivo, uno alla volta" },
@@ -246,6 +250,8 @@ export const accountMessages: Record<Language, typeof zh> = {
     installKitchenSound:
       "Kitchen sounds: on Android and computers they play as soon as you open the app from its icon; on iPhone / iPad one tap on the page is still needed.",
     nav: {
+      manage: { label: "Manage", description: "Settings and account" },
+      orderList: { label: "Orders", description: "Accept, review and complete orders" },
       home: { label: "Home", description: "Shortcuts and account" },
       floor: { label: "Floor", description: "Open tables, share the code, see the bill" },
       kitchen: { label: "Kitchen", description: "Dishes in order of arrival, one at a time" },
