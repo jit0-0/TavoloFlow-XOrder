@@ -2,7 +2,7 @@
 
 Platform administrators set a restaurant's default monthly fee, record service agreements for any
 positive number of calendar months, and confirm offline collection. OWNER can read the restaurant’s
-own subscription and acknowledge notices at the staff home. STAFF and guests receive no subscription
+own subscription and acknowledge notices on Home or Manage. STAFF and guests receive no subscription
 or owner-contact data. Collection is recorded in the app and takes place outside it.
 
 ## API
@@ -51,7 +51,7 @@ Writes use their own account’s CSRF token. Responses are `no-store`.
 
 Registration, changes and payment writes record owner notices in the same transaction as the change.
 A paid registration creates one notice. Changes show the prior and saved agreement plus the operator’s
-optional note. The owner sees these at staff Home and confirms them once per account.
+optional note. The owner sees these on Home or Manage and confirms them once per account.
 
 Agreeing the next service dates and receiving payment remain independent. Unpaid periods still count
 after they end. A contiguous paid renewal covers the prior deadline. A contiguous unpaid renewal leaves

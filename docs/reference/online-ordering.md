@@ -1193,6 +1193,7 @@ transaction-scoped and release on commit or rollback.
 | `POST /api/staff/online/requests/{id}/accept` | STAFF/OWNER | `{ estimatedMinutes, deliveryFeeCents, deliveryTierMaxMeters }` → the active order (see below) |
 | `POST /api/staff/online/requests/{id}/reject` | STAFF/OWNER | `{ reason }`: null, `SOLD_OUT`, `BUSY`, `CLOSING` (`OUT_OF_RANGE`, `BELOW_MIN_ORDER` delivery) → 204 |
 | `POST /api/staff/online/sessions/{id}/cancel-reservation` | STAFF/OWNER | `{ reason? }` → 204 for cancellation before preparation |
+| `POST /api/staff/online/sessions/{id}/complete` | STAFF/OWNER | [Online-only completion](billing-history.md#closure-conditions-and-transaction) with bill version and confirmed total |
 
 The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`. It has no
 paging or limit and returns `now` for the page's countdown. It is ordered by `expires_at`, then ID,
@@ -1567,7 +1568,7 @@ with a foreign SIM can call the restaurant.
 
 ## Settings page
 
-`/staff/online-settings` (from 首页, with a back link) shows the status, the full online link with copy
+`/staff/online-settings` (from Home or Manage, with a back link) shows the status, the full online link with copy
 and open actions, and its QR PNG, generated in the browser with the table QR options and the same
 `VITE_PUBLIC_BASE_URL` origin rule (`publicMenuUrl` accepts `/r/{slug}`). STAFF and OWNER pause or
 resume; OWNER also edits the phone, the week, scheduled pickup, delivery (the switch, bands, per-band

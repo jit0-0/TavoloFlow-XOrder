@@ -23,7 +23,8 @@ inside StaffLayout, so installation is available before login. Platform has its 
 Manifest `id`, `start_url` and `scope` are `/staff`, without a trailing slash. The router removes trailing
 slashes; `/staff/` would exclude the actual Home URL `/staff` from prefix scope. The worker registration
 also uses `/staff`. The staff entry opens Home with QR dine-in and redirects to Orders for online-only
-restaurants. It does not persist the last page. Online-only preparation reminders run in the
+restaurants. It does not persist the last page. In online-only restaurants the installation
+and notification controls on Home are under Manage. Online-only preparation reminders run in the
 foreground and use no lock-screen push.
 
 Origin and manifest ID identify the installed app. A localhost installation is separate from a

@@ -1,7 +1,7 @@
 # Kitchen and pass
 
-OWNER and STAFF use `/staff/kitchen` to process order lines and, with QR dine-in, `/staff/pass` to
-deliver ready dishes.
+With QR dine-in, OWNER and STAFF use `/staff/kitchen` to process order lines and `/staff/pass`
+to deliver ready dishes. Online-only restaurants handle orders on `/staff/online`.
 Both use store authentication, first-password-change enforcement and trusted restaurant identity.
 Writes require Store CSRF. Paused service, tables or ordering do not block existing kitchen/pass work.
 

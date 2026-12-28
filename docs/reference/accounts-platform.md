@@ -90,7 +90,8 @@ cancelled visits and anything with NEW lines. Four tiles form two rows on a phon
 page and shows "–", never 0, while its number cannot be read. The management entries and the account
 card (username, language, password and sign-out) follow. Entry descriptions reflect the signed-in
 role. For example, STAFF can check table status while OWNER can also manage tables and QR codes.
-Saved links to owner-only pages or disabled services offer a way back to Home even in an installed app.
+Saved links to owner-only pages offer STAFF a way back to Home or, in online-only restaurants,
+Manage. Disabled service pages link to `/staff`, which opens Home or Orders.
 
 Errors share `{ code, message, requestId, errors? }`:
 
