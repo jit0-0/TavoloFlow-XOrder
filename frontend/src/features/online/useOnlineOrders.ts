@@ -26,13 +26,22 @@ import { pickupMessages } from "./pickup-messages";
 import { onlineOrdersMessages } from "./messages";
 import {
   canCancelPickup,
+  decisionCheck,
+  decisionFailure,
   onlineSync,
   pendingDecisionIssue,
   type RejectReason,
   type ReservationCancelReason,
 } from "./state";
 
-type OrdersNotice = { tone: "success" | "warning" | "error"; text: string; requestId?: string };
+type OrdersNotice = {
+  tone: "success" | "warning" | "error";
+  text: string;
+  // Inline on a waiting card or in the reservation dialog.
+  requestId?: string;
+  // Page feedback also belongs to one detail after the selection changes.
+  detailId?: string;
+};
 
 // The online orders page: the pending list (shared with the banner), the accepted orders in progress and
 // the requests that ended without acceptance in the last day, all polled every 10 seconds while visible
@@ -88,6 +97,16 @@ export function useOnlineOrders(
 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<OrdersNotice | null>(null);
+  // Several requests can lose their response before the next list read. Keep these
+  // locks separate from dismissible feedback so another order remains actionable.
+  const [checks, setChecks] = useState<Record<string, number>>({});
+  function checkState(id: string) {
+    return decisionCheck(checks[id], pending.data?.receivedAt, fresh, sync.pending.stalled);
+  }
+  function checking(id: string) {
+    const state = checkState(id);
+    return state === "checking" || state === "failed";
+  }
   const ops = useOperations();
   const cancellingId = useRef<string | null>(null);
 
@@ -126,20 +145,26 @@ export function useOnlineOrders(
   );
 
   function decisionWarning(id: string, minutes?: number) {
-    if (!fresh) return m.stale;
+    if (!fresh || checking(id)) return m.stale;
     const request = pending.data?.items.find((item) => item.id === id);
     const issue = pendingDecisionIssue(request, now, minutes);
     return issue ? errorTranslations[language][issue] : null;
   }
 
   // A poll or deadline can land between the last render and the tap.
-  function canDecide(id: string, minutes?: number) {
+  function canDecide(id: string, at: number, minutes?: number) {
     const latest = client.getQueryState<OnlinePendingPage>(onlinePendingKey(account));
     const page = latest?.data;
-    const at = Date.now();
     return (
       !!page &&
-      syncIsFresh(page.receivedAt, at, view.resumeAfter, isLive(), latest.status === "error") &&
+      !checking(id) &&
+      syncIsFresh(
+        page.receivedAt,
+        at,
+        Math.max(openedAt, view.resumeAfter),
+        isLive(),
+        latest.status === "error",
+      ) &&
       !pendingDecisionIssue(
         page.items.find((item) => item.id === id),
         restaurantNow(page, at),
@@ -151,22 +176,29 @@ export function useOnlineOrders(
   async function decide(
     id: string,
     send: (signal: AbortSignal) => Promise<string | { text: string; sessionId: string }>,
-    { canSend, inlineCancellation = false }: { canSend: boolean; inlineCancellation?: boolean },
+    options: { canSend: boolean; number: number } | { canSend: boolean; inlineCancellation: true },
   ) {
     // Null means no write started: keep the confirmation open with its current warning.
-    if (!canSend || busy || !isSameAccount(client, account)) return null;
+    if (!options.canSend || busy || !isSameAccount(client, account)) return null;
+    const inlineCancellation = "inlineCancellation" in options;
     const op = ops.start(id);
     if (!op) return null;
     const current = () => op.isCurrent() && isSameAccount(client, account);
     if (inlineCancellation) cancellingId.current = id;
     setBusy(id);
     setNotice(null);
+    if (Object.keys(checks).length)
+      setChecks(Object.fromEntries(Object.entries(checks).filter(([key]) => checking(key))));
     let done = false;
     try {
       const result = await send(withTimeout(op.signal));
       if (!current()) return false;
       onDecision?.(id, typeof result === "string" ? undefined : result.sessionId);
-      setNotice({ tone: "success", text: typeof result === "string" ? result : result.text });
+      setNotice({
+        tone: "success",
+        text: typeof result === "string" ? result : result.text,
+        detailId: typeof result === "string" ? id : result.sessionId,
+      });
       done = true;
     } catch (e) {
       if (!current()) return false;
@@ -177,26 +209,27 @@ export function useOnlineOrders(
           text: known ? errorMessage(e, undefined, language) : pickup.cancelUnknown,
           requestId: id,
         });
-      } else if (e instanceof ApiError && e.code === "ONLINE_REQUEST_CHANGED")
-        setNotice({ tone: "warning", text: m.changed });
-      else if (
-        e instanceof ApiError &&
-        [
-          "DELIVERY_FEE_CHANGED",
-          "DELIVERY_TOTAL_TOO_LARGE",
-          "ONLINE_PICKUP_PREP_TIME_UNAVAILABLE",
-          // Nothing was accepted: the request still waits, and a retry cannot charge twice.
-          "ONLINE_PAYMENT_CAPTURE_FAILED",
-        ].includes(e.code)
-      )
-        setNotice({
-          tone: "warning",
-          text: errorMessage(e, undefined, language),
-          requestId: id,
-        });
-      else if (e instanceof ApiError && e.status < 500)
-        setNotice({ tone: "error", text: errorMessage(e, undefined, language) });
-      else setNotice({ tone: "warning", text: m.unknown });
+      } else {
+        const error = e instanceof ApiError ? e : undefined;
+        const failure = decisionFailure(error?.status, error?.code);
+        if (failure === "unknown") {
+          const before = client.getQueryData(onlinePendingQuery(account).queryKey)?.receivedAt ?? 0;
+          setChecks((prev) => ({ ...prev, [id]: before }));
+          // The card shows the check while the request is still in the list.
+          setNotice({ tone: "warning", text: m.noLongerWaiting(options.number), requestId: id });
+        } else if (failure === "changed") {
+          setNotice({ tone: "warning", text: m.changed, detailId: id });
+        } else {
+          setNotice({
+            tone: failure === "capture" || error?.status === 409 ? "warning" : "error",
+            text:
+              failure === "capture"
+                ? errorTranslations[language].ONLINE_PAYMENT_CAPTURE_FAILED
+                : errorMessage(e, undefined, language),
+            requestId: id,
+          });
+        }
+      }
     } finally {
       if (op.finish()) {
         if (inlineCancellation) cancellingId.current = null;
@@ -218,7 +251,13 @@ export function useOnlineOrders(
     sync,
     now,
     busy,
-    notice,
+    notice:
+      notice?.requestId &&
+      checkState(notice.requestId) === "checked" &&
+      !pending.data?.items.some((request) => request.id === notice.requestId)
+        ? { tone: notice.tone, text: notice.text, detailId: notice.requestId }
+        : notice,
+    checkState,
     decisionWarning,
     clearNotice: () => setNotice(null),
     refresh,
@@ -240,7 +279,7 @@ export function useOnlineOrders(
               : m.accepted(order.number, time);
           return { text, sessionId: order.sessionId };
         },
-        { canSend: canDecide(request.id, minutes) },
+        { canSend: canDecide(request.id, Date.now(), minutes), number: request.number },
       ),
     reject: (request: OnlinePendingRequest, reason: RejectReason | null) =>
       decide(
@@ -249,7 +288,7 @@ export function useOnlineOrders(
           await rejectOnlineRequest(request.id, reason, signal);
           return m.rejected(request.number);
         },
-        { canSend: canDecide(request.id) },
+        { canSend: canDecide(request.id, Date.now()), number: request.number },
       ),
     cancelPickup: (sessionId: string, reason: ReservationCancelReason | null) =>
       decide(

@@ -39,6 +39,7 @@ export function useClosure(account: CurrentAccount) {
   const [busy, setBusy] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [feedbackSessionId, setFeedbackSessionId] = useState<string>();
   const [conflict, setConflict] = useState<BillSummary | null>(null);
 
   const ops = useOperations();
@@ -102,6 +103,7 @@ export function useClosure(account: CurrentAccount) {
       await acceptSession(data, current);
       if (!current()) return;
       markers.remove(action.sessionId);
+      setFeedbackSessionId(action.sessionId);
       setError("");
       setConflict(null);
       const table = sessionTitle(data, language);
@@ -116,6 +118,8 @@ export function useClosure(account: CurrentAccount) {
       );
     } catch (e) {
       if (!current()) return;
+      setFeedbackSessionId(action.sessionId);
+      if (onlineOnly(account)) setNotice("");
       if (e instanceof ApiError && e.status === 404) {
         markers.remove(action.sessionId);
         setError(recovery.recoveredMissing);
@@ -148,6 +152,8 @@ export function useClosure(account: CurrentAccount) {
       await acceptSession(summary, current);
       if (!current()) return false;
       markers.remove(id);
+      setFeedbackSessionId(id);
+      if (onlineOnly(account)) setError("");
       setNotice(
         m.closedNotice(
           sessionTitle(summary, language),
@@ -158,6 +164,8 @@ export function useClosure(account: CurrentAccount) {
       return true;
     } catch (e) {
       if (!current()) return false;
+      setFeedbackSessionId(id);
+      if (onlineOnly(account)) setNotice("");
       if (e instanceof ApiError && e.status < 500) {
         // A rejection is a definite answer: nothing was written, so nothing is left to recover.
         markers.remove(id);
@@ -175,6 +183,7 @@ export function useClosure(account: CurrentAccount) {
     pending: markers.markers,
     storageWarning: markers.storageWarning,
     busy,
+    feedbackSessionId,
     notice,
     error,
     conflict,

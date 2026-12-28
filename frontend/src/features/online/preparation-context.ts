@@ -1,5 +1,6 @@
 import { createContext } from "react";
 
-export const PreparationContext = createContext<{ numbers: number[]; dismiss: () => void } | null>(
-  null,
-);
+export const PreparationContext = createContext<{
+  orders: { sessionId: string; number: number }[];
+  dismiss: () => void;
+} | null>(null);

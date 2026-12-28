@@ -90,9 +90,9 @@ const zh = {
   refreshHistoryDetail: "刷新历史详情",
   // Closure feedback.
   closedNotice: (table: string, reason: string, amount: string) =>
-    `${table}已结束：${reason}，记录金额 ${amount}。`,
+    `${table} · 已结束（${reason}），记录金额 ${amount}。`,
   recoveredClosed: (table: string, reason: string, amount: string) =>
-    `${table}已结束：${reason}，记录金额 ${amount}。请核对实际收款。`,
+    `${table} · 已结束（${reason}），记录金额 ${amount}。请核对实际收款。`,
   recoveredActive: (table: string) =>
     `${table}原用餐仍在进行，请重新核对账单后决定是否关闭。系统不会自动重新提交。`,
   recoveredMissing: "原用餐记录已不可访问，请联系老板核对。不会对同桌下一轮执行关闭。",
@@ -124,7 +124,7 @@ const zh = {
   // Accepted online orders (pickup): the same bill, worded for a customer who collects.
   online: {
     verify: "核对订单",
-    pending: (id: string) => `待核对 · 记录 ${id}`,
+    pending: (label: string) => `关单结果待核对 · ${label}`,
     recoveredActive: (name: string) => `${name} 仍未关闭，请核对金额后再决定是否完成。`,
     recoveredMissing: "找不到原订单，请联系老板核对。",
     recoverUnknown: "暂时无法确认订单是否已关闭，请在恢复连接后核对。",
@@ -325,9 +325,9 @@ export const billingMessages: Record<Language, typeof zh> = {
       "I conti chiusi sono in sola lettura e riportano gli ordini come erano al momento dell’invio.",
     refreshHistoryDetail: "Aggiorna dettaglio",
     closedNotice: (table, reason, amount) =>
-      `${table} chiuso: ${reason}, importo registrato ${amount}.`,
+      `${table} · Conto chiuso (${reason}), importo registrato ${amount}.`,
     recoveredClosed: (table, reason, amount) =>
-      `${table} chiuso: ${reason}, importo registrato ${amount}. Verifica l’incasso effettivo.`,
+      `${table} · Conto chiuso (${reason}), importo registrato ${amount}. Verifica l’incasso effettivo.`,
     recoveredActive: (table) =>
       `${table}: la visita è ancora in corso. Ricontrolla il conto prima di chiuderla; nulla verrà reinviato automaticamente.`,
     recoveredMissing:
@@ -360,9 +360,9 @@ export const billingMessages: Record<Language, typeof zh> = {
     tableSummary: (orders, time) => `${plural(orders, "ordine", "ordini")} · aperto\u00a0${time}`,
     online: {
       verify: "Verifica ordine",
-      pending: (id) => `Da verificare · rif. ${id}`,
+      pending: (label) => `Chiusura da verificare · ${label}`,
       recoveredActive: (name) =>
-        `${name} è ancora aperto. Ricontrolla l’importo prima di chiudere.`,
+        `${name} · Ordine ancora aperto. Ricontrolla l’importo prima di chiudere.`,
       recoveredMissing: "Ordine non disponibile. Chiedi al titolare di verificare.",
       recoverUnknown: "Chiusura da verificare quando torna la connessione.",
       writeUnknown: "Verifica se l’ordine è chiuso. La richiesta non verrà reinviata.",
@@ -583,7 +583,7 @@ export const billingMessages: Record<Language, typeof zh> = {
     tableSummary: (orders, time) => `${plural(orders, "order", "orders")} · opened\u00a0${time}`,
     online: {
       verify: "Check order",
-      pending: (id) => `Check closure · ref. ${id}`,
+      pending: (label) => `Check closure · ${label}`,
       recoveredActive: (name) => `${name} is still open. Check the amount before completing it.`,
       recoveredMissing: "Order unavailable. Ask the owner to check.",
       recoverUnknown: "Check the order again when the connection is back.",

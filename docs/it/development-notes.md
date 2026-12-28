@@ -43,7 +43,7 @@ TavoloFlow è un sistema di ordinazione al tavolo tramite codice QR, che accetta
 - **Pass** (solo con il QR al tavolo, come la Sala): su un tablet al bancone, mostra i piatti pronti da portare ai tavoli; quando un piatto arriva al tavolo si tocca «Servito»;
 - **Menu**: segna un piatto, o una singola opzione (per esempio un topping finito), come esaurito o di nuovo disponibile;
 - **Ordini online**: accetta un ordine scegliendo il tempo previsto o, per un ritiro programmato, con quanti minuti di anticipo iniziare. Per una consegna senza preventivo sceglie prima la fascia con il pulsante «Percorso». Può anche rifiutare una richiesta o annullare un ritiro programmato accettato prima dell'inizio della preparazione. In entrambi i casi può indicare un motivo, che il cliente vede nella pagina dell'ordine. Finché c'è un ordine da accettare, ogni pagina dello staff mostra in alto un banner che suona. Qui vede anche gli ordini accettati e non ancora chiusi, con telefono e indirizzo del cliente. Gli ordini già pagati online hanno l'etichetta «Pagato» e il banner li conta a parte: accettarli addebita la carta, rifiutarli sblocca l'importo. In fondo, chiusa, c'è la lista degli ordini non accettati nelle ultime 24 ore (scaduti o rifiutati), con il telefono per richiamare il cliente: serve quando una notifica si apre tardi o un collega ha già deciso;
-- nei ristoranti con i soli ordini online, sia lo staff sia il titolare aprono **Ordini** all'accesso. Da qui confermano la consegna e l'eventuale incasso. Le altre due schede sono **Menu** e **Gestione**. In questi locali i comandi della Home sono in Gestione.
+- nei ristoranti con i soli ordini online, sia lo staff sia il titolare aprono **Ordini** all'accesso. Se gli ordini sono in pausa o ci sono limitazioni, un avviso porta alle impostazioni. **Da chiudere** indica quanti ordini restano da completare. Con **Completa** si confermano la consegna e l'eventuale incasso. Nell'avviso di inizio preparazione, **Apri** mostra direttamente il singolo ordine. Se ce ne sono più di uno, apre **In corso** ed evidenzia il primo in ordine di ritiro. Le altre due schede sono **Menu** e **Gestione**. In questi locali i comandi della Home sono in Gestione.
 - in **Impostazioni ordini online** mette in pausa gli ordini online, fino a fine fascia o per il resto della giornata;
 - dalla Home o da Gestione attiva su ogni dispositivo le **notifiche a schermo bloccato** dei nuovi ordini online;
 - l'interfaccia è in cinese, italiano o inglese, scelta per ogni dispositivo; finché nessuno la sceglie, segue la lingua del browser.
@@ -702,7 +702,7 @@ In Cucina e durante la chiusura del conto, quando la pagina viene nascosta, la r
 | Cucina, Pass, banner e pagina degli ordini online               | 10 secondi |
 | Stato dell'ordine online (cliente), finché l'ordine non finisce | 10 secondi |
 | Sala, Conto, ordini del tavolo e menu online (cliente)          | 30 secondi |
-| Promemoria dell'abbonamento, Impostazioni ordini online         | 60 secondi |
+| Promemoria dell'abbonamento, impostazioni e disponibilità degli ordini online | 60 secondi |
 
 Il polling si ferma quando la pagina è nascosta o il dispositivo è offline, e riparte quando torna visibile.
 

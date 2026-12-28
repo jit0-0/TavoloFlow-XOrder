@@ -149,7 +149,9 @@ staff type: every typed word must appear in the dish code or its name in any lan
 and accents, and an exact code comes first (`searchDishes` in `features/menu/dish-search.ts`, shared
 with menu management). It has a clear button that returns to the categories and a message when nothing
 matches; Enter only closes the keyboard. As on the guest menu, a dish's add button shows how many
-portions the cart already holds. Ordering requires an active restaurant service, enabled dine-in and
+portions the cart already holds. The subtotal and review controls take up the same space when
+empty and stay disabled until a dish is added, so a second tap still lands on the same dish.
+Ordering requires an active restaurant service, enabled dine-in and
 an enabled table. The QR ordering switch only gates the guest entry point. The kitchen and the
 guest's table order list include both kinds of orders. `orders.is_staff_placed` records which path
 created the order for bill detail display.

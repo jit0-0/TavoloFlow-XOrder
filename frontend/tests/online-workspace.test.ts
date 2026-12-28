@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { OnlineActiveOrder } from "../src/features/online/api.ts";
+import type { OnlineActiveOrder, OnlinePendingRequest } from "../src/features/online/api.ts";
+import { orderingRestriction, paymentLabel } from "../src/features/online/workspace-messages.ts";
 import {
   acceptChoices,
   allCancelled,
@@ -8,6 +9,7 @@ import {
   needsReview,
   ordersSearch,
   preparationStarts,
+  preparationTarget,
   totalAfterCancellation,
 } from "../src/features/online/workspace.ts";
 import {
@@ -112,6 +114,83 @@ test("only newly released reservations on continuous foreground reads chime once
   assert.deepEqual(preparationStarts(first.sample, released, now + 30000).started, []);
   assert.deepEqual(preparationStarts(null, released, now + 1000).started, []);
   assert.deepEqual(preparationStarts(first.sample, [], now + 1000).started, []);
+});
+
+test("one start opens the session, a batch locates the earliest even when numbers repeat", () => {
+  const first = { ...order, kitchenStartsAt: at(0), estimatedAt: at(10) };
+  const later = { ...first, sessionId: "another-day", estimatedAt: at(20) };
+  const previous = { at: now - 1000, waiting: new Set([later.sessionId, first.sessionId]) };
+  const { started } = preparationStarts(previous, [later, first], now);
+  assert.deepEqual(started, [first, later]);
+  const one = preparationTarget([later]);
+  assert.deepEqual(one.search, { tab: "progress", sessionId: later.sessionId });
+  assert.equal(one.state.preparationStart, undefined);
+  const batch = preparationTarget(started);
+  assert.equal(batch.search.tab, "progress");
+  assert.equal(batch.search.sessionId, undefined);
+  assert.equal(batch.state.preparationStart, first.sessionId);
+});
+
+test("the pinned payment distinguishes subtotal, amount due, hold, charge and changed bill", () => {
+  const request: OnlinePendingRequest = {
+    id: "pending",
+    number: 5,
+    fulfillment: "DELIVERY",
+    customerName: "Marco",
+    customerPhone: null,
+    deliveryAddress: "Via Roma 18",
+    deliveryNotes: null,
+    submittedAt: at(-2),
+    expiresAt: at(8),
+    defaultLanguage: "it",
+    items: [],
+    itemsTotalCents: 3000,
+    coupon: { code: "SAVE", percentOff: 10, discountCents: 300 },
+    deliveryFeeCents: null,
+    deliveryDistanceMeters: null,
+    requestedPickupAt: null,
+    availablePreparationMinutes: null,
+    paid: false,
+    heldCents: null,
+  };
+  assert.match(paymentLabel(request, "zh"), /小计.*27\.00/);
+  const quoted = { ...request, deliveryFeeCents: 500, deliveryDistanceMeters: 1800 };
+  assert.match(paymentLabel(quoted, "it"), /Da incassare.*32,00/);
+  assert.match(paymentLabel({ ...quoted, paid: true, heldCents: 3200 }, "en"), /Card hold.*32\.00/);
+  assert.match(
+    paymentLabel({ ...order, paidCents: 3200 }, "en"),
+    /Paid online.*32\.00.*Bill total.*30\.00/,
+  );
+  assert.equal(paymentLabel({ ...order, totalAmountCents: 0 }, "zh"), "无需收款");
+});
+
+test("normal ordering is quiet, restrictions follow server status and restaurant time", () => {
+  const settings = {
+    status: "OPEN" as const,
+    publicPhone: "+39000000000",
+    hours: [{ weekday: 1, opensMinute: 720, closesMinute: 870 }],
+    pausedUntil: null,
+    nextOpensAt: null,
+  };
+  assert.equal(orderingRestriction(settings, "en", now), null);
+  assert.match(
+    orderingRestriction({ ...settings, status: "PAUSED", pausedUntil: at(60) }, "it", now)!,
+    /In pausa.*14:30/,
+  );
+  assert.match(
+    orderingRestriction({ ...settings, status: "CLOSED_HOURS", nextOpensAt: at(1440) }, "en", now)!,
+    /[Tt]omorrow 13:30/,
+  );
+  const missing = { ...settings, hours: [], publicPhone: null };
+  assert.match(
+    orderingRestriction({ ...missing, status: "NOT_OFFERED" }, "zh", now)!,
+    /电话.*营业时间/,
+  );
+  assert.equal(orderingRestriction({ ...missing, status: "SUSPENDED" }, "zh", now), "服务已暂停");
+  assert.equal(
+    orderingRestriction({ ...settings, status: "SCHEDULED_ONLY" }, "it", now),
+    "Solo prenotazioni",
+  );
 });
 
 test("the dedicated path can complete early, but never before release or for a table", () => {

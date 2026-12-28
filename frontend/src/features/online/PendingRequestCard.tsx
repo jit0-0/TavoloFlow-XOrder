@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Notice } from "@/components/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   formatCountdown,
   pendingDecisionIssue,
   PICKUP_MINUTES,
+  URGENT_SECONDS,
   requestTimes,
   sameDeliveryTier,
   showsCountdown,
@@ -33,9 +34,6 @@ import {
 import { acceptChoices } from "./workspace";
 import { workspaceMessages } from "./workspace-messages";
 import type { useOnlineOrders } from "./useOnlineOrders";
-
-// Less than this left: the countdown turns red, so someone decides before the request expires.
-const URGENT_SECONDS = 180;
 
 // An amount that never wraps between the euro sign and the digits inside a longer line.
 const amount = (cents: number, language: Language) =>
@@ -61,7 +59,6 @@ function RequestHeader({
         {detail ? (
           <div className="min-w-0">
             <p className="font-semibold wrap-break-word">{request.customerName}</p>
-            {request.paid && <Badge variant="outline">{m.cardHold}</Badge>}
           </div>
         ) : (
           <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-2xl font-bold">
@@ -183,19 +180,12 @@ function DeliveryTerms({
   delivery,
   tier,
   pick,
-  changed,
-  fee,
-  amountTooLarge,
   disabled,
 }: {
   request: OnlinePendingRequest;
   delivery: OnlinePendingPage["delivery"];
   tier: DeliveryTier | null | undefined;
   pick: (tier: DeliveryTier | null) => void;
-  // The picked band was edited or removed meanwhile.
-  changed: boolean;
-  fee: number | null;
-  amountTooLarge: boolean;
   disabled: boolean;
 }) {
   const language = useStaffLanguage();
@@ -265,6 +255,30 @@ function DeliveryTerms({
           })}
         </RadioGroup>
       )}
+    </div>
+  );
+}
+
+// Keep the price and shortfall beside the decision even when a long ticket scrolls.
+function DeliveryTotal({
+  request,
+  tier,
+  changed,
+  fee,
+  amountTooLarge,
+}: {
+  request: OnlinePendingRequest;
+  tier: DeliveryTier | null | undefined;
+  changed: boolean;
+  fee: number | null;
+  amountTooLarge: boolean;
+}) {
+  const language = useStaffLanguage();
+  const m = onlineOrdersMessages[language];
+  const due = discountedTotal(request);
+  const shortfall = tier ? bandMinOrderShortfall(tier, due) : 0;
+  return (
+    <>
       {changed && (
         <Notice tone="warning">{errorTranslations[language].DELIVERY_FEE_CHANGED}</Notice>
       )}
@@ -272,12 +286,15 @@ function DeliveryTerms({
         <Notice tone="error">{errorTranslations[language].DELIVERY_TOTAL_TOO_LARGE}</Notice>
       )}
       {fee !== null && !amountTooLarge && (
-        <p className="rounded-xl bg-secondary px-3 py-2 text-sm font-semibold tabular-nums">
+        <p
+          aria-live="polite"
+          className="flex flex-wrap justify-between gap-x-2 rounded-xl bg-secondary px-3 py-1.5 text-sm font-semibold tabular-nums"
+        >
           {request.heldCents !== null
             ? m.heldAmount(amount(request.heldCents, language))
             : m.toCollect(amount(due + fee, language))}
-          {quoted === null && (
-            <span className="block font-normal text-muted-foreground">
+          {request.deliveryFeeCents === null && (
+            <span className="font-normal text-muted-foreground">
               {m.feeIncluded(amount(fee, language))}
             </span>
           )}
@@ -286,15 +303,15 @@ function DeliveryTerms({
       {/* Without a quote the customer could only be held to the lowest band's minimum; the
           picked band's own minimum is a warning, never a block: staff may still accept, call or
           reject as below the minimum. */}
-      {quoted === null && tier && bandMinOrderShortfall(tier, due) > 0 && (
-        <Notice tone="warning">
+      {tier && shortfall > 0 && (
+        <Notice tone="warning" className="py-1">
           {m.belowBandMinimum(
             amount(tier.minOrderCents ?? 0, language),
-            amount(bandMinOrderShortfall(tier, due), language),
+            amount(shortfall, language),
           )}
         </Notice>
       )}
-    </div>
+    </>
   );
 }
 
@@ -320,7 +337,19 @@ export function PendingRequestCard({
   const pickup = pickupMessages[language];
   const serverNow = model.now;
   const times = requestTimes(request, serverNow);
-  const disabled = !model.fresh || !!model.busy || !!pendingDecisionIssue(request, serverNow);
+  const check = model.checkState(request.id);
+  const retryRead = check === "failed" || (detail && model.sync.pending.stalled);
+  const feedback = check
+    ? { failed: m.checkFailed, checking: m.checking, checked: m.stillWaiting }[check]
+    : retryRead
+      ? m.stale
+      : null;
+  const disabled =
+    !model.fresh ||
+    !!model.busy ||
+    check === "checking" ||
+    check === "failed" ||
+    !!pendingDecisionIssue(request, serverNow);
   const delivery = request.fulfillment === "DELIVERY";
   const reservation = request.requestedPickupAt;
   const minutesFit = (minutes: number) => !pendingDecisionIssue(request, serverNow, minutes);
@@ -328,6 +357,19 @@ export function PendingRequestCard({
   // meanwhile is no longer picked, so a new fee is never sent without being chosen again.
   const tiers = page.delivery?.tiers ?? [];
   const [picked, setPicked] = useState<DeliveryTier | "changed" | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  function pick(band: DeliveryTier | null) {
+    setPicked(band);
+    // The total and a possible minimum warning grow upward. Keep the chosen
+    // band visible above them, without moving the time buttons.
+    if (detail && band)
+      requestAnimationFrame(() => {
+        const footer = controls.current;
+        if (!footer || getComputedStyle(footer).position !== "sticky") return;
+        const scroll = footer.closest('[data-slot="detail-scroll"]');
+        if (scroll) scroll.scrollTop = scroll.scrollHeight;
+      });
+  }
   const tier =
     picked && picked !== "changed" ? tiers.find((t) => sameDeliveryTier(t, picked)) : null;
   // Don't restore a stale choice if a later poll happens to bring back the original band.
@@ -357,22 +399,52 @@ export function PendingRequestCard({
       )}
       <RequestLines request={request} codes={detail} />
       {delivery && (
-        <div className="space-y-2">
-          <DeliveryTerms
+        <DeliveryTerms
+          request={request}
+          delivery={page.delivery}
+          tier={tier}
+          pick={pick}
+          disabled={disabled}
+        />
+      )}
+      <div
+        ref={controls}
+        className={cn(
+          "space-y-2",
+          detail &&
+            "sticky bottom-0 z-10 border-t bg-card py-2 lg:pb-4 [@media(max-height:36rem)]:static",
+        )}
+      >
+        {delivery && (
+          <DeliveryTotal
             request={request}
-            delivery={page.delivery}
             tier={tier}
-            pick={setPicked}
             changed={picked === "changed"}
             fee={fee}
             amountTooLarge={amountTooLarge}
-            disabled={disabled}
           />
-        </div>
-      )}
-      <div className={cn("space-y-2", detail && "sticky bottom-0 z-10 border-t bg-card py-2")}>
-        {model.notice?.requestId === request.id && (
-          <Notice tone={model.notice.tone}>{model.notice.text}</Notice>
+        )}
+        {feedback ? (
+          <Notice
+            tone="warning"
+            action={
+              retryRead && (
+                <Button
+                  variant="outline"
+                  disabled={!model.view.active || model.pending.isFetching}
+                  onClick={model.refresh}
+                >
+                  {m.refresh}
+                </Button>
+              )
+            }
+          >
+            {feedback}
+          </Notice>
+        ) : (
+          model.notice?.requestId === request.id && (
+            <Notice tone={model.notice.tone}>{model.notice.text}</Notice>
+          )
         )}
         {/* The times stay disabled until a band is picked: say so where they are. Rejecting, the other
             way out, sits beside it as a secondary action that opens a confirmation. */}

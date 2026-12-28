@@ -109,6 +109,11 @@ export function ClosureDialog({
           {bill.online && (
             <OrderIdentity ticket={bill.online} channel={bill.channel} acceptedAt={bill.openedAt} />
           )}
+          {confirmation?.onlineCompletion &&
+            bill.channel === "DELIVERY" &&
+            bill.online?.deliveryAddress && (
+              <p className="text-sm font-medium wrap-break-word">{bill.online.deliveryAddress}</p>
+            )}
           <ClosureAmounts bill={bill} />
           {bill.deliveryFeeCents !== null && billAmounts(bill).feeCounted && (
             <p className="text-sm text-muted-foreground tabular-nums">

@@ -27,8 +27,8 @@ const zh = {
   storageWarning: "浏览器无法保存操作提示。请在当前页面核对待确认结果，刷新前先记录订单编号。",
   pendingSection: "待确认操作",
   verify: "核对菜品状态",
-  pendingAction: (kind: "ready" | "cancel", order: string, item: string | null) =>
-    `${kind === "ready" ? "完成" : "取消"}操作结果待确认 · 订单 #${order}${item ? ` · 菜品 #${item}` : " · 旧版整单操作"}`,
+  pendingAction: (kind: "ready" | "cancel", order: string, item: string | null, label?: string) =>
+    `${kind === "ready" ? "完成" : "取消"}操作结果待确认 · ${label ?? "订单 #" + order}${item ? ` · 菜品 #${item}` : " · 旧版整单操作"}`,
   viewTabs: "厨房视图",
   processedSummary: (total: number) => `共 ${total} 笔，仅包括还没结账的订单`,
   shownOf: (shown: number, total: number) => `已显示 ${shown} 笔，共 ${total} 笔`,
@@ -102,8 +102,8 @@ export const kitchenMessages: Record<Language, typeof zh> = {
       "Il browser non può salvare gli avvisi delle operazioni. Verifica qui gli esiti in sospeso e annota il numero d’ordine prima di ricaricare.",
     pendingSection: "Operazioni da verificare",
     verify: "Verifica il piatto",
-    pendingAction: (kind, order, item) =>
-      `Esito da verificare: ${kind === "ready" ? "pronto" : "annullamento"} · ordine #${order}${item ? ` · piatto #${item}` : " · vecchia operazione sull’intero ordine"}`,
+    pendingAction: (kind, order, item, label) =>
+      `Esito da verificare: ${kind === "ready" ? "pronto" : "annullamento"} · ${label ?? "ordine #" + order}${item ? ` · piatto #${item}` : " · vecchia operazione sull’intero ordine"}`,
     viewTabs: "Vista della cucina",
     processedSummary: (total) =>
       `${total === 1 ? "1 ordine" : `${total} ordini`}, solo conti ancora aperti`,
@@ -179,8 +179,8 @@ export const kitchenMessages: Record<Language, typeof zh> = {
       "The browser can’t save action notices. Check pending results here and note the order number before reloading.",
     pendingSection: "Actions to check",
     verify: "Check the dish",
-    pendingAction: (kind, order, item) =>
-      `Result to check: ${kind === "ready" ? "ready" : "cancellation"} · order #${order}${item ? ` · dish #${item}` : " · old whole-order action"}`,
+    pendingAction: (kind, order, item, label) =>
+      `Result to check: ${kind === "ready" ? "ready" : "cancellation"} · ${label ?? "order #" + order}${item ? ` · dish #${item}` : " · old whole-order action"}`,
     viewTabs: "Kitchen view",
     processedSummary: (total) => `${total === 1 ? "1 order" : `${total} orders`}, open bills only`,
     shownOf: (shown, total) => `${shown} of ${total} orders shown`,

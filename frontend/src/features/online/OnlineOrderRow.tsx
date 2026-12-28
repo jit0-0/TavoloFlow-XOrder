@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Bike, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { billingMessages } from "@/features/billing/messages";
@@ -8,24 +8,36 @@ import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { OnlinePendingRequest, OnlineActiveOrder } from "./api";
 import { onlineOrdersMessages } from "./messages";
-import { formatCountdown, requestAmount, requestTimes, showsCountdown } from "./state";
+import { formatCountdown, requestTimes, showsCountdown, URGENT_SECONDS } from "./state";
 import { allCancelled, needsReview } from "./workspace";
-import { workspaceMessages } from "./workspace-messages";
+import { paymentLabel, workspaceMessages } from "./workspace-messages";
 
 export function OnlineOrderRow({
   order,
   selected,
+  locate,
   now,
   select,
   action,
 }: {
   order: OnlinePendingRequest | OnlineActiveOrder;
   selected: boolean;
+  locate?: boolean;
   now: number;
   select: () => void;
   action?: ReactNode;
 }) {
   const language = useStaffLanguage();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!locate) return;
+    // Let navigation finish and the previous detail sheet release its scroll lock.
+    const frame = requestAnimationFrame(() => {
+      button.current?.focus({ preventScroll: true });
+      button.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [locate]);
   const m = onlineOrdersMessages[language];
   const w = workspaceMessages[language];
   const b = billingMessages[language];
@@ -34,15 +46,7 @@ export function OnlineOrderRow({
   const delivery = channel === "DELIVERY";
   const Icon = delivery ? Bike : ShoppingBag;
   const name = delivery ? order.deliveryAddress : order.customerName;
-  const total = pending ? requestAmount(order) : order.totalAmountCents;
-  const paid = pending ? order.heldCents : order.paidCents;
-  const amount = formatMoney(paid ?? total, language);
   const missingFee = pending && delivery && order.deliveryFeeCents === null;
-  function paymentLabel() {
-    if (paid !== null) return pending ? m.cardHold + " · " + amount : b.online.paidOnline(amount);
-    if (!pending && allCancelled(order)) return amount;
-    return missingFee ? m.subtotal(amount) : m.toCollect(amount);
-  }
   const seconds = pending ? requestTimes(order, now).remainingSeconds : 0;
   const time = pending
     ? showsCountdown(seconds)
@@ -53,11 +57,12 @@ export function OnlineOrderRow({
     <article
       className={cn(
         "surface flex min-w-0 flex-wrap items-center gap-x-1 pr-3",
-        selected && "border-primary bg-accent",
+        (selected || locate) && "border-primary bg-accent",
         pending && "border-l-4 border-l-warning",
       )}
     >
       <button
+        ref={button}
         type="button"
         className="min-w-0 flex-[1_1_12rem] cursor-pointer space-y-1 rounded-xl p-3 text-left hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-pressed={selected}
@@ -72,17 +77,30 @@ export function OnlineOrderRow({
           <span
             className={cn(
               "min-w-0 font-semibold tabular-nums wrap-anywhere",
-              paid !== null && !pending && "text-success-soft-foreground",
+              !pending && order.paidCents !== null && "text-success-soft-foreground",
             )}
           >
-            {paymentLabel()}
+            {paymentLabel(order, language)}
           </span>
         </span>
-        {name && <span className="block truncate font-medium">{name}</span>}
+        {name && (
+          <span
+            className={cn(
+              "font-medium",
+              delivery ? "line-clamp-2 wrap-break-word" : "block truncate",
+            )}
+          >
+            {name}
+          </span>
+        )}
         <span
           className={cn(
             "block text-sm font-medium tabular-nums",
-            pending ? "text-warning-soft-foreground" : "text-info-soft-foreground",
+            !pending
+              ? "text-info-soft-foreground"
+              : seconds < URGENT_SECONDS
+                ? "font-semibold text-destructive"
+                : "text-warning-soft-foreground",
           )}
         >
           {time}

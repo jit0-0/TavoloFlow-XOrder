@@ -50,6 +50,7 @@ export function useKitchenActions(
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [feedbackSessionId, setFeedbackSessionId] = useState<string>();
   // Orders with any operation running (write or recovery), and those with a write running.
   const [busy, setBusy] = useState<string[]>([]);
   const [writing, setWriting] = useState<string[]>([]);
@@ -132,6 +133,7 @@ export function useKitchenActions(
       await acceptOrder(order, current);
       if (!current()) return;
       markers.remove(action.orderId);
+      setFeedbackSessionId(action.sessionId);
       const result = recoveryOutcome(
         action,
         order.items.find((i) => i.id === action.itemId)?.status,
@@ -140,11 +142,16 @@ export function useKitchenActions(
       setError("");
     } catch (e) {
       if (!current()) return;
+      setFeedbackSessionId(action.sessionId);
       if (e instanceof ApiError && (e.code === "SESSION_CLOSED" || e.code === "ORDER_NOT_FOUND")) {
         markers.remove(action.orderId);
+        if (source === "online") setError("");
         setNotice(m.recoveryClosed);
         void refresh();
-      } else setError(errorMessage(e, m.recoveryUnknown, language));
+      } else {
+        if (source === "online") setNotice("");
+        setError(errorMessage(e, m.recoveryUnknown, language));
+      }
     } finally {
       if (op.finish()) setBusy((ids) => ids.filter((id) => id !== action.orderId));
     }
@@ -180,6 +187,7 @@ export function useKitchenActions(
       await acceptOrder(result, current);
       if (!current()) return;
       markers.remove(order.id);
+      setFeedbackSessionId(order.sessionId);
       // Feedback is replaced when the result arrives, not cleared on tap, so it does not flicker.
       setError("");
       const dish = displayName(item, order.defaultLanguage, language).text;
@@ -187,6 +195,7 @@ export function useKitchenActions(
       return result;
     } catch (e) {
       if (!current()) return;
+      setFeedbackSessionId(order.sessionId);
       setNotice("");
       if (e instanceof ApiError && e.status < 500) {
         // A rejection is a definite answer: nothing was written, so nothing is left to recover.
@@ -211,6 +220,7 @@ export function useKitchenActions(
   }
 
   return {
+    feedbackSessionId,
     notice,
     error,
     busy,

@@ -86,10 +86,13 @@ export function StaffOrderPanel({
       <Button variant="ghost" onClick={onBack}>
         <ArrowLeft aria-hidden="true" /> {m.back}
       </Button>
-      {menu && cart.lines.length > 0 && !cart.pending && !closed && !ended && (
+      {/* Keep the first dish under the same finger when the first portion is added. */}
+      {menu && !cart.pending && !closed && !ended && (
         <div className="sticky top-0 z-10 short:static flex flex-wrap items-center justify-between gap-x-2 border-y bg-card py-2">
           <Button
             variant="ghost"
+            className="min-w-0 flex-1 justify-start px-2 py-0 text-left tabular-nums"
+            disabled={!cart.lines.length}
             onClick={() => {
               cartHeading.current?.focus({ preventScroll: true });
               cartHeading.current?.scrollIntoView({ block: "start" });
@@ -97,10 +100,13 @@ export function StaffOrderPanel({
           >
             {m.cart} · {subtotal(cart.lines)}
           </Button>
-          <Button disabled={frozen || query.isError} onClick={() => void model.prepare()}>
+          <Button
+            disabled={!cart.lines.length || frozen || query.isError}
+            onClick={() => void model.prepare()}
+          >
             {m.review}
           </Button>
-          {model.feedback && (
+          {cart.lines.length > 0 && model.feedback && (
             <div className="mt-2 w-full">
               <Notice tone="error">{model.feedback}</Notice>
             </div>

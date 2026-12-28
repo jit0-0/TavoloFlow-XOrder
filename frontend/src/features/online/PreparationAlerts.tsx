@@ -15,7 +15,7 @@ import { type OnlineActiveOrder, onlineActiveQuery, onlineActiveKey } from "./ap
 import { onlineOrdersMessages } from "./messages";
 import { PreparationContext } from "./preparation-context";
 import { useRestaurantTime } from "./useRestaurantTime";
-import { preparationStarts } from "./workspace";
+import { preparationStarts, preparationTarget } from "./workspace";
 import { workspaceMessages } from "./workspace-messages";
 
 // Treat a successful read as an external arrival event, just as on the kitchen screen.
@@ -83,11 +83,9 @@ export function PreparationAlerts({
     const timer = window.setTimeout(dismiss, 30_000);
     return () => window.clearTimeout(timer);
   }, [alerts, dismiss]);
-  const numbers = alerts
-    .filter((a) => query.data?.items.some((o) => o.sessionId === a.sessionId))
-    .map((a) => a.number);
+  const orders = alerts.filter((a) => query.data?.items.some((o) => o.sessionId === a.sessionId));
   return (
-    <PreparationContext.Provider value={numbers.length ? { numbers, dismiss } : null}>
+    <PreparationContext.Provider value={orders.length ? { orders, dismiss } : null}>
       {children}
     </PreparationContext.Provider>
   );
@@ -103,12 +101,12 @@ export function PreparationNotice() {
       className="flex items-center gap-1 rounded-xl bg-info-soft px-3 text-sm text-info-soft-foreground"
     >
       <span className="min-w-0 flex-1 font-semibold wrap-break-word">
-        {workspaceMessages[language].start(alert.numbers.map((n) => "#" + n).join(", "))}
+        {workspaceMessages[language].start(alert.orders.map((o) => "#" + o.number).join(", "))}
       </span>
       <Link
         className={buttonVariants({ variant: "ghost" })}
         to="/staff/online"
-        search={{ tab: "progress" }}
+        {...preparationTarget(alert.orders)}
         onClick={alert.dismiss}
       >
         {onlineOrdersMessages[language].view}

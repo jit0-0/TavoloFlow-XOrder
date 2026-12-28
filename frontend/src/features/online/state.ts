@@ -553,6 +553,27 @@ export function pendingDecisionIssue(
 // hours, which waits for the opening: while more than this is left, its card shows by when to confirm
 // instead of a countdown.
 export const COUNTDOWN_SECONDS = 600;
+export const URGENT_SECONDS = 180;
+
+// A refused capture is a definitive answer even though its HTTP status is 503.
+export function decisionFailure(status?: number, code?: string) {
+  if (code === "ONLINE_PAYMENT_CAPTURE_FAILED") return "capture";
+  if (code === "ONLINE_REQUEST_CHANGED") return "changed";
+  if (status === undefined || status >= 500) return "unknown";
+  return "refused";
+}
+
+// Only a successful read *after* the lost response can release this request.
+export function decisionCheck(
+  before: number | undefined,
+  receivedAt: number | undefined,
+  fresh: boolean,
+  stalled: boolean,
+) {
+  if (before === undefined) return null;
+  if (fresh && receivedAt !== undefined && receivedAt !== before) return "checked";
+  return stalled ? "failed" : "checking";
+}
 
 export const showsCountdown = (remainingSeconds: number) => remainingSeconds <= COUNTDOWN_SECONDS;
 
@@ -575,16 +596,13 @@ export function onlineSync(
   openedAt: number,
 ) {
   function check(list: { at: number; failed: boolean }) {
-    const fresh = syncIsFresh(list.at, view.now, view.resumeAfter, view.active, list.failed);
+    // The layout can still hold a recent sample from before a lost write.
+    // Wait for this visit's first read before authorizing a new decision.
+    const since = Math.max(openedAt, view.resumeAfter);
+    const fresh = syncIsFresh(list.at, view.now, since, view.active, list.failed);
     return {
       fresh,
-      stalled: syncIsStalled(
-        fresh,
-        view.now,
-        Math.max(openedAt, view.resumeAfter),
-        view.active,
-        list.failed,
-      ),
+      stalled: syncIsStalled(fresh, view.now, since, view.active, list.failed),
     };
   }
   const pending = check(lists.pending);

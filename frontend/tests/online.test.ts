@@ -13,6 +13,8 @@ import {
   bandMinOrderShortfall,
   CLOSING_MINUTES,
   couponInput,
+  decisionCheck,
+  decisionFailure,
   DELIVERY_MINUTES,
   deliveryAutoQuotes,
   deliveryDraft,
@@ -275,6 +277,20 @@ test("waiting and remaining time follow the server's clock, not the device's", (
   assert.equal(formatCountdown(390), "6:30");
   assert.equal(formatCountdown(65), "1:05");
   assert.equal(formatCountdown(0), "0:00");
+});
+
+test("a declined capture is definitive, a lost decision needs a new successful pending read", () => {
+  assert.equal(decisionFailure(503, "ONLINE_PAYMENT_CAPTURE_FAILED"), "capture");
+  assert.equal(decisionFailure(409, "ONLINE_REQUEST_CHANGED"), "changed");
+  assert.equal(decisionFailure(409, "DELIVERY_FEE_CHANGED"), "refused");
+  assert.equal(decisionFailure(503), "unknown");
+  assert.equal(decisionFailure(), "unknown");
+  assert.equal(decisionCheck(undefined, 100, true, false), null);
+  assert.equal(decisionCheck(100, 100, true, false), "checking");
+  assert.equal(decisionCheck(100, undefined, false, false), "checking");
+  assert.equal(decisionCheck(100, 100, false, true), "failed");
+  assert.equal(decisionCheck(100, 101, false, true), "failed");
+  assert.equal(decisionCheck(100, 101, true, false), "checked");
 });
 
 test("a pending decision follows removal, expiry and the latest preparation choices", () => {
@@ -814,4 +830,5 @@ test("online lists go stale independently, and sync reports the oldest read", ()
   assert.equal(history.pending.fresh, true);
   assert.equal(onlineSync(all, { ...view, active: false }, 10_000).stalled, true);
   assert.equal(onlineSync(all, { ...view, resumeAfter: 50_000 }, 10_000).pending.fresh, false);
+  assert.equal(onlineSync(all, view, 50_000).pending.fresh, false);
 });

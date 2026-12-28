@@ -59,6 +59,15 @@ export function groupOnlineOrders(orders: readonly OnlineActiveOrder[], now: num
 
 type StartSample = { at: number; waiting: Set<string> };
 
+// Use the same target-time order as the list. Daily numbers alone are not unique.
+export function preparationTarget(orders: readonly Pick<OnlineActiveOrder, "sessionId">[]) {
+  const first = orders[0]?.sessionId;
+  return {
+    search: { tab: "progress" as const, sessionId: orders.length === 1 ? first : undefined },
+    state: { preparationStart: orders.length > 1 ? first : undefined },
+  };
+}
+
 // Only known reservations crossing the server-side boundary on consecutive fresh reads chime.
 // New immediate orders and reservations that disappear through cancellation are silent.
 export function preparationStarts(
@@ -75,6 +84,7 @@ export function preparationStarts(
     else if (continuous && previous.waiting.has(order.sessionId) && !allCancelled(order))
       started.push(order);
   }
+  started.sort((a, b) => Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt));
   return { sample: { at, waiting }, started };
 }
 

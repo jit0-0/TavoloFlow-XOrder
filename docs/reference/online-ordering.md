@@ -1314,6 +1314,13 @@ detail column uses the banner's current height for its sticky top offset and ava
 When online ordering is the only service, `/staff/online` is the first tab. Both roles work from
 the same list. Each row gives the number, channel, pickup name or delivery address, deadline or
 appointment and payment. An unpriced delivery shows a subtotal, with the fee still to add.
+The list repeats the detail's red countdown below three minutes. A nonzero count beside
+**To complete** stays visible across tabs.
+
+The list shares the settings query and its 60-second interval while visible. A compact link to
+settings appears during a pause, outside hours, for bookings only, for missing setup or suspended
+service, or if the status cannot be read. The ten-second pending read takes precedence for the
+full-queue banner. A failed settings read does not block work on existing orders.
 
 - **All** starts with requests awaiting a decision, then orders in progress and future reservations.
   A compact entry counts orders to complete, flags cancellations or refunds and calls out older days.
@@ -1325,18 +1332,27 @@ appointment and payment. An unpriced delivery shows a subtotal, with the fee sti
   to the kitchen or bill, sends a customer notification or removes an unpaid order.
 
 The URL selects a request or session. Phones open a full-height sheet, wide screens a detail
-column. New requests remain reachable from an open sheet. The detail brings together contacts,
+column. New requests remain reachable from an open sheet. The pinned heading distinguishes the
+amount to collect, the delivery subtotal, the card hold and a captured payment. If the bill has
+changed since capture it shows both amounts. The detail brings together contacts,
 route, notes, dish codes and options, discount, delivery fee, payment and refund information.
-Choosing an estimate also shows the corresponding clock time. Card capture still needs confirmation.
+Each estimate shows the corresponding clock time. A manual delivery's fee, total and any shortfall
+stay with these controls. On short screens they scroll together. Card capture still needs confirmation.
 Acceptance opens the resulting order. Staff may finish early from the detail after preparation
 release. More contains line cancellation with a recalculated preview, pre-release reservation
 cancellation, OWNER fee correction and OWNER no-show where applicable. All-cancelled orders require
-an explicit void. See [completion and permissions](billing-history.md#closure-conditions-and-transaction).
+an explicit void. Delivery confirmation includes the full address. The list shows all pending
+closure and dish checks. An open detail only shows checks for that session, identified by channel
+and number when available, otherwise by short reference. Recovery remains GET-only. A missing
+selection is reported as gone only after a fresh read of the corresponding list.
+See [completion and permissions](billing-history.md#closure-conditions-and-transaction).
 
 The staff layout shares the pending and active reads every ten seconds while visible and online.
 At the scheduled start it asks for a fresh active list. Reservations that changed from waiting to
 released across consecutive successful reads less than 30 seconds apart share one chime and a
-dismissible 30-second prompt. The baseline resets on the first read, resume, lost connectivity or a
+dismissible 30-second prompt. **View** opens a single session directly. For several starts it
+opens **In progress**, focuses the first by target time and highlights it briefly. Both paths use
+session IDs because daily numbers can repeat. The baseline resets on the first read, resume, lost connectivity or a
 stale read. This is a foreground reminder subject to browser audio permissions. Existing push and
 the repeating ring for unaccepted requests are independent.
 
@@ -1367,7 +1383,7 @@ picked from the restaurant's current ones (compact cells, four to a row, so eigh
 "≤ 3 km" in every language over the calculated fee or "Free", under "Delivery band (by route
 distance)"; without bands the card says to call the customer or reject. Changes to the selected band
 clear the selection, and a conflict message appears in the card). The card then shows one total
-after discounts, with the included delivery fee underneath.
+after discounts, with the included delivery fee beside it or underneath.
 When the dishes after the coupon fall short of the picked band's minimum, a warning below says "below
 this band's minimum order X, Y short" (`bandMinOrderShortfall`); it never blocks, because the
 customer could only be held to the lowest band's minimum at submission, so staff accept anyway, call
@@ -1382,7 +1398,11 @@ on the customer's card is released automatically, and a reservation's asks staff
 who may not open the status page again); "outside the delivery area" and "below the minimum order"
 are offered for delivery only (`rejectReasons`). Writes are blocked while
 the list is failed, stale or not refreshed since resume (`syncIsFresh`); every outcome rereads the
-pending, active, kitchen, pass and bills views, and an unknown result says to check the refreshed list.
+pending, active, kitchen, pass and bills views. In both layouts, an explicit
+`ONLINE_PAYMENT_CAPTURE_FAILED` (503) explains that the request was not accepted. After a lost
+accept or reject response, that request stays locked until a new successful pending read. If
+the read fails, staff can refresh. The next read reports whether the request is still waiting.
+The page never resends a decision automatically.
 Below, the In progress list shows each accepted order's number, name, estimated or agreed time, the
 amount to collect (with the delivery fee it includes, while it counts, and a "coupon taken off" line)
 or "Paid online X €",
@@ -1755,3 +1775,6 @@ discarded.
   collected with the history filter. Keep a confirmation open while another device handles the
   request, the request expires or a preparation time becomes unavailable. Check that the dialog
   explains the change and sends no write.
+  In an online-only store also check a single and a grouped preparation reminder, paused ordering,
+  the due count and a long delivery with a minimum shortfall at 360px and 1024×768. Simulate a
+  declined capture separately from a lost response followed by a failed read.

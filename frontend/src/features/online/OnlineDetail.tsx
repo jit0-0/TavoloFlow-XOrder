@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadingState } from "@/components/loading-state";
@@ -61,6 +61,8 @@ export function OnlineDetail({
   const detail = useBill(account, id);
   const fees = useDeliveryFee(account);
   const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [more, setMore] = useState(false);
   const [edit, setEdit] = useState<FeeEdit | null>(null);
   const [cancel, setCancel] = useState<{ item: OrderLine; bill: BillSummary } | null>(null);
@@ -168,7 +170,14 @@ export function OnlineDetail({
         <OrderPayment paid={paid} total={bill.totalAmountCents} detail />
       </div>
       {more && hasMore && (
-        <div ref={menu} className="grid grid-cols-1 gap-2 border-t pt-3">
+        <div
+          ref={menu}
+          id={menuId}
+          role="group"
+          aria-label={m.more}
+          tabIndex={-1}
+          className="grid grid-cols-1 gap-2 border-t pt-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           {canCancel && (
             <Button
               variant="outline"
@@ -222,25 +231,29 @@ export function OnlineDetail({
           ))}
         </div>
       )}
-      <div className="sticky bottom-0 space-y-2 border-t bg-card py-2">
+      <div className="sticky bottom-0 space-y-2 border-t bg-card py-2 short:static lg:pb-4">
         {fees.notice && <Notice tone={fees.notice.tone}>{fees.notice.text}</Notice>}
         {stale && <Notice tone="warning">{b.stalled}</Notice>}
         <div className="flex items-center gap-2">
           {hasMore && (
             <Button
               variant="outline"
+              ref={trigger}
               aria-expanded={more}
+              aria-controls={more ? menuId : undefined}
               onClick={(e) => {
                 setMore(!more);
                 if (!more) {
+                  actions.clear();
                   const scroll = e.currentTarget.closest('[data-slot="detail-scroll"]');
                   requestAnimationFrame(() => {
                     if (!scroll || !menu.current) return;
+                    menu.current.focus({ preventScroll: true });
                     const top =
                       menu.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
-                    scroll.scrollBy({ top: top - 80 });
+                    scroll.scrollBy({ top: top - 16 });
                   });
-                }
+                } else trigger.current?.focus({ preventScroll: true });
               }}
             >
               {m.more}
@@ -284,7 +297,10 @@ export function OnlineDetail({
           if (!cancel || disabled || cancelChanged) return;
           const result = await actions.lines.perform(order, cancel.item, "cancel");
           setCancel(null);
-          if (result) setMore(false);
+          if (result) {
+            setMore(false);
+            requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+          }
         }}
       >
         {cancel && after !== null && (

@@ -108,7 +108,7 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
           />
         }
       />
-      <div className="space-y-3">
+      <div className="sticky top-[var(--staff-banner-height,0px)] z-10 space-y-3 empty:hidden">
         {model.notice && !model.notice.requestId && (
           <Notice tone={model.notice.tone}>{model.notice.text}</Notice>
         )}
