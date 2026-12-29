@@ -42,7 +42,7 @@ export function staffManagementRoutes(account: NavAccount): StaffRoute[] {
     ...(account.services.dineIn ? (["/staff/tables"] as const) : []),
     ...(account.services.online ? (["/staff/online-settings"] as const) : []),
   ];
-  if (account.role !== "OWNER") return service;
+  if (account.role !== "OWNER") return [...service, "/staff/history"];
   // STAFF have Pass as a tab; OWNER's fourth tab is Bill, so Pass, which exists only with QR dine-in,
   // stays here for them.
   return [

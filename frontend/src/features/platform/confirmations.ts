@@ -19,6 +19,7 @@ export function describe(c: Exclude<Confirmation, { kind: "delete" }>, m: Messag
   if (c.kind === "services")
     return [
       c.from.dineIn !== c.to.dineIn && (c.to.dineIn ? m.dineInOnHint : m.dineInOffHint),
+      c.from.online && c.to.online && c.from.dineIn !== c.to.dineIn && m.switchOrdersHint,
       c.from.online !== c.to.online && (c.to.online ? m.onlineOnHint : m.onlineOffHint),
     ]
       .filter(Boolean)

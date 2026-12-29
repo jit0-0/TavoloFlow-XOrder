@@ -29,22 +29,45 @@ public sealed class BillingService(
             ct
         );
 
-    // The staff policy only grants PAID through this path, after checking the current services.
-    public Task<BillSummaryResponse> CompleteOnlineAsync(
-        Guid restaurantId,
-        Guid id,
-        CheckoutInput input,
-        CancellationToken ct
-    ) =>
-        CloseAsync(
-            restaurantId,
-            id,
-            SessionCloseReason.Paid,
-            input.ExpectedBillVersion,
-            input.ConfirmedTotalCents,
-            ct,
-            completeOnline: true
+    // A scan only identifies candidates. Recheck time, service and totals after both locks.
+    public async Task AutoCloseAsync(Guid restaurantId, Guid id, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var restaurant = await RowLocks.RestaurantAsync(db, restaurantId, RowLock.Share, ct);
+        if (restaurant is not { OnlineEnabled: true, DineInEnabled: false })
+            return;
+        var session = await RowLocks.SessionAsync(db, restaurantId, id, RowLock.Update, ct);
+        if (
+            session is not { Status: DiningSessionStatus.Active }
+            || session.Channel == SessionChannel.DineIn
+        )
+            return;
+
+        var bill = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (bill.Online is null || bill.OrderCount != 1)
+            return;
+        var reason =
+            bill.CancelledItemCount == bill.ItemCount
+                ? SessionCloseReason.Voided
+                : SessionCloseReason.AutoClosed;
+        if (reason == SessionCloseReason.AutoClosed && bill.Online.EstimatedAt > now)
+            return;
+        ValidateClosure(
+            bill,
+            session.Channel,
+            reason,
+            bill.BillVersion,
+            bill.TotalAmountCents,
+            true
         );
+        if (bill.NewItemCount > 0)
+            await FinishOnlineOrderAsync(restaurantId, bill, now, ct);
+        await StoreClosedAsync(db, restaurantId, bill, reason, now, null, ct);
+        await tx.CommitAsync(ct);
+        if (session.OnlinePaidCents > bill.TotalAmountCents)
+            settlement.Wake();
+    }
 
     public Task<BillSummaryResponse> CloseEmptyAsync(
         Guid restaurantId,
@@ -77,7 +100,7 @@ public sealed class BillingService(
             reservationCancelReason: reason
         );
 
-    // Online orders only, OWNER only (the controller), like PAID: one handover step in online-only restaurants.
+    // An owner can record a no-show while the online session is still open.
     public Task<BillSummaryResponse> CloseNoShowAsync(
         Guid restaurantId,
         Guid id,
@@ -183,7 +206,7 @@ public sealed class BillingService(
         );
     }
 
-    // PAID, VOIDED, EMPTY and NO_SHOW share one path. Order creation, kitchen transitions and closure all serialize
+    // Manual closures share one path. Order creation, kitchen transitions and closure all serialize
     // on this session's UPDATE lock, so the bill checked here is exactly the bill that gets closed.
     // A session paid online records what goes back to the card, whatever the closure: the payment less
     // the final bill. Collected or delivered returns the cancelled dishes, voided (a cancelled
@@ -197,8 +220,7 @@ public sealed class BillingService(
         long? amount,
         CancellationToken ct,
         bool cancelReservation = false,
-        ReservationCancelReason? reservationCancelReason = null,
-        bool completeOnline = false
+        ReservationCancelReason? reservationCancelReason = null
     )
     {
         if (
@@ -212,18 +234,12 @@ public sealed class BillingService(
         // A service change must serialize with the decision to finish the dishes here.
         // Lock the restaurant BEFORE the session. Generic checkout never bypasses the kitchen.
         var finishDishes = false;
-        if (completeOnline || reason == SessionCloseReason.NoShow)
+        if (cancelReservation || reason == SessionCloseReason.NoShow)
         {
             var restaurant =
                 await RowLocks.RestaurantAsync(db, restaurantId, RowLock.Share, ct)
                 ?? throw DiningErrors.RestaurantNotFound();
             finishDishes = restaurant.OnlineEnabled && !restaurant.DineInEnabled;
-            if (completeOnline && !finishDishes)
-                throw new ApiException(
-                    403,
-                    "ONLINE_COMPLETION_UNAVAILABLE",
-                    "Completion here requires online ordering as the sole service."
-                );
         }
         // Never lock an entrance (restaurant or table) row after this one.
         var session =
@@ -242,7 +258,10 @@ public sealed class BillingService(
         DateTime? reservationCancelledAt = null;
         if (cancelReservation)
         {
-            if (bill.Online?.KitchenStartsAt is not { } starts)
+            var starts = finishDishes
+                ? bill.Online?.RequestedPickupAt
+                : bill.Online?.KitchenStartsAt;
+            if (starts is null)
                 throw OnlineErrors.ReservationChanged();
             if (session.Status == DiningSessionStatus.Active)
             {
@@ -252,7 +271,9 @@ public sealed class BillingService(
                 if (
                     cancelledAt >= starts
                     || bill.OrderCount != 1
-                    || bill.NewItemCount != bill.ItemCount
+                    || bill.NewItemCount == 0
+                    || bill.NewItemCount + (finishDishes ? bill.CancelledItemCount : 0)
+                        != bill.ItemCount
                 )
                     throw OnlineErrors.ReservationChanged();
                 if (session.BillVersion == int.MaxValue)
@@ -282,7 +303,7 @@ public sealed class BillingService(
             return bill;
         }
         ValidateClosure(bill, session.Channel, reason, version, amount.Value, finishDishes);
-        if (finishDishes)
+        if (finishDishes && !cancelReservation)
         {
             var at = clock.GetUtcNow().UtcDateTime;
             if (bill.Online!.KitchenStartsAt > at)
@@ -295,6 +316,34 @@ public sealed class BillingService(
                 await FinishOnlineOrderAsync(restaurantId, bill, at, ct);
         }
 
+        await StoreClosedAsync(
+            db,
+            restaurantId,
+            bill,
+            reason,
+            reservationCancelledAt ?? clock.GetUtcNow().UtcDateTime,
+            reservationCancelReason,
+            ct
+        );
+        var result = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
+        await tx.CommitAsync(ct);
+        if (session.OnlinePaidCents > bill.TotalAmountCents)
+            settlement.Wake();
+        return result;
+    }
+
+    // Caller owns the session UPDATE lock and wakes settlement only after commit.
+    internal static async Task StoreClosedAsync(
+        ApplicationDbContext db,
+        Guid restaurantId,
+        BillSummaryResponse bill,
+        SessionCloseReason reason,
+        DateTime now,
+        ReservationCancelReason? reservationCancelReason,
+        CancellationToken ct
+    )
+    {
+        var id = bill.SessionId;
         var latest = await db
             .Orders.Where(o => o.RestaurantId == restaurantId && o.DiningSessionId == id)
             .Select(o => (DateTime?)(o.ProcessedAt ?? o.CreatedAt))
@@ -302,14 +351,13 @@ public sealed class BillingService(
         var latestServedAt = await db
             .OrderItems.Where(i => i.RestaurantId == restaurantId && i.Order.DiningSessionId == id)
             .MaxAsync(i => i.ServedAt, ct);
-        var now = reservationCancelledAt ?? clock.GetUtcNow().UtcDateTime;
-        if (now < session.OpenedAt)
-            now = session.OpenedAt;
+        if (now < bill.OpenedAt)
+            now = bill.OpenedAt;
         if (latest is not null && now < latest)
             now = latest.Value;
         if (latestServedAt is not null && now < latestServedAt)
             now = latestServedAt.Value;
-        long? refundDue = session.OnlinePaidCents is { } paid
+        long? refundDue = bill.Online?.Payment?.PaidCents is { } paid
             ? Math.Max(paid - bill.TotalAmountCents, 0)
             : null;
         var changed = await db
@@ -345,11 +393,6 @@ public sealed class BillingService(
                 u => u.SetProperty(i => i.ServedAt, i => i.ReadyAt > now ? i.ReadyAt : now),
                 ct
             );
-        var result = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
-        await tx.CommitAsync(ct);
-        if (refundDue > 0)
-            settlement.Wake();
-        return result;
     }
 
     private static void ValidateClosure(
@@ -385,7 +428,10 @@ public sealed class BillingService(
                 bill
             );
         if (
-            reason is SessionCloseReason.Paid or SessionCloseReason.NoShow
+            reason
+                is SessionCloseReason.Paid
+                    or SessionCloseReason.NoShow
+                    or SessionCloseReason.AutoClosed
             && bill.TotalAmountCents <= 0
         )
             throw BillingErrors.Conflict(

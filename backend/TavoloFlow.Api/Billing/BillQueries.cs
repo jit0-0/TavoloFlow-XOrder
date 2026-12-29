@@ -111,7 +111,7 @@ public sealed class BillQueries(ApplicationDbContext db, TimeProvider clock)
         {
             if (!ApiEnum.TryParse(closeReason, out SessionCloseReason parsed))
                 throw ApiException.Validation(
-                    "The closure reason must be PAID, EMPTY, VOIDED or NO_SHOW."
+                    "The closure reason must be PAID, AUTO_CLOSED, EMPTY, VOIDED or NO_SHOW."
                 );
             reason = parsed;
         }

@@ -272,7 +272,7 @@ public sealed class OrderTests(PostgreSqlFixture database) : IClassFixture<Postg
             "SESSION_CLOSED"
         );
         var history = (
-            await owner.GetFromJsonAsync<BillPage>($"/api/owner/history/{setup.Guest.SessionId}")
+            await owner.GetFromJsonAsync<BillPage>($"/api/staff/history/{setup.Guest.SessionId}")
         )!;
         Assert.True(Assert.Single(history.Orders).IsStaffPlaced);
         Assert.Empty(

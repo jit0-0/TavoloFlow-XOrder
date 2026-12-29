@@ -48,6 +48,7 @@ public sealed class AccountTestHost(
     string? stripeWebhookSecret = null,
     CapturedLogs? logs = null,
     bool settlementWorker = false,
+    bool autoCloseWorker = false,
     IInterceptor? interceptor = null
 ) : WebApplicationFactory<Program>
 {
@@ -119,8 +120,14 @@ public sealed class AccountTestHost(
             services
                 .AddHttpClient(StripeClient.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => StripeService);
-            // Tests run the payment settlement themselves (SettleAsync), so a background round never
-            // races their assertions; the worker's own test keeps it.
+            // Tests run settlement and closure scans explicitly unless exercising a worker.
+            if (!autoCloseWorker)
+                foreach (
+                    var worker in services
+                        .Where(s => s.ImplementationType == typeof(OnlineAutoClosureWorker))
+                        .ToArray()
+                )
+                    services.Remove(worker);
             if (!settlementWorker)
                 foreach (
                     var worker in services

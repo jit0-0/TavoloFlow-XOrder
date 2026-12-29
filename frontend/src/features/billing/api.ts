@@ -34,7 +34,7 @@ export async function readBill(
   cursor: string | null,
   signal: AbortSignal,
 ): Promise<BillPage> {
-  const path = history ? `/api/owner/history/${id}` : `/api/staff/sessions/${id}/bill`;
+  const path = history ? `/api/staff/history/${id}` : `/api/staff/sessions/${id}/bill`;
   const data = await request<Omit<BillPage, "receivedAt">>(
     path + (cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""),
     { signal },
@@ -45,5 +45,5 @@ export function readHistory(filters: HistoryFilters, cursor: string | null, sign
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   if (cursor) params.set("cursor", cursor);
-  return request<HistoryPage>(`/api/owner/history?${params}`, { signal });
+  return request<HistoryPage>(`/api/staff/history?${params}`, { signal });
 }

@@ -7,13 +7,7 @@ import { formatMoney } from "@/lib/format";
 import { sessionTitle } from "@/lib/session-label";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { billingMessages, closureTexts } from "./messages";
-import {
-  billAmounts,
-  prepaidLedger,
-  requiresCheck,
-  type BillSummary,
-  type Confirmation,
-} from "./state";
+import { billAmounts, prepaidLedger, type BillSummary, type Confirmation } from "./state";
 
 // What a closure confirmation asks the owner to check: the amount to collect or record; for a bill paid
 // online, where the payment goes instead, since nothing is collected; nothing for a zero bill.
@@ -81,7 +75,6 @@ export function ClosureDialog({
   const language = useStaffLanguage();
   const m = billingMessages[language];
   const checkbox = useRef<HTMLElement>(null);
-  const check = confirmation && requiresCheck(confirmation);
   const copy = confirmation && closureTexts(language, confirmation.kind, confirmation.bill);
   const bill = confirmation?.bill;
   const coupon = bill?.online?.coupon;
@@ -97,10 +90,10 @@ export function ClosureDialog({
       }
       description={copy?.description}
       confirmLabel={copy?.label}
-      cancelLabel={confirmation?.onlineCompletion ? undefined : m.backToBill}
+      cancelLabel={confirmation?.fromOrders ? undefined : m.backToBill}
       busy={busy}
-      confirmDisabled={(!!check && !checked) || changed || locked || !fresh}
-      initialFocus={check ? checkbox : undefined}
+      confirmDisabled={!checked || changed || locked || !fresh}
+      initialFocus={checkbox}
       onConfirm={submit}
       onCancel={dismiss}
     >
@@ -109,7 +102,7 @@ export function ClosureDialog({
           {bill.online && (
             <OrderIdentity ticket={bill.online} channel={bill.channel} acceptedAt={bill.openedAt} />
           )}
-          {confirmation?.onlineCompletion &&
+          {confirmation?.fromOrders &&
             bill.channel === "DELIVERY" &&
             bill.online?.deliveryAddress && (
               <p className="text-sm font-medium wrap-break-word">{bill.online.deliveryAddress}</p>
@@ -131,7 +124,7 @@ export function ClosureDialog({
           ) : (
             stalled && <Notice tone="warning">{m.stalled}</Notice>
           )}
-          {check && (
+          {confirmation && (
             <label className="choice-row font-medium">
               <Checkbox
                 ref={checkbox}

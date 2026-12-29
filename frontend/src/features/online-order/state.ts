@@ -857,6 +857,7 @@ export function orderView(order: ViewInput): OrderView {
   if (order.phase === "WAITING") return "waiting";
   if (order.phase === "EXPIRED") return order.payment?.authorized === false ? "unpaid" : "expired";
   if (order.phase === "REJECTED") return "rejected";
+  if (order.closeReason === "AUTO_CLOSED") return "accepted";
   if (order.sessionStatus === "CLOSED")
     return order.closeReason === "PAID" ? "collected" : "closed";
   if (order.items.length > 0 && order.items.every((item) => item.status === "CANCELLED"))
@@ -894,10 +895,14 @@ export function paymentLine(order: PaymentInput): PaymentLine | null {
   return null;
 }
 
-// What an accepted order paid to the restaurant asks for at pickup or on delivery: its open bill.
-// Null for online payments, before acceptance, once closed and when nothing is left to pay.
+// An automatic closure does not confirm offline collection. Keep the agreed amount visible.
 export function amountDue(order: PaymentInput): number | null {
-  if (order.payment || order.phase !== "ACCEPTED" || order.sessionStatus !== "ACTIVE") return null;
+  if (
+    order.payment ||
+    order.phase !== "ACCEPTED" ||
+    (order.sessionStatus !== "ACTIVE" && order.closeReason !== "AUTO_CLOSED")
+  )
+    return null;
   return order.totalAmountCents > 0 ? order.totalAmountCents : null;
 }
 
@@ -910,7 +915,7 @@ export function paymentSettling(order: PaymentInput) {
 
 // Ended orders stop polling and no longer show as "in progress" on the menu.
 export const orderEnded = (order: ViewInput) =>
-  ["unpaid", "expired", "rejected", "collected", "closed"].includes(orderView(order));
+  order.sessionStatus === "CLOSED" || ["unpaid", "expired", "rejected"].includes(orderView(order));
 
 // How far an order going ahead has come: sent, accepted, ready. Nothing marks the handover reliably
 // (pass taps are optional, the bill closes later), and the customer meets staff at that point, so the

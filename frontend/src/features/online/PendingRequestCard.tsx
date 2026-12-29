@@ -378,13 +378,7 @@ export function PendingRequestCard({
   const quoted = request.deliveryFeeCents;
   const fee = quoted ?? (tier ? deliveryFeeForTier(tier, discountedTotal(request)) : null);
   const amountTooLarge = fee !== null && !deliveryFeeFits(request.itemsTotalCents, fee);
-  const timeHint = delivery
-    ? m.acceptWithDelivery
-    : reservation
-      ? detail
-        ? workspaceMessages[language].prepChoice
-        : pickup.prepChoice
-      : m.acceptWith;
+  const timeHint = delivery ? m.acceptWithDelivery : reservation ? pickup.prepChoice : m.acceptWith;
   const needsBand = delivery && quoted === null && tiers.length > 0 && fee === null;
   const hintId = `accept-time-${request.id}`;
   return (
@@ -449,9 +443,22 @@ export function PendingRequestCard({
         {/* The times stay disabled until a band is picked: say so where they are. Rejecting, the other
             way out, sits beside it as a secondary action that opens a confirmation. */}
         <div className="flex items-center justify-between gap-3">
-          <p id={hintId} className="min-w-0 text-sm font-medium text-balance">
-            {needsBand ? m.acceptAfterBand : timeHint(request.heldCents !== null)}
-          </p>
+          {detail && reservation ? (
+            <Button
+              className="flex-1"
+              disabled={disabled}
+              onClick={() => {
+                if (request.heldCents !== null) onCapture({ request });
+                else void model.accept(request, undefined, null, null);
+              }}
+            >
+              {request.heldCents !== null ? m.captureConfirm : workspaceMessages[language].accept}
+            </Button>
+          ) : (
+            <p id={hintId} className="min-w-0 text-sm font-medium text-balance">
+              {needsBand ? m.acceptAfterBand : timeHint(request.heldCents !== null)}
+            </p>
+          )}
           <Button
             variant="outline"
             className="shrink-0 text-destructive hover:text-destructive"
@@ -461,73 +468,83 @@ export function PendingRequestCard({
             {m.reject}
           </Button>
         </div>
-        {reservation && times.remainingSeconds > 0 && !PICKUP_MINUTES.some(minutesFit) && (
-          <Notice tone="warning">{pickup.noPrepOptions}</Notice>
+        {!(detail && reservation) && (
+          <>
+            {" "}
+            {reservation && times.remainingSeconds > 0 && !PICKUP_MINUTES.some(minutesFit) && (
+              <Notice tone="warning">{pickup.noPrepOptions}</Notice>
+            )}
+            <div
+              role="group"
+              aria-labelledby={hintId}
+              className={cn(
+                "grid gap-2",
+                detail
+                  ? "grid-cols-3"
+                  : delivery
+                    ? "grid-cols-3 @xl:grid-cols-6"
+                    : "grid-cols-2 sm:grid-cols-4",
+              )}
+            >
+              {acceptChoices(delivery, !!reservation, detail).map((minutes) => {
+                const clock = formatTime(
+                  reservation
+                    ? Date.parse(reservation) - minutes * 60_000
+                    : serverNow + minutes * 60_000,
+                  language,
+                );
+                const label = delivery
+                  ? m.acceptDeliveryLabel(request.number, minutes)
+                  : reservation
+                    ? pickup.prepLabel(minutes)
+                    : m.acceptLabel(request.number, minutes);
+                return (
+                  <Button
+                    key={minutes}
+                    variant="soft"
+                    size="lg"
+                    className={
+                      detail
+                        ? "flex-col gap-0 px-1 py-1 tabular-nums"
+                        : delivery
+                          ? "px-2"
+                          : undefined
+                    }
+                    disabled={
+                      disabled ||
+                      !minutesFit(minutes) ||
+                      amountTooLarge ||
+                      (delivery && fee === null)
+                    }
+                    aria-label={detail ? label + " · " + clock : label}
+                    onClick={async () => {
+                      // Prepaid requests are pickups or quoted deliveries: no band to send.
+                      if (request.heldCents !== null) {
+                        onCapture({
+                          request,
+                          minutes,
+                          label: label,
+                        });
+                        return;
+                      }
+                      const manual = delivery && quoted === null;
+                      const accepted = await model.accept(
+                        request,
+                        minutes,
+                        manual ? fee : null,
+                        manual ? (tier?.maxMeters ?? null) : null,
+                      );
+                      if (!accepted) setPicked(null);
+                    }}
+                  >
+                    {m.minutes(minutes)}
+                    {detail && <span className="text-xs font-medium">{clock}</span>}
+                  </Button>
+                );
+              })}
+            </div>
+          </>
         )}
-        <div
-          role="group"
-          aria-labelledby={hintId}
-          className={cn(
-            "grid gap-2",
-            detail
-              ? reservation
-                ? "grid-cols-2"
-                : "grid-cols-3"
-              : delivery
-                ? "grid-cols-3 @xl:grid-cols-6"
-                : "grid-cols-2 sm:grid-cols-4",
-          )}
-        >
-          {acceptChoices(delivery, !!reservation, detail).map((minutes) => {
-            const clock = formatTime(
-              reservation
-                ? Date.parse(reservation) - minutes * 60_000
-                : serverNow + minutes * 60_000,
-              language,
-            );
-            const label = delivery
-              ? m.acceptDeliveryLabel(request.number, minutes)
-              : reservation
-                ? pickup.prepLabel(minutes)
-                : m.acceptLabel(request.number, minutes);
-            return (
-              <Button
-                key={minutes}
-                variant="soft"
-                size="lg"
-                className={
-                  detail ? "flex-col gap-0 px-1 py-1 tabular-nums" : delivery ? "px-2" : undefined
-                }
-                disabled={
-                  disabled || !minutesFit(minutes) || amountTooLarge || (delivery && fee === null)
-                }
-                aria-label={detail ? label + " · " + clock : label}
-                onClick={async () => {
-                  // Prepaid requests are pickups or quoted deliveries: no band to send.
-                  if (request.heldCents !== null) {
-                    onCapture({
-                      request,
-                      minutes,
-                      label: detail && reservation ? label + " · " + clock : label,
-                    });
-                    return;
-                  }
-                  const manual = delivery && quoted === null;
-                  const accepted = await model.accept(
-                    request,
-                    minutes,
-                    manual ? fee : null,
-                    manual ? (tier?.maxMeters ?? null) : null,
-                  );
-                  if (!accepted) setPicked(null);
-                }}
-              >
-                {m.minutes(minutes)}
-                {detail && <span className="text-xs font-medium">{clock}</span>}
-              </Button>
-            );
-          })}
-        </div>
       </div>
     </article>
   );

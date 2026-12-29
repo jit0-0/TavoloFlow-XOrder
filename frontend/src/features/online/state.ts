@@ -631,9 +631,24 @@ export function canReviewOnline(
 }
 
 export function canCancelPickup(
-  order: Pick<OnlineActiveOrder, "awaitingPreparation" | "kitchenStartsAt">,
+  order: Pick<
+    OnlineActiveOrder,
+    | "awaitingPreparation"
+    | "kitchenStartsAt"
+    | "requestedPickupAt"
+    | "newItemCount"
+    | "readyItemCount"
+  >,
   now: number,
+  onlineOnly = false,
 ) {
+  if (onlineOnly)
+    return (
+      !!order.requestedPickupAt &&
+      Date.parse(order.requestedPickupAt) > now &&
+      order.newItemCount > 0 &&
+      order.readyItemCount === 0
+    );
   return (
     order.awaitingPreparation && !!order.kitchenStartsAt && Date.parse(order.kitchenStartsAt) > now
   );

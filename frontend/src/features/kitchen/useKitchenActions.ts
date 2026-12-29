@@ -71,6 +71,7 @@ export function useKitchenActions(
       "billing",
       "pass",
       "online-active",
+      "history",
       "kitchen-count",
     ]);
   }

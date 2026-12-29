@@ -2,11 +2,11 @@
 
 With QR dine-in, OWNER confirms offline collection in `/staff/orders` or the selected Floor visit. The bills page lists
 every ACTIVE session: dine-in visits and accepted online orders. STAFF can read an active bill on Floor
-and close qualifying EMPTY/VOIDED visits. Closed history at `/staff/history` is
-OWNER-only. In [online-only restaurants](online-ordering.md#online-only-restaurants), both roles
-complete orders from `/staff/online`. The system records confirmation of offline payment, not a payment transaction. An online
-order paid online was charged when staff accepted it, through the restaurant's own Stripe account; its
-closure records the handover and the refund due, which the payment settlement pays back.
+and close qualifying EMPTY/VOIDED visits. Both roles can read full closed history at `/staff/history` in every service mode.
+[Online-only restaurants](online-ordering.md#online-only-restaurants) also show this same history
+inside Orders. The server closes those orders at the agreed time. Automatic closure confirms
+neither handover nor offline payment. Card payments were captured at acceptance, and the final
+bill determines any refund due.
 
 ## APIs and permissions
 
@@ -17,14 +17,13 @@ Store endpoints use trusted restaurant identity, require the first password chan
 | --------------------------------------------- | ----------- | -------------------------------------------------------------------------------------- |
 | `GET /api/staff/sessions/active`              | STAFF/OWNER | `{ items }`: every ACTIVE session's summary, oldest first                              |
 | `GET /api/staff/sessions/{id}/bill`           | STAFF/OWNER | Active bill; cursor, limit default 50/max 100                                          |
-| `POST /api/staff/online/sessions/{id}/complete` | STAFF/OWNER | Online-only service, positive bill, same input and response as checkout             |
 | `POST /api/owner/sessions/{id}/checkout`      | OWNER       | `{ expectedBillVersion, confirmedTotalCents }` → closed summary                        |
 | `POST /api/owner/sessions/{id}/close-no-show` | OWNER       | `{ expectedBillVersion, confirmedTotalCents, noShowConfirmed: true }` → closed summary |
 | `PATCH /api/owner/sessions/{id}/delivery-fee` | OWNER       | `{ expectedBillVersion, deliveryFeeCents }` → active summary                           |
 | `POST /api/staff/sessions/{id}/close-empty`   | STAFF/OWNER | Zero-bill input → closed summary                                                       |
 | `POST /api/staff/sessions/{id}/close-void`    | STAFF/OWNER | Zero-bill input → closed summary                                                       |
-| `GET /api/owner/history`                      | OWNER       | Resolved filters and paged closed summaries                                            |
-| `GET /api/owner/history/{id}`                 | OWNER       | Closed bill; cursor, limit default 50/max 100                                          |
+| `GET /api/staff/history`                      | STAFF/OWNER | Resolved filters and paged closed summaries                                            |
+| `GET /api/staff/history/{id}`                 | STAFF/OWNER | Closed bill; cursor, limit default 50/max 100                                          |
 | `GET /api/staff/sessions/{id}`                | STAFF/OWNER | Summary of the original active/closed visit for recovery                               |
 
 Zero-bill input is `{ expectedBillVersion, confirmedTotalCents: 0, guestsLeftConfirmed: true }`.
@@ -76,7 +75,7 @@ refund is due. History retains the amount paid online and the refund status.
 
 Every closure of a prepaid bill refunds the payment less the final bill (design §17.6, as changed on
 2026-12-10): the closing update stores `refund_due_cents = max(online_paid_cents − closed total, 0)`.
-PAID and NO_SHOW keep the final bill and give back only the dishes the restaurant cancelled (0 when none
+PAID, AUTO_CLOSED and NO_SHOW keep the final bill and give back only the dishes the restaurant cancelled (0 when none
 were); VOIDED, including a cancelled reservation, gives back everything. A closure with a refund wakes the
 settlement, which refunds through Stripe outside the transaction and then sets `refunded_at` (see
 [online payment settlement](online-ordering.md#payment-settlement)). `ck_session_online_payment` keeps
@@ -121,7 +120,7 @@ orders have one order, so no header). History rows mark only the closure reason 
 give the closing time to the minute, with the date unless the list covers a single day; history
 cards add what disputes need: the order's status, exact time and ID, its remaining amount labelled
 "dishes" (菜品, Piatti, Dishes), never "due", the original amount when it differs, dish codes and
-READY/cancellation times. Only the bill total, which adds the delivery fee and takes off a coupon,
+READY/cancellation times. Auto-closed bills suppress synthetic ready times. Only the bill total, which adds the delivery fee and takes off a coupon,
 says what to collect. Online bills omit the order and line counts (one order each), and a table that
 never ordered shows "This table ordered nothing" instead of a total. A line's unit price already
 includes its chosen options' deltas; the options appear under its name. Cancelled lines retain
@@ -139,7 +138,7 @@ reading totals/counts/orders, but multiple page requests are not one frozen data
 | Reason  | Preconditions                                                                                                                                              | Actor       |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | PAID    | Standard checkout with positive amount, matching version and total, no NEW lines, confirmed handover and any offline collection | OWNER |
-| PAID    | Online-only completion with positive amount, matching version and total, released order and confirmed handover and any offline collection | STAFF/OWNER |
+| AUTO_CLOSED | Active online-only pickup or delivery with a positive bill at or past its target time | Server |
 | EMPTY   | No orders of any status, zero amount, matching version and guests-left confirmation                                                                        | STAFF/OWNER |
 | VOIDED  | At least one order and every line CANCELLED, zero amount, matching version and guests-left confirmation                                                    | STAFF/OWNER |
 | NO_SHOW | Online sessions only (`SESSION_NOT_ONLINE` otherwise); PAID's conditions and the customer-did-not-collect confirmation; records the uncollected receivable (a prepaid bill keeps it and refunds only cancelled dishes) | OWNER       |
@@ -161,23 +160,28 @@ Zero-bill confirmations show no amount either: dine-in confirms the guests left,
 customer was told. Otherwise the operator confirms money received outside the app; no payment provider
 verifies it.
 
-Online-only completion checks the current service configuration under lock. A store with QR
-dine-in or without online ordering gets `403 ONLINE_COMPLETION_UNAVAILABLE`. This path requires
-a pickup or delivery session with one order. The ordinary OWNER checkout endpoint retains its
-existing permissions and kitchen checks. The online-only confirmation omits the extra checkbox
-for ordinary PAID. Refunds, void and no-show retain it. Shortcuts fetch a fresh session for the
-chosen row only, then freeze its version and total just like a detail confirmation.
+`OnlineAutoClosureWorker` scans active online-only visits on startup and every five seconds.
+It pages by ID in batches of 50. Each candidate gets a separate transaction. The server rechecks
+the restaurant mode, session, single order, target time and totals under lock. A lost race has
+no effect. A failed closure is retried on the next scan. Overdue bills retain the agreed time
+and record the actual closing time, including after downtime or suspension. Closing does not
+require a staff browser. No grace period applies.
 
-All reasons share `BillingService.CloseAsync`:
+The last dish cancellation in this mode voids the whole bill in the same transaction. The worker
+also picks up fully cancelled legacy bills before their target. Closing freezes any difference
+between card capture and the discounted total for Stripe settlement. Further corrections take
+place outside the app. OWNER checkout keeps its existing kitchen and permission checks.
 
-1. Start a transaction. Online-only completion and OWNER no-show take restaurant SHARE before
+Automatic and manual paths share the final write in `BillingService.StoreClosedAsync`.
+
+1. Start a transaction. Auto-close, reservation cancellation and OWNER no-show take restaurant SHARE before
    session UPDATE to serialize against service changes. Other closures take session UPDATE alone.
    Never acquire restaurant/table locks afterwards. Ordering, kitchen changes and delivery use
    the same session lock.
 2. Read current bill state under that lock. If already closed, return its stored summary only for the
    identical reason/version/amount; otherwise reject with `SESSION_CLOSED`.
 3. Compare version and amount and enforce the reason's conditions. A stale confirmation returns
-   `BILL_CHANGED`. NEW lines normally return `ORDERS_PENDING`. Only online-only completion and
+   `BILL_CHANGED`. NEW lines normally return `ORDERS_PENDING`. Only automatic closure and
    online-only OWNER no-show can finish them in the transaction. A reservation before its stored
    kitchen start returns `KITCHEN_ORDER_NOT_RELEASED` (409). Once released, remaining NEW lines
    become READY together. Existing ready and cancelled lines keep their timestamps. The order
@@ -279,11 +283,11 @@ DST transitions can therefore produce 23- or 25-hour days.
 Response: `{ items, nextCursor, totalCount, fromDate, toDate, timeZone }`. Order is `(closedAt, id)`
 descending, default 50/max 100. Cursors retain resolved date bounds across midnight and bind restaurant,
 historical table label and closure reason. Labels match trimmed, case-sensitive snapshots exactly.
-PAID, EMPTY, VOIDED and NO_SHOW are all queryable regardless of currently enabled services.
+PAID, AUTO_CLOSED, EMPTY, VOIDED and NO_SHOW are all queryable regardless of currently enabled services.
 Rows and bills name `NO_SHOW` by channel ("not collected" for pickup, "not delivered" for delivery,
 `closeLabel`); the filter keeps one combined label. A closed bill labels its amount by what it was
-(`closedAmountKind`): received for PAID and for a prepaid NO_SHOW, which keeps the payment; not
-received for an offline NO_SHOW; the bill amount for VOIDED and EMPTY. The table filter appears only
+(`closedAmountKind`): received for PAID and for prepaid AUTO_CLOSED or NO_SHOW, which keeps the payment; not
+received for an offline NO_SHOW; the bill amount for offline AUTO_CLOSED, VOIDED and EMPTY. The table filter appears only
 while dine-in is offered. Detail lookup by session ID is independent of list filters.
 
 Catalog deletion detaches nullable references, preserving original labels/names/prices and final totals.

@@ -509,7 +509,7 @@ test("ready bills agree with the home count and keep reservations separate until
   assert.deepEqual(groupBills(input, before + 1).preparing, [waiting, pickup]);
   assert.equal(
     awaitingKitchen({ ...pickup, online: { ...pickup.online!, kitchenStartsAt: null } }, before),
-    true,
+    false,
   );
 });
 

@@ -24,8 +24,7 @@ Manifest `id`, `start_url` and `scope` are `/staff`, without a trailing slash. T
 slashes; `/staff/` would exclude the actual Home URL `/staff` from prefix scope. The worker registration
 also uses `/staff`. The staff entry opens Home with QR dine-in and redirects to Orders for online-only
 restaurants. It does not persist the last page. In online-only restaurants the installation
-and notification controls on Home are under Manage. Online-only preparation reminders run in the
-foreground and use no lock-screen push.
+and notification controls on Home are under Manage. Online-only restaurants receive new-order alerts without preparation reminders.
 
 Origin and manifest ID identify the installed app. A localhost installation is separate from a
 production one. Manifest/worker URLs use business-origin paths; no other host's scope or parent-domain

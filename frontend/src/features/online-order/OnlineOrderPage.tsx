@@ -464,7 +464,7 @@ function OrderContent({
           {feePending && <p className="text-sm text-muted-foreground">{m.feePending}</p>}
         </section>
         {/* Before payment the restaurant cannot see the order, so there is nothing to call about. */}
-        {!ended && view !== "awaitingPayment" && (
+        {(!ended || order.closeReason === "AUTO_CLOSED") && view !== "awaitingPayment" && (
           <p className="text-sm text-muted-foreground">{m.cannotCancel}</p>
         )}
         {order.restaurant.slug && (

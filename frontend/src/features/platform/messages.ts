@@ -97,6 +97,7 @@ const zh = {
   services: "功能",
   servicesRule: "至少保留一项功能；关闭前须先处理完它未完成的订单。",
   serviceDineIn: "扫码堂食",
+  switchOrdersHint: "切换前，所有已接的线上订单（含预约）都须关单。",
   serviceDineInHint: "顾客在桌上扫码点餐；员工端有大厅和桌台。",
   serviceOnline: "线上点单",
   serviceOnlineHint: "顾客通过餐厅的线上链接点餐，到店自取或由餐厅配送；需要线上链接。",
@@ -312,6 +313,8 @@ export const platformMessages: Record<Language, typeof zh> = {
     servicesRule:
       "Almeno una funzione resta attiva; prima di disattivarne una completa il suo lavoro in corso.",
     serviceDineIn: "QR al tavolo",
+    switchOrdersHint:
+      "Prima del cambio vanno chiusi tutti gli ordini online accettati, comprese le prenotazioni.",
     serviceDineInHint:
       "I clienti ordinano scansionando il QR al tavolo; lo staff ha Sala e Tavoli.",
     serviceOnline: "Ordini online",
@@ -527,6 +530,8 @@ export const platformMessages: Record<Language, typeof zh> = {
     services: "Features",
     servicesRule: "At least one feature stays on; finish its open work before turning one off.",
     serviceDineIn: "QR dine-in",
+    switchOrdersHint:
+      "All accepted online orders, including scheduled pickups, must be closed before switching.",
     serviceDineInHint:
       "Guests order by scanning the QR code at their table; staff get Floor and Tables.",
     serviceOnline: "Online ordering",

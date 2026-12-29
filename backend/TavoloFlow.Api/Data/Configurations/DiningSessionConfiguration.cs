@@ -33,7 +33,7 @@ internal sealed class DiningSessionConfiguration : IEntityTypeConfiguration<Dini
                     "ck_session_close_reason",
                     "close_reason IS NULL OR close_reason IN ('PAID', 'VOIDED') OR "
                         + "(close_reason = 'EMPTY' AND channel = 'DINE_IN') OR "
-                        + "(close_reason = 'NO_SHOW' AND channel <> 'DINE_IN')"
+                        + "(close_reason IN ('NO_SHOW', 'AUTO_CLOSED') AND channel <> 'DINE_IN')"
                 );
                 table.HasCheckConstraint(
                     "ck_session_reservation_cancel_reason",
@@ -138,7 +138,7 @@ internal sealed class DiningSessionConfiguration : IEntityTypeConfiguration<Dini
         builder
             .Property(session => session.CloseReason)
             .HasColumnName("close_reason")
-            .HasMaxLength(10)
+            .HasMaxLength(16)
             .HasConversion<UppercaseEnumConverter<SessionCloseReason>>();
 
         builder

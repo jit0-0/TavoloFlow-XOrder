@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadingState } from "@/components/loading-state";
@@ -6,6 +7,8 @@ import { Notice } from "@/components/notice";
 import { OpenedAt, OrderTime } from "@/components/order-time";
 import { RefreshButton } from "@/components/refresh-button";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { accountMessages } from "@/features/accounts/messages";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { BillOrder } from "@/features/billing/BillViews";
 import { DeliveryFeeDialog, type FeeEdit } from "@/features/billing/DeliveryFeeDialog";
@@ -15,7 +18,7 @@ import {
   billAmounts,
   canEditDeliveryFee,
   confirmationChanged,
-  onlineClosureKind,
+  type Confirmation,
   type BillSummary,
 } from "@/features/billing/state";
 import { useBill } from "@/features/billing/useBill";
@@ -27,7 +30,7 @@ import { formatCents, formatMoney, RESTAURANT_TIME_ZONE } from "@/lib/format";
 import { displayName } from "@/lib/language";
 import { optionSummary } from "@/lib/options";
 import { formatPhone } from "@/lib/phone";
-import { staffTime } from "@/lib/staff-time";
+import { ClosureDialog } from "@/features/billing/ClosureDialog";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { ContactActions, DeliveryAddress } from "./DeliveryAddress";
 import { onlineOrdersMessages } from "./messages";
@@ -38,6 +41,22 @@ import type { useOnlineOrders } from "./useOnlineOrders";
 import type { OrderActions } from "./useOrderActions";
 import { workspaceMessages } from "./workspace-messages";
 import { totalAfterCancellation } from "./workspace";
+
+export function ClosedOrderNotice({ id }: { id: string }) {
+  const language = useStaffLanguage();
+  return (
+    <Notice tone="warning">
+      {workspaceMessages[language].gone}
+      <Link
+        className={buttonVariants({ variant: "outline", className: "mt-2 w-full" })}
+        to="/staff/online"
+        search={{ tab: "history", sessionId: id }}
+      >
+        {accountMessages[language].nav.history.label}
+      </Link>
+    </Notice>
+  );
+}
 
 export function OnlineDetail({
   account,
@@ -66,6 +85,8 @@ export function OnlineDetail({
   const [more, setMore] = useState(false);
   const [edit, setEdit] = useState<FeeEdit | null>(null);
   const [cancel, setCancel] = useState<{ item: OrderLine; bill: BillSummary } | null>(null);
+  const [noShowBill, setNoShowBill] = useState<Confirmation | null>(null);
+  const [checked, setChecked] = useState(false);
   const bill = detail.head?.summary;
   const order = detail.orders[0];
   const online = bill?.online;
@@ -80,7 +101,7 @@ export function OnlineDetail({
       }}
     />
   );
-  if (detail.closed) return <Notice>{m.gone}</Notice>;
+  if (detail.closed) return <ClosedOrderNotice id={id} />;
   if (!bill || !online || !order) {
     const error = detail.query.error ?? detail.session.error;
     return error || detail.stalled ? (
@@ -92,9 +113,7 @@ export function OnlineDetail({
     );
   }
   const totals = billAmounts(bill);
-  const kind = onlineClosureKind(bill, active.awaitingPreparation);
-  const waiting = active.awaitingPreparation;
-  const canCancel = canCancelPickup(active, model.now);
+  const canCancel = canCancelPickup(active, model.now, true);
   const consistent =
     bill.totalAmountCents === active.totalAmountCents &&
     bill.newItemCount === active.newItemCount &&
@@ -105,8 +124,8 @@ export function OnlineDetail({
   const locked = actions.locked(id) || fees.busy;
   const disabled = locked || !fresh;
   const canEdit = canEditDeliveryFee(bill, account.role) && !!totals.feeCounted;
-  const cancelable = waiting ? [] : order.items.filter((item) => item.status === "NEW");
-  const noShow = kind === "PAID" && account.role === "OWNER";
+  const cancelable = order.items.filter((item) => item.status === "NEW");
+  const noShow = bill.totalAmountCents > 0 && account.role === "OWNER";
   const hasMore = canCancel || noShow || canEdit || cancelable.length > 0;
   const changed = (snapshot: BillSummary) =>
     confirmationChanged({ bill: snapshot, kind: "PAID" }, bill);
@@ -126,11 +145,6 @@ export function OnlineDetail({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <OrderTime ticket={online} channel={bill.channel} now={model.now} />
-          {waiting && online.kitchenStartsAt && (
-            <p className="text-sm">
-              {m.prepTime(staffTime(online.kitchenStartsAt, language, model.now))}
-            </p>
-          )}
           <OpenedAt at={bill.openedAt} now={model.now} appointment={online.requestedPickupAt} />
         </div>
         {refresh}
@@ -150,7 +164,7 @@ export function OnlineDetail({
         history={false}
         onlineDetail
         timeZone={RESTAURANT_TIME_ZONE}
-        scheduled={waiting}
+        scheduled={false}
         now={model.now}
       />
       <div className="space-y-1 border-t pt-3 text-right text-sm tabular-nums">
@@ -208,7 +222,11 @@ export function OnlineDetail({
             <Button
               variant="outline"
               disabled={disabled}
-              onClick={() => actions.confirm(id, bill, true)}
+              onClick={() => {
+                actions.clear();
+                setChecked(false);
+                setNoShowBill({ kind: "NO_SHOW", bill, fromOrders: true });
+              }}
             >
               {closureTexts(language, "NO_SHOW", bill).button}
             </Button>
@@ -260,18 +278,23 @@ export function OnlineDetail({
               <ChevronDown className={more ? "rotate-180" : ""} />
             </Button>
           )}
-          {kind && (
-            <Button
-              variant={kind === "VOIDED" ? "outline" : "success"}
-              className="min-w-0 flex-1 px-2 whitespace-normal"
-              disabled={disabled}
-              onClick={() => actions.confirm(id, bill)}
-            >
-              {kind === "VOIDED" ? closureTexts(language, kind, bill).button : m.complete}
-            </Button>
-          )}
         </div>
       </div>
+      <ClosureDialog
+        confirmation={noShowBill}
+        checked={checked}
+        setChecked={setChecked}
+        changed={!!noShowBill && changed(noShowBill.bill)}
+        locked={locked}
+        fresh={fresh}
+        stalled={stale}
+        busy={actions.closure.busy.includes(id)}
+        dismiss={() => setNoShowBill(null)}
+        submit={() => {
+          if (!noShowBill || disabled || !checked || changed(noShowBill.bill)) return;
+          void actions.closure.close(noShowBill).then(() => setNoShowBill(null));
+        }}
+      />
       <DeliveryFeeDialog
         edit={edit}
         setEdit={setEdit}
@@ -314,6 +337,7 @@ export function OnlineDetail({
             <p className="font-semibold">
               {b.online.billTotal} · {money(cancel.bill.totalAmountCents)} → {money(after)}
             </p>
+            {after === 0 && <p className="font-semibold">{m.voidLast}</p>}
             {paid !== null && <p>{b.online.refundOnClose(money(paid - after))}</p>}
             {cancelChanged && <Notice tone="error">{b.changed}</Notice>}
           </div>

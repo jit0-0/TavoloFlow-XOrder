@@ -302,7 +302,7 @@ Quando hai finito, torna al tuo computer con `exit`.
 
 Ricarica l’app su ogni dispositivo dello staff prima di riattivare la consegna (vedi [Le pagine già aperte](#le-pagine-già-aperte)). Per verificare la consegna, apri una nuova pagina cliente. Controlla login, una lettura (Ordini, Cucina o Conto) e cambio di pagina nella PWA. Sui dispositivi con notifiche attivate aspetta la conferma «attive» e ripeti una prova a schermo bloccato. Se una scrittura mostra un esito da verificare, segui l’interfaccia. Per un ordine dall’esito sconosciuto, controlla la richiesta originale prima di inviarne una nuova.
 
-Nei ristoranti con i soli ordini online ricarica anche le app installate prima di accettare il primo ordine. Per il ritiro immediato la vecchia pagina propone ancora 10 e 20 minuti, che il server rifiuta. Ora si scelgono da 15 a 90 minuti a intervalli di 15. Per il ritiro programmato restano gli anticipi compatibili tra 10, 20, 30 e 45 minuti. Avvisa il personale che anche lo staff può confermare la consegna e l'eventuale incasso in Ordini.
+Ricarica le app dello staff prima di prendere ordini. La migrazione `AutomaticOnlineClosure` elimina l'inizio della preparazione dalle prenotazioni aperte nei locali con i soli ordini online. All'avvio il server chiude anche gli ordini già scaduti e conserva gli orari dei ritiri futuri. Se ci sono piatti annullati in ordini prepagati, la chiusura può avviare rimborsi. Anche lo staff vede tutto lo storico del locale in ogni modalità. Dopo la migrazione evita il ripristino del solo codice precedente, che non riconosce `AUTO_CLOSED`. Prima di un ripristino verifica gli addebiti e i rimborsi già eseguiti.
 
 ## Se qualcosa va storto
 

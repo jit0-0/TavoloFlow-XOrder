@@ -66,7 +66,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         );
         Assert.Null(second.NextCursor);
         await using var db = database.CreateContext();
-        await new KitchenService(db, host.Clock).CancelAsync(
+        await new KitchenService(db, host.Clock, new()).CancelAsync(
             s.RestaurantId,
             a.Id,
             a.Items.Single().Id,
@@ -142,7 +142,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
             "ORDERS_PENDING"
         );
         await using var db = database.CreateContext();
-        var kitchen = new KitchenService(db, host.Clock);
+        var kitchen = new KitchenService(db, host.Clock, new());
         await kitchen.ReadyAsync(s.RestaurantId, a.Id, a.Items.Single().Id, default);
         await kitchen.CancelAsync(s.RestaurantId, b.Id, b.Items.Single().Id, default);
         await db
@@ -199,7 +199,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
                 )
             ).Code
         );
-        var history = (await owner.GetFromJsonAsync<BillPage>($"/api/owner/history/{s.Id}"))!;
+        var history = (await owner.GetFromJsonAsync<BillPage>($"/api/staff/history/{s.Id}"))!;
         Assert.Equal(saved, history.Summary);
         Assert.Equal(2, history.Orders.Length);
         await AssertErrorAsync(
@@ -228,7 +228,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         );
         var order = await Create(host, s);
         await using var db = database.CreateContext();
-        await new KitchenService(db, host.Clock).CancelAsync(
+        await new KitchenService(db, host.Clock, new()).CancelAsync(
             s.RestaurantId,
             order.Id,
             order.Items.Single().Id,
@@ -280,7 +280,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
             ).StatusCode
         );
         var historical = (
-            await emptyOwner.GetFromJsonAsync<BillPage>($"/api/owner/history/{empty.Id}")
+            await emptyOwner.GetFromJsonAsync<BillPage>($"/api/staff/history/{empty.Id}")
         )!;
         Assert.Equal("EMPTY", historical.Summary.CloseReason);
         Assert.Empty(historical.Orders);
@@ -297,25 +297,25 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         using var owner = await Login(host, s.Owner);
         using var foreign = await Login(host, other.Owner);
         foreach (
-            var path in new[] { Bill(s.Id), "/api/owner/history", $"/api/owner/history/{s.Id}" }
+            var path in new[] { Bill(s.Id), "/api/staff/history", $"/api/staff/history/{s.Id}" }
         )
             await AssertErrorAsync(
                 await anonymous.GetAsync(path),
                 HttpStatusCode.Unauthorized,
                 "UNAUTHENTICATED"
             );
-        foreach (var path in new[] { "/api/owner/history", $"/api/owner/history/{s.Id}" })
-            await AssertErrorAsync(
-                await staff.GetAsync(path),
-                HttpStatusCode.Forbidden,
-                "FORBIDDEN"
-            );
+        Assert.Equal(HttpStatusCode.OK, (await staff.GetAsync("/api/staff/history")).StatusCode);
+        await AssertErrorAsync(
+            await staff.GetAsync($"/api/staff/history/{other.Id}"),
+            HttpStatusCode.NotFound,
+            "SESSION_NOT_FOUND"
+        );
         await AssertErrorAsync(
             await PostAsync(staff, Checkout(s.Id), new CheckoutInput(1, 0)),
             HttpStatusCode.Forbidden,
             "FORBIDDEN"
         );
-        foreach (var path in new[] { Bill(s.Id), $"/api/owner/history/{s.Id}" })
+        foreach (var path in new[] { Bill(s.Id), $"/api/staff/history/{s.Id}" })
             await AssertErrorAsync(
                 await foreign.GetAsync(path),
                 HttpStatusCode.NotFound,
@@ -366,7 +366,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
             .RestaurantUsers.Where(u => u.Id == s.Owner.Id)
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.MustChangePassword, true));
         await AssertErrorAsync(
-            await owner.GetAsync("/api/owner/history"),
+            await owner.GetAsync("/api/staff/history"),
             HttpStatusCode.Forbidden,
             "PASSWORD_CHANGE_REQUIRED"
         );
@@ -399,7 +399,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
             ).StatusCode
         );
         await using var db = database.CreateContext();
-        await new KitchenService(db, host.Clock).ReadyAsync(
+        await new KitchenService(db, host.Clock, new()).ReadyAsync(
             s.RestaurantId,
             order.Id,
             order.Items.Single().Id,
@@ -561,7 +561,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         var a = await Create(host, s);
         var b = await Create(host, s);
         await using var db = database.CreateContext();
-        var kitchen = new KitchenService(db, host.Clock);
+        var kitchen = new KitchenService(db, host.Clock, new());
         await kitchen.ReadyAsync(s.RestaurantId, a.Id, a.Items.Single().Id, default);
         await kitchen.ReadyAsync(s.RestaurantId, b.Id, b.Items.Single().Id, default);
         var queries = new BillQueries(db, host.Clock);
@@ -647,7 +647,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         if (operation == "order")
         {
             await using var setup = database.CreateContext();
-            await new KitchenService(setup, host.Clock).ReadyAsync(
+            await new KitchenService(setup, host.Clock, new()).ReadyAsync(
                 s.RestaurantId,
                 order.Id,
                 order.Items.Single().Id,
@@ -668,13 +668,13 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
                     s.Input(),
                     default
                 ),
-                "cancel" => new KitchenService(writer, host.Clock).CancelAsync(
+                "cancel" => new KitchenService(writer, host.Clock, new()).CancelAsync(
                     s.RestaurantId,
                     order.Id,
                     order.Items.Single().Id,
                     default
                 ),
-                _ => new KitchenService(writer, host.Clock).ReadyAsync(
+                _ => new KitchenService(writer, host.Clock, new()).ReadyAsync(
                     s.RestaurantId,
                     order.Id,
                     order.Items.Single().Id,
@@ -733,7 +733,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         var s = await Seed(host);
         var order = await Create(host, s);
         await using var db = database.CreateContext();
-        await new KitchenService(db, host.Clock).ReadyAsync(
+        await new KitchenService(db, host.Clock, new()).ReadyAsync(
             s.RestaurantId,
             order.Id,
             order.Items.Single().Id,
@@ -762,7 +762,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         var s = await Seed(host);
         var order = await Create(host, s);
         await using var setup = database.CreateContext();
-        var kitchen = new KitchenService(setup, host.Clock);
+        var kitchen = new KitchenService(setup, host.Clock, new());
         if (voided)
             await kitchen.CancelAsync(s.RestaurantId, order.Id, order.Items.Single().Id, default);
         else
@@ -791,7 +791,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         var order = await Create(host, s);
         host.Clock.Advance(TimeSpan.FromMinutes(5));
         await using var db = database.CreateContext();
-        var ready = await new KitchenService(db, host.Clock).ReadyAsync(
+        var ready = await new KitchenService(db, host.Clock, new()).ReadyAsync(
             s.RestaurantId,
             order.Id,
             order.Items.Single().Id,
@@ -821,7 +821,7 @@ public sealed class BillingTests(PostgreSqlFixture database) : IClassFixture<Pos
         var other = await Seed(host);
         var foreignOrder = await Create(host, other);
         await using var db = database.CreateContext();
-        var kitchen = new KitchenService(db, host.Clock);
+        var kitchen = new KitchenService(db, host.Clock, new());
         host.Clock.Advance(TimeSpan.FromMinutes(5));
         var ready = await kitchen.ReadyAsync(s.RestaurantId, a.Id, a.Items.Single().Id, default);
         await kitchen.ReadyAsync(s.RestaurantId, b.Id, b.Items.Single().Id, default);

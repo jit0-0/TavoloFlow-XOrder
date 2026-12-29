@@ -518,7 +518,7 @@ public sealed class OnlineCouponTests(PostgreSqlFixture database) : IClassFixtur
             ).StatusCode
         );
         var closed = (
-            await owner.GetFromJsonAsync<BillPage>($"/api/owner/history/{accepted.SessionId}")
+            await owner.GetFromJsonAsync<BillPage>($"/api/staff/history/{accepted.SessionId}")
         )!.Summary;
         Assert.Equal(
             ("PAID", 1700L, 299L),

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using TavoloFlow.Api.Billing;
 using TavoloFlow.Api.Entities;
 using TavoloFlow.Api.Online;
@@ -516,7 +517,7 @@ public sealed class StripeSettlementTests(PostgreSqlFixture database)
                 refund,
                 (await db.DiningSessions.SingleAsync(s => s.Id == sessionId)).RefundDueCents
             );
-        var history = $"/api/owner/history/{sessionId}";
+        var history = $"/api/staff/history/{sessionId}";
         Assert.Equal(
             new OnlineBillPaymentResponse(Held, refund),
             (await owner.GetFromJsonAsync<BillPage>(history))!.Summary.Online!.Payment
@@ -551,6 +552,86 @@ public sealed class StripeSettlementTests(PostgreSqlFixture database)
                 Refunded: true
             ),
             status
+        );
+    }
+
+    [Fact]
+    public async Task ScheduledOnlineOnly_CapturesWithoutLeadAndSettlesPartialRefundOnce()
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await SeedShopAsync(database);
+        await ConnectAsync(database, host, shop.RestaurantId, PaymentMode.Either);
+        await using (var db = database.CreateContext())
+            await db
+                .Restaurants.Where(r => r.Id == shop.RestaurantId)
+                .ExecuteUpdateAsync(u =>
+                    u.SetProperty(r => r.PickupMinNoticeMinutes, 30)
+                        .SetProperty(r => r.DineInEnabled, false)
+                );
+        using var staff = await LoginAsync(host, shop.Staff);
+        var pickup = host.Clock.GetUtcNow().UtcDateTime.AddHours(1);
+        var paid = await PaidAsync(
+            database,
+            host,
+            shop,
+            id =>
+                Body(
+                    id,
+                    shop,
+                    requestedPickupAt: pickup,
+                    items:
+                    [
+                        new OrderLineInput(shop.Dish.Id, 1, shop.Dish.PriceCents, null, []),
+                        new OrderLineInput(
+                            shop.Dish.Id,
+                            1,
+                            shop.Dish.PriceCents,
+                            "senza cipolla",
+                            []
+                        ),
+                    ]
+                )
+        );
+        var path = $"/api/staff/online/requests/{paid.Request.Id}/accept";
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await PostAsync(staff, path, new { estimatedMinutes = 20 })).StatusCode
+        );
+        Assert.Empty(host.StripeService.Captures);
+        var response = await PostAsync(staff, path, new { });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(host.StripeService.Captures);
+        var active = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
+        Assert.Equal(pickup, active.EstimatedAt);
+        var line = (await LinesAsync(staff, active.SessionId)).First();
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await PostAsync(staff, ItemPath(line, "cancel"), new { })).StatusCode
+        );
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await using var scope = host.Services.CreateAsyncScope();
+        var worker = scope.ServiceProvider.GetRequiredService<OnlineAutoClosure>();
+        await worker.RunOnceAsync(default);
+        var closing = await StatusAsync(paid.Customer, paid.Submitted.StatusToken);
+        Assert.Equal("AUTO_CLOSED", closing.CloseReason);
+        Assert.Equal(1200, closing.Payment!.RefundCents);
+        Assert.False(closing.Payment.Refunded);
+        await host.SettleAsync();
+        await worker.RunOnceAsync(default);
+        await host.SettleAsync();
+        Assert.Equal([(paid.Request.PaymentIntentId!, 1200L)], host.StripeService.Refunds);
+        Assert.True(
+            (await StatusAsync(paid.Customer, paid.Submitted.StatusToken)).Payment!.Refunded
+        );
+        host.Clock.Advance(TimeSpan.FromHours(24));
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (
+                await paid.Customer.GetAsync(
+                    $"/api/public/online-orders/{paid.Submitted.StatusToken}"
+                )
+            ).StatusCode
         );
     }
 

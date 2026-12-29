@@ -3,6 +3,7 @@ import type { OnlineTicket, SessionNaming } from "../../lib/session-label.ts";
 import type { CouponDiscount } from "../online-order/api.ts";
 
 export type CloseKind = "PAID" | "EMPTY" | "VOIDED" | "NO_SHOW";
+export type CloseReason = CloseKind | "AUTO_CLOSED";
 // TableId and tableLabel belong to dine-in; online carries the accepted order's ticket and phone.
 export type BillSummary = SessionNaming & {
   sessionId: string;
@@ -28,7 +29,7 @@ export type BillSummary = SessionNaming & {
   status: "ACTIVE" | "CLOSED";
   openedAt: string;
   closedAt: string | null;
-  closeReason: CloseKind | null;
+  closeReason: CloseReason | null;
   // Delivery only; the total includes it while any dish is not cancelled.
   deliveryFeeCents: number | null;
   billVersion: number;
@@ -38,31 +39,13 @@ export type BillSummary = SessionNaming & {
   cancelledItemCount: number;
   totalAmountCents: number;
 };
-export type Confirmation = { kind: CloseKind; bill: BillSummary; onlineCompletion?: boolean };
-
-// Only the dedicated online path may finish outstanding dishes at handover.
-export function onlineClosureKind(bill: BillSummary, awaitingPreparation: boolean) {
-  if (
-    !bill.online ||
-    bill.channel === "DINE_IN" ||
-    bill.status !== "ACTIVE" ||
-    bill.orderCount !== 1 ||
-    awaitingPreparation
-  )
-    return null;
-  if (bill.totalAmountCents > 0) return "PAID";
-  return closureKind(bill, "STAFF") === "VOIDED" ? "VOIDED" : null;
-}
-
-export const requiresCheck = (confirmation: Confirmation) =>
-  !confirmation.onlineCompletion ||
-  confirmation.kind !== "PAID" ||
-  !!refundOnClose(confirmation.bill);
+export type Confirmation = { kind: CloseKind; bill: BillSummary; fromOrders?: boolean };
 
 export type PendingClosure = { sessionId: string; kind: CloseKind };
 export const closureKey = (restaurantId: string, userId: string) =>
   `tavoloflow:billing:${restaurantId}:${userId}`;
 export const closeBadges = {
+  AUTO_CLOSED: "outline",
   PAID: "success",
   EMPTY: "outline",
   VOIDED: "outline",
@@ -91,7 +74,8 @@ export function awaitingKitchen(bill: BillSummary, now: number) {
     bill.status === "ACTIVE" &&
     bill.newItemCount > 0 &&
     !!ticket?.requestedPickupAt &&
-    !(ticket.kitchenStartsAt && Date.parse(ticket.kitchenStartsAt) <= now)
+    !!ticket.kitchenStartsAt &&
+    Date.parse(ticket.kitchenStartsAt) > now
   );
 }
 
@@ -231,7 +215,8 @@ export function prepaidLedger(bill: BillSummary) {
 export function closedAmountKind(
   bill: Pick<BillSummary, "closeReason" | "online">,
 ): "received" | "notReceived" | "bill" {
-  if (bill.closeReason === "PAID") return "received";
+  if (bill.closeReason === "PAID" || (bill.closeReason === "AUTO_CLOSED" && bill.online?.payment))
+    return "received";
   if (bill.closeReason === "NO_SHOW") return bill.online?.payment ? "received" : "notReceived";
   return "bill";
 }
@@ -296,9 +281,7 @@ export function readClosures(raw: string | null): PendingClosure[] {
 export function closureRequest(confirmation: Confirmation) {
   const { bill, kind } = confirmation;
   const path = {
-    PAID: confirmation.onlineCompletion
-      ? `/api/staff/online/sessions/${bill.sessionId}/complete`
-      : `/api/owner/sessions/${bill.sessionId}/checkout`,
+    PAID: `/api/owner/sessions/${bill.sessionId}/checkout`,
     NO_SHOW: `/api/owner/sessions/${bill.sessionId}/close-no-show`,
     EMPTY: `/api/staff/sessions/${bill.sessionId}/close-empty`,
     VOIDED: `/api/staff/sessions/${bill.sessionId}/close-void`,
@@ -326,7 +309,7 @@ export type HistoryFilters = {
   fromDate?: string;
   toDate?: string;
   tableLabel?: string;
-  closeReason?: CloseKind;
+  closeReason?: CloseReason;
 };
 type BillingSearch = { sessionId?: string };
 export type HistorySearch = BillingSearch & HistoryFilters;
@@ -376,6 +359,9 @@ export function historySearch(search: Record<string, unknown>): HistorySearch {
       typeof search.tableLabel === "string"
         ? search.tableLabel.trim().slice(0, 50) || undefined
         : undefined,
-    closeReason: isCloseKind(search.closeReason) ? search.closeReason : undefined,
+    closeReason:
+      search.closeReason === "AUTO_CLOSED" || isCloseKind(search.closeReason)
+        ? search.closeReason
+        : undefined,
   };
 }

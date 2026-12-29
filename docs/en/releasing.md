@@ -302,7 +302,7 @@ When you are done, go back to your computer with `exit`.
 
 Reload the app on every staff device before turning delivery back on (see [Pages already open](#pages-already-open)). Open a fresh customer page to verify delivery. Check sign-in, a read (Orders, Kitchen or Bill), and PWA navigation. On devices with notifications enabled, wait for "on" and repeat a lock-screen test. If a write shows an outcome to verify, follow the interface. If an order’s outcome is unknown, look up the original request before submitting a new one.
 
-In online-only restaurants reload installed staff apps before accepting the first order. The old page still offers 10 and 20 minutes for immediate pickup, which the server rejects. Estimates now run from 15 to 90 minutes in 15-minute steps. Scheduled pickups keep the feasible preparation leads of 10, 20, 30 or 45 minutes. Tell staff they too can confirm handover and any offline payment in Orders.
+Reload installed staff apps before taking orders. The `AutomaticOnlineClosure` migration clears kitchen starts on open online-only bookings. Startup closes overdue orders and preserves future pickup times. Prepaid orders with cancelled items can trigger refunds. Staff gain full read access to their restaurant’s history in every mode. Avoid rolling back just the application after migration. Older versions cannot read `AUTO_CLOSED`. Reconcile any captures and refunds before restoring data.
 
 ## When something goes wrong
 

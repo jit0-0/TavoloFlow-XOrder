@@ -8,6 +8,7 @@ public sealed class ApiEnumTests
     [Theory]
     [InlineData(SessionChannel.DineIn, "DINE_IN")]
     [InlineData(SessionChannel.Pickup, "PICKUP")]
+    [InlineData(SessionCloseReason.AutoClosed, "AUTO_CLOSED")]
     [InlineData(SessionCloseReason.NoShow, "NO_SHOW")]
     [InlineData(OnlineRejectReason.OutOfRange, "OUT_OF_RANGE")]
     [InlineData(OnlineRejectReason.BelowMinOrder, "BELOW_MIN_ORDER")]

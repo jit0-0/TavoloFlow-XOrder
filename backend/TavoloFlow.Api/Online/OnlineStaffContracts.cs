@@ -6,14 +6,15 @@ using TavoloFlow.Api.Entities;
 
 namespace TavoloFlow.Api.Online;
 
-// EstimatedMinutes is one of the fixed choices for the request's fulfillment (mixed pickup and reservation
-// preparation: 10/20/30/45, delivery and immediate online-only pickup: 15/30/45/60/75/90).
+// Online-only scheduled pickup omits EstimatedMinutes. With dine-in, pickup estimates and
+// reservation preparation leads use 10/20/30/45. Delivery and online-only immediate pickup
+// use 15/30/45/60/75/90.
 // For manual delivery, send the current band's upper distance and the fee shown to staff.
 // Legacy clients can send just the fee when there are no free-delivery thresholds.
 // Pickup and already quoted deliveries take neither field.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OnlineAcceptInput(
-    [Required] int? EstimatedMinutes,
+    int? EstimatedMinutes = null,
     long? DeliveryFeeCents = null,
     int? DeliveryTierMaxMeters = null
 );

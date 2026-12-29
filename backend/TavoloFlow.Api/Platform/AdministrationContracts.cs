@@ -197,11 +197,7 @@ public static class AdministrationErrors
         );
 
     public static ApiException ServiceHasOpenWork() =>
-        new(
-            409,
-            "SERVICE_HAS_OPEN_WORK",
-            "The service being turned off still has open work. Finish it first."
-        );
+        new(409, "SERVICE_HAS_OPEN_WORK", "Finish open work before changing services.");
 
     public static ApiException SlugConflict() =>
         new(409, "SLUG_CONFLICT", "Another restaurant already uses this link.");

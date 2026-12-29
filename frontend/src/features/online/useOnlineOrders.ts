@@ -63,10 +63,10 @@ export function useOnlineOrders(
     refetchInterval: view.active ? 10_000 : false,
     refetchIntervalInBackground: false,
   } as const;
-  // In online-only stores the layout owns both timers, including outside this page.
+  // The layout polls pending requests across pages.
   const shared = onlineOnly(account) ? { ...polling, refetchInterval: false as const } : polling;
   const pending = useQuery({ ...onlinePendingQuery(account), ...shared });
-  const active = useQuery({ ...onlineActiveQuery(account), ...shared });
+  const active = useQuery({ ...onlineActiveQuery(account), ...polling });
   // Read only, so freshness never gates anything: it only follows the lists above.
   const notAccepted = useQuery({ ...onlineNotAcceptedQuery(account), ...polling });
   const sync = onlineSync(
@@ -81,6 +81,17 @@ export function useOnlineOrders(
   const fresh = sync.pending.fresh;
   const activeFresh = sync.active.fresh;
   const now = restaurantNow(pending.data, view.now);
+  // A server-side closure can arrive while the history tab is open.
+  const previous = useRef(active.data);
+  useEffect(() => {
+    const current = active.data;
+    if (!current || !onlineOnly(account)) return;
+    const ids = new Set(current.items.map((row) => row.sessionId));
+    if (previous.current?.items.some((row) => !ids.has(row.sessionId)))
+      invalidateStoreViews(client, account, ["history"]);
+    previous.current = current;
+  }, [account, active.data, client]);
+
   // Reread once when a reservation reaches its start between polls. The server confirms release.
   const due =
     !onlineOnly(account) &&
@@ -140,6 +151,7 @@ export function useOnlineOrders(
         "kitchen-count",
         "pass",
         "billing",
+        "history",
       ]),
     [client, account],
   );
@@ -263,7 +275,7 @@ export function useOnlineOrders(
     refresh,
     accept: (
       request: OnlinePendingRequest,
-      minutes: number,
+      minutes: number | undefined,
       fee: number | null,
       maxMeters: number | null,
     ) =>
@@ -302,7 +314,8 @@ export function useOnlineOrders(
             activeFresh &&
             !active.isFetching &&
             active.data?.items.some(
-              (order) => order.sessionId === sessionId && canCancelPickup(order, now),
+              (order) =>
+                order.sessionId === sessionId && canCancelPickup(order, now, onlineOnly(account)),
             ) === true,
           inlineCancellation: true,
         },

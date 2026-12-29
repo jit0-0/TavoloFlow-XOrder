@@ -204,7 +204,7 @@ export const onlineNotAcceptedQuery = (account: AccountScope) =>
 // Manual delivery sends the chosen band and its final fee; pickup and quoted deliveries send null.
 export const acceptOnlineRequest = (
   id: string,
-  estimatedMinutes: number,
+  estimatedMinutes: number | undefined,
   deliveryFeeCents: number | null,
   deliveryTierMaxMeters: number | null,
   signal: AbortSignal,

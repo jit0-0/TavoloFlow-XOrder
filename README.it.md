@@ -45,8 +45,8 @@ ristorante stesso. L'app non sostituisce il registratore di cassa.
   con un avviso sonoro e le categorie filtrate per schermo) e, con l'ordinazione al tavolo, segna i
   piatti serviti dal Pass, dove un ordine online si consegna intero con un tocco. Accetta
   o rifiuta gli ordini online; quelli già pagati online portano l'etichetta «Pagato» e vengono
-  addebitati quando li accetta. Per gli ordini da preparare subito sceglie il tempo previsto e per un
-  ritiro programmato quando iniziare a prepararlo. Per le consegne senza preventivo sceglie anche
+  addebitati quando li accetta. Per gli ordini da preparare subito sceglie il tempo previsto. Solo con il QR al tavolo
+  sceglie quando iniziare a preparare un ritiro programmato. Può consultare lo storico in ogni locale. Per le consegne senza preventivo sceglie anche
   la fascia. Finché ci sono ordini da accettare un banner suona in ogni pagina dello staff,
   e i dispositivi che le attivano ricevono anche le notifiche a schermo bloccato.
 - **Il titolare** gestisce il menu, con opzioni condivise come formato, zucchero, topping o
@@ -56,8 +56,8 @@ ristorante stesso. L'app non sostituisce il registratore di cassa.
   per il ritiro programmato e regole di consegna. Ogni fascia di distanza può avere un proprio ordine
   minimo e una soglia per la consegna gratuita, calcolati sui piatti dopo lo sconto. Il titolare
   crea i codici sconto, corregge il costo di
-  consegna e chiude gli ordini ritirati o consegnati; se c'è qualcosa da rimborsare, il
-  rimborso parte da solo. Nella Home vede gli avvisi di abbonamento del
+  consegna e, nei locali con il QR al tavolo, chiude gli ordini ritirati o consegnati.
+  Gli eventuali rimborsi partono in automatico. Nella Home vede gli avvisi di abbonamento del
   proprio ristorante e può confermarne la lettura.
 - **L'amministratore della piattaforma** crea i ristoranti e i loro account, sceglie il tema di colori,
   le festività che decorano il menu dei clienti e la lingua predefinita del menu di ogni ristorante,
@@ -97,11 +97,12 @@ ritiro e consegna, e la pagina dello stato dell'ordine.
 
 ![Ordini online, Pass, Conto e modifica di un piatto su un tablet](docs/images/staff-it.webp)
 
-**Nei locali con soli ordini online** l’app si apre su Ordini. Staff e titolare possono accettare
-un ordine, controllarne i dettagli e confermare la consegna e l’eventuale incasso dalla stessa
-schermata. All’ora prevista l’ordine passa in «Da chiudere» e rimane aperto fino alla conferma.
+**Nei locali con soli ordini online** l’app si apre su Ordini. Per i ritiri programmati basta
+accettare l’orario scelto dal cliente. Gli ordini si chiudono automaticamente all’ora di ritiro
+o consegna prevista. Staff e titolare possono consultare lo storico da Ordini e da Gestione.
+L’incasso sul posto resta a carico del locale.
 
-![Richiesta di ritiro e scelta dell’orario per un locale con soli ordini online](docs/images/online-only-it.png)
+![Accettazione di un ritiro programmato in un locale con soli ordini online](docs/images/online-only-it.png)
 
 **Temi**: cinque palette di colori, scelte per ogni ristorante dall'amministratore della piattaforma.
 

@@ -318,7 +318,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var c = await CreateAsync(host, s);
         await using var db = database.CreateContext();
-        var service = new KitchenService(db, host.Clock);
+        var service = new KitchenService(db, host.Clock, new());
         await service.ReadyAsync(s.RestaurantId, b.Id, b.Items.Single().Id, default);
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         await service.ReadyAsync(s.RestaurantId, a.Id, a.Items.Single().Id, default);
@@ -386,7 +386,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         await db
             .RestaurantTables.Where(x => x.Id == s.Table.Id)
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.IsEnabled, false));
-        var service = new KitchenService(db, host.Clock);
+        var service = new KitchenService(db, host.Clock, new());
         Assert.Equal(
             2,
             (await service.ListAsync(s.RestaurantId, "NEW", null, 50, default)).TotalCount
@@ -431,7 +431,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         async Task<Exception?> Attempt(bool cancel)
         {
             await using var db = database.CreateContext();
-            var service = new KitchenService(db, host.Clock);
+            var service = new KitchenService(db, host.Clock, new());
             return await Record.ExceptionAsync(async () =>
             {
                 if (cancel)
@@ -471,7 +471,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         async Task Cancel(OrderResponse order)
         {
             await using var db = database.CreateContext();
-            await new KitchenService(db, host.Clock).CancelAsync(
+            await new KitchenService(db, host.Clock, new()).CancelAsync(
                 s.RestaurantId,
                 order.Id,
                 order.Items.Single().Id,
@@ -499,7 +499,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         var order = await CreateAsync(host, s);
         await using var db = Intercepted(new FailVersion());
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new KitchenService(db, host.Clock).CancelAsync(
+            new KitchenService(db, host.Clock, new()).CancelAsync(
                 s.RestaurantId,
                 order.Id,
                 order.Items.Single().Id,
@@ -541,7 +541,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
             await tx.CommitAsync();
         }
         Task<KitchenOrderResponse> Cancel() =>
-            new KitchenService(cancelDb, host.Clock).CancelAsync(
+            new KitchenService(cancelDb, host.Clock, new()).CancelAsync(
                 s.RestaurantId,
                 order.Id,
                 order.Items.Single().Id,
@@ -590,7 +590,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         async Task Cancel(Guid itemId)
         {
             await using var db = database.CreateContext();
-            await new KitchenService(db, host.Clock).CancelAsync(
+            await new KitchenService(db, host.Clock, new()).CancelAsync(
                 s.RestaurantId,
                 order.Id,
                 itemId,
@@ -599,7 +599,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         }
         await Task.WhenAll(order.Items.Select(i => Cancel(i.Id)));
         await using var check = database.CreateContext();
-        var result = await new KitchenService(check, host.Clock).ReadAsync(
+        var result = await new KitchenService(check, host.Clock, new()).ReadAsync(
             s.RestaurantId,
             order.Id,
             default
@@ -646,7 +646,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
             }
         );
         await using var db = database.CreateContext();
-        var kitchen = new KitchenService(db, host.Clock);
+        var kitchen = new KitchenService(db, host.Clock, new());
         host.Clock.Advance(TimeSpan.FromMinutes(5));
         var first = await kitchen.ReadyAsync(s.RestaurantId, order.Id, order.Items[0].Id, default);
         var billing = new BillingService(db, host.Clock, new SettlementSignal());
@@ -686,7 +686,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
             Items = [new(s.Item.Id, 1, price, "A", []), new(s.Item.Id, 1, price, "B", [])],
         };
         var order = await CreateAsync(host, s, input);
-        await new KitchenService(db, host.Clock).CancelAsync(
+        await new KitchenService(db, host.Clock, new()).CancelAsync(
             s.RestaurantId,
             order.Id,
             order.Items[0].Id,
@@ -739,7 +739,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         Assert.Equal(0, empty.TotalCount);
         Assert.Null(empty.LatestReadyAt);
         await using (var db = database.CreateContext())
-            await new KitchenService(db, host.Clock).ReadyAsync(
+            await new KitchenService(db, host.Clock, new()).ReadyAsync(
                 s.RestaurantId,
                 order.Id,
                 first.Id,
@@ -750,7 +750,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         Assert.Equal("NEW", cooking.Items.Single().OrderStatus);
         await using (var db = database.CreateContext())
         {
-            var service = new KitchenService(db, host.Clock);
+            var service = new KitchenService(db, host.Clock, new());
             host.Clock.Advance(TimeSpan.FromSeconds(1));
             await service.ReadyAsync(s.RestaurantId, order.Id, second.Id, default);
             await service.CancelAsync(s.RestaurantId, order.Id, third.Id, default);
@@ -839,7 +839,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         var a = await CreateAsync(host, s);
         var b = await CreateAsync(host, s);
         await using var db = database.CreateContext();
-        var service = new KitchenService(db, host.Clock);
+        var service = new KitchenService(db, host.Clock, new());
         await service.ReadyAsync(s.RestaurantId, a.Id, a.Items.Single().Id, default);
         await service.ReadyAsync(s.RestaurantId, b.Id, b.Items.Single().Id, default);
         using var anonymous = host.Browser();
@@ -945,7 +945,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         var s = await SeedAsync(host);
         var order = await CreateAsync(host, s);
         await using (var db = database.CreateContext())
-            await new KitchenService(db, host.Clock).ReadyAsync(
+            await new KitchenService(db, host.Clock, new()).ReadyAsync(
                 s.RestaurantId,
                 order.Id,
                 order.Items.Single().Id,
@@ -955,7 +955,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         {
             await using var db = database.CreateContext();
             return await Record.ExceptionAsync(() =>
-                new KitchenService(db, host.Clock).ServedAsync(
+                new KitchenService(db, host.Clock, new()).ServedAsync(
                     s.RestaurantId,
                     order.Id,
                     order.Items.Single().Id,
@@ -991,14 +991,14 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         await using var db = database.CreateContext();
         db.AddRange(request, session);
         await db.SaveChangesAsync();
-        var kitchen = new KitchenService(db, host.Clock);
+        var kitchen = new KitchenService(db, host.Clock, new());
         foreach (var item in order.Items)
             await kitchen.ReadyAsync(shop.RestaurantId, order.Id, item.Id, default);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await using (var failing = Intercepted(new FailHandover()))
         {
             var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new KitchenService(failing, host.Clock).HandOverAsync(
+                new KitchenService(failing, host.Clock, new()).HandOverAsync(
                     shop.RestaurantId,
                     session.Id,
                     default

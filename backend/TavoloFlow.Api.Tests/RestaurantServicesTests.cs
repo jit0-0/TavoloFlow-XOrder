@@ -358,12 +358,14 @@ public sealed class RestaurantServicesTests(PostgreSqlFixture database)
             HttpStatusCode.Conflict,
             "SERVICE_HAS_OPEN_WORK"
         );
+        // A pending request can follow either mode. Acceptance freezes the workflow until closure.
+        await Summary(await Set(false, true));
+        await Summary(await Set(true, true));
         // The request expires exactly ten minutes after submission and stops counting at that instant.
         host.Clock.Advance(TimeSpan.FromMinutes(10));
         await Summary(await Set(true, false));
         await Summary(await Set(true, true));
 
-        // An accepted online order stays open work for online ordering until it closes, but not for dine-in.
         await using (var db = database.CreateContext())
         {
             var accepted = OnlineTestData.Request(
@@ -382,9 +384,19 @@ public sealed class RestaurantServicesTests(PostgreSqlFixture database)
             HttpStatusCode.Conflict,
             "SERVICE_HAS_OPEN_WORK"
         );
-        Assert.Equal(
-            new RestaurantServices(false, true),
-            (await Summary(await Set(false, true))).Services
+        await AssertErrorAsync(
+            await Set(false, true),
+            HttpStatusCode.Conflict,
+            "SERVICE_HAS_OPEN_WORK"
+        );
+        await using var read = database.CreateContext();
+        await read
+            .Restaurants.Where(r => r.Id == user.RestaurantId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.DineInEnabled, false));
+        await AssertErrorAsync(
+            await Set(true, true),
+            HttpStatusCode.Conflict,
+            "SERVICE_HAS_OPEN_WORK"
         );
     }
 

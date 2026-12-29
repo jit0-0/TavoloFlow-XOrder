@@ -46,8 +46,10 @@ export function BillOrder({
   now,
   scheduled,
   onlineDetail = false,
+  automatic = false,
 }: {
   onlineDetail?: boolean;
+  automatic?: boolean;
   order: KitchenOrder;
   timeZone: string;
   history: boolean;
@@ -146,7 +148,7 @@ export function BillOrder({
                   {c.remark(item.remark)}
                 </p>
               )}
-              {history && item.readyAt && (
+              {history && !automatic && item.readyAt && (
                 <p className="text-xs text-muted-foreground">
                   {m.readyAt(formatDateTime(item.readyAt, language, timeZone))}
                 </p>
@@ -311,6 +313,10 @@ function BillTotal({
       )}
       {online && (
         <div className="space-y-2 border-t pt-2">
+          {closed && <OrderTime ticket={online} channel={bill.channel} now={now} />}
+          {bill.closeReason === "AUTO_CLOSED" && !online.payment && (
+            <p className="text-sm">{m.offlineMethod}</p>
+          )}
           {closed && online.customerName && (
             <p className="font-medium wrap-break-word">{online.customerName}</p>
           )}
@@ -383,6 +389,7 @@ export function BillDetails({
               order={order}
               timeZone={timeZone}
               history={history}
+              automatic={bill.closeReason === "AUTO_CLOSED"}
             />
           ))}
           {model.query.hasNextPage && (

@@ -109,7 +109,7 @@ export type OnlineOrder = {
   awaitingPreparation: boolean;
   pickupTimeReached: boolean;
   sessionStatus: "ACTIVE" | "CLOSED" | null;
-  closeReason: "PAID" | "VOIDED" | "NO_SHOW" | null;
+  closeReason: "AUTO_CLOSED" | "PAID" | "VOIDED" | "NO_SHOW" | null;
   items: (Names & {
     itemCode: string | null;
     unitPriceCents: number;

@@ -77,7 +77,9 @@ navigation; a platform change reaches open pages at their next identity refresh.
 
 Without QR dine-in both roles use Orders, Menu and Manage. The staff entry, Kitchen and Bill
 redirect to Orders. Manage (`/staff/manage`) hosts account, device and management controls without
-the Now tiles. History, fee corrections, no-show and owner settings retain their role checks.
+the Now tiles. OWNER and STAFF can read the entire restaurant history in all modes,
+including totals, contact details while retained and payment/refund information. Fee corrections,
+no-show and owner settings remain OWNER-only.
 With QR dine-in, Manage redirects to Home.
 
 With QR dine-in the store home page (首页) is titled with `restaurantName` and the role. Its "Now" section has one tile
@@ -254,7 +256,7 @@ keeps at least one service on (`ck_restaurant_services`) and a link whenever onl
 
 | Rule             | Contract                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Services write   | Both target values; takes restaurant UPDATE, so it waits for opening/joining/ordering SHARE locks. Turning a service on needs no check                                               |
+| Services write   | Both target values; takes restaurant UPDATE, so it waits for opening/joining/ordering SHARE locks. An ACTIVE online session blocks changes to dine-in while online stays enabled (409 `SERVICE_HAS_OPEN_WORK`), including future pickups. Undecided requests may follow the new mode                                               |
 | Open work        | Turning dine-in off while an ACTIVE dine-in session exists, or online off while a request is undecided (waiting for staff or awaiting its online payment) or an online session is ACTIVE, returns `SERVICE_HAS_OPEN_WORK` (409) |
 | Invalid services | Both off, a missing value or online without a link returns `VALIDATION_FAILED`                                                                                                       |
 | Link format      | 3–40 lowercase letters, digits and hyphens, no hyphen at either end (`InputRules.IsSlug`, `ck_restaurant_slug`); otherwise `VALIDATION_FAILED`                                       |

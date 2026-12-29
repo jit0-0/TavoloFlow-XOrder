@@ -42,8 +42,8 @@ order, into the restaurant's own Stripe account. The app does not replace a fisc
   an alert sound and per-screen category filters), and, with QR dine-in, mark dishes served on the
   Pass screen, where an online order is handed over in one tap. They
   accept or reject online orders (those already paid online carry a "Paid" badge and are charged on
-  acceptance), choosing the estimated time for immediate orders or when the
-  kitchen should start preparing a scheduled pickup. For deliveries without a quote they also choose
+  acceptance), choosing the estimated time for immediate orders. Only restaurants with
+  QR dine-in choose a preparation lead for scheduled pickups. Staff can read bill history in every mode. For deliveries without a quote they also choose
   the fee band. A banner rings on every staff page while orders wait, and devices that turn
   them on also get lock-screen notifications.
 - **Owners** manage the menu, with shared options such as drink sizes, sugar, toppings or spice
@@ -52,8 +52,8 @@ order, into the restaurant's own Stripe account. The app does not replace a fisc
   payment and browse the bill history. For online ordering they set the public phone, weekly hours,
   advance notice for scheduled pickup and delivery rules. Each distance band can have its own
   minimum order and waive its fee once the food subtotal after coupons reaches its threshold.
-  Owners create coupon codes, correct delivery fees
-  and close collected or delivered orders; anything to refund is refunded automatically. From Home, owners can read and acknowledge their restaurant's
+  Owners create coupon codes and correct delivery fees. With QR dine-in they close collected or
+  delivered orders. Any refund due is processed automatically. From Home, owners can read and acknowledge their restaurant's
   subscription notices.
 - **Platform administrators** create restaurants and their accounts, choose each restaurant's color
   theme, the holidays that decorate its customer menu and its default menu language, turn QR dine-in
@@ -92,11 +92,11 @@ delivery, and the order status page.
 
 ![Online orders, Pass, Bill and dish editing on a tablet](docs/images/staff-en.webp)
 
-**Online-only restaurants** open directly in Orders. Staff and owners can accept an order,
-check its details and confirm handover and any payment in one place. At the estimated time the
-order moves to To complete. It stays open until someone confirms the outcome.
+**Online-only restaurants** open directly in Orders. Accept scheduled pickups at the customer’s
+chosen time. Orders close automatically at the expected pickup or delivery time. Staff and owners
+can look them up in History from Orders or Manage. Offline collection is handled separately.
 
-![Pickup request and time choices in the online-only Orders tab](docs/images/online-only-en.png)
+![Accepting a scheduled pickup in the online-only Orders tab](docs/images/online-only-en.png)
 
 **Themes**: five colour presets, chosen per restaurant by the platform administrator.
 

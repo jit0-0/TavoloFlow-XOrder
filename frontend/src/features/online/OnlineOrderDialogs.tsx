@@ -93,7 +93,7 @@ export function RejectDialog({
 }
 
 // A prepaid request is charged when it is accepted, so its time opens a confirmation first.
-export type Capture = { request: OnlinePendingRequest; minutes: number; label: string };
+export type Capture = { request: OnlinePendingRequest; minutes?: number; label?: string };
 
 export function CaptureDialog({
   value,
@@ -134,7 +134,7 @@ export function CaptureDialog({
           submittedAt={value.request.submittedAt}
         />
       )}
-      {value && <p className="text-sm font-medium">{value.label}</p>}
+      {value?.label && <p className="text-sm font-medium">{value.label}</p>}
       {warning && <Notice tone="warning">{warning}</Notice>}
     </ConfirmDialog>
   );
@@ -142,7 +142,7 @@ export function CaptureDialog({
 
 export type Cancellation = { order: OnlineActiveOrder; reason: ReservationCancelReason | null };
 
-// Cancels a reservation before its preparation starts. Unlike the other two it stays open with the result
+// Cancels an eligible reservation. Unlike the other two it stays open with the result
 // when that failed or is unknown.
 export function CancelReservationDialog({
   value,
@@ -152,7 +152,6 @@ export function CancelReservationDialog({
 }: {
   value: Cancellation | null;
   onChange: (value: Cancellation | null) => void;
-  // Still awaiting preparation in the latest list.
   available: boolean;
   model: Model;
 }) {

@@ -127,17 +127,12 @@ copy the link, since nothing else tells them the result. Staff see the status `�
 on the settings page, and the pickup card says bookings arrive outside the hours too and must be
 confirmed within ten minutes of opening.
 
-Staff see the customer's requested time and the feasible choices from 10, 20, 30 and 45 minutes.
-The acceptance endpoint still takes `estimatedMinutes`. For reservations this is how far ahead of
-pickup preparation begins. Acceptance verifies that the selected start has not passed and fits in
-the same online time slot as pickup; otherwise it returns `ONLINE_PICKUP_PREP_TIME_UNAVAILABLE`.
-It creates the session and order with `estimatedAt` equal to the customer's selected time and records
-the computed kitchen start. Confirmed times are stored independently of later settings changes.
-
-An accepted reservation appears in the staff list and customer status page while it awaits
-preparation. The staff card shows when it will enter the kitchen. The status page displays the
-agreed time. With QR dine-in, it also shows when preparation is still underway after that time
-and when the remaining dishes are ready. Online-only orders keep their confirmed time until closure. Customers can copy the status link. The menu keeps a collapsed entry
+Both modes preserve the customer's requested time as `estimatedAt`. With QR dine-in, staff
+choose a feasible preparation lead of 10, 20, 30 or 45 minutes. Acceptance checks the start
+still fits the same opening slot and has not passed (`ONLINE_PICKUP_PREP_TIME_UNAVAILABLE`).
+The order waits until that kitchen start. Staff see the start, and customers can follow readiness.
+Without dine-in, staff accept the requested time directly. The order has no kitchen start, enters
+In progress immediately and keeps the scheduled pickup label. Customers can copy the status link. The menu keeps a collapsed entry
 for up to five recent reservations on that device. Each link stores only the status token, order
 number, expiry and pickup time. It does not store a payment URL. Expanding it reads and displays their statuses,
 including rejected and expired results while the link still answers. Only links confirmed as gone
@@ -145,12 +140,12 @@ are removed. The status link remains valid for 24 hours after the order ends.
 
 ![Scheduled pickup at checkout and on the confirmed order status page](../images/scheduled-pickup-en.webp)
 
-Before kitchen release, STAFF or OWNER can cancel an accepted reservation through
+Until kitchen release (mixed) or the agreed pickup time (online-only), STAFF or OWNER can cancel an accepted reservation through
 `POST /api/staff/online/sessions/{id}/cancel-reservation` with an optional `{ reason }`. It accepts
 `SOLD_OUT`, `CANNOT_PREPARE_ON_TIME` and `CUSTOMER_REQUEST`. An empty body, `{}` and a null reason
 all mean that no reason was supplied. The write cancels the lines, closes the bill as `VOIDED` at
 zero and stores the reason under the same session lock and transaction. The first successful
-cancellation fixes the reason, and a repeat returns 204. At or after preparation time, a new cancellation returns
+cancellation fixes the reason, and a repeat returns 204. Online-only orders may already have cancelled lines if all remaining lines are NEW. At or after the cutoff a new cancellation returns
 `ONLINE_RESERVATION_CHANGED` (409). If the result is uncertain or refused, the confirmation stays
 open with feedback and the staff list refreshes. Work released to the kitchen follows the standard
 kitchen and bill operations.
@@ -1117,7 +1112,9 @@ When false, the status page omits the entire progress line and uses "Accepted" w
 pickup or delivery time throughout the active order, including scheduled pickups and overdue
 orders. The menu's recent reservations use the same rule. All-cancelled, rejected, expired, payment,
 refund and closed states still take precedence where applicable. A clock or READY line never
-announces that an online-only order is ready.
+announces that an online-only order is ready. AUTO_CLOSED keeps the agreed time, accepted status,
+phone and payment information even if QR dine-in is enabled later. It ends the menu's active-order
+entry and ordinary polling. Pending refunds continue to refresh.
 
 With QR dine-in the progress line has three steps: sent, accepted and ready.
 There is no collected or delivered step: the customer meets staff at the handover, pass taps are
@@ -1137,7 +1134,7 @@ closure with a refund, or a capture whose order was never created, "will be refu
 naming the cancelled dishes' amount or the whole payment. A closure with nothing to refund keeps "Paid
 online". The status response's `payment` carries `released`, `refundCents` and `refunded` for this, and
 the page keeps polling an ended order while a release or refund is still pending (`paymentSettling`).
-An order paid to the restaurant has the same line once accepted, while its bill is open and above zero:
+An order paid to the restaurant has the same line once accepted, for a positive open or automatically closed bill:
 "Pay at pickup X €" or "Pay on delivery X €" with the bill amount (`amountDue`), without naming cash or
 card, since restaurants take both. When the order did not go ahead (expired, rejected, all cancelled) the phone moves from the header
 into the status card. Customers cannot cancel; the page says to call instead.
@@ -1197,8 +1194,7 @@ transaction-scoped and release on commit or rollback.
 | `GET /api/staff/online/not-accepted`          | STAFF/OWNER | `{ items, now }`: requests staff saw that ended unaccepted in the last 24 hours, newest ended first |
 | `POST /api/staff/online/requests/{id}/accept` | STAFF/OWNER | `{ estimatedMinutes, deliveryFeeCents, deliveryTierMaxMeters }` → the active order (see below) |
 | `POST /api/staff/online/requests/{id}/reject` | STAFF/OWNER | `{ reason }`: null, `SOLD_OUT`, `BUSY`, `CLOSING` (`OUT_OF_RANGE`, `BELOW_MIN_ORDER` delivery) → 204 |
-| `POST /api/staff/online/sessions/{id}/cancel-reservation` | STAFF/OWNER | `{ reason? }` → 204 for cancellation before preparation |
-| `POST /api/staff/online/sessions/{id}/complete` | STAFF/OWNER | [Online-only completion](billing-history.md#closure-conditions-and-transaction) with bill version and confirmed total |
+| `POST /api/staff/online/sessions/{id}/cancel-reservation` | STAFF/OWNER | `{ reason? }` → 204 before the applicable cancellation cutoff |
 
 The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`. It has no
 paging or limit and returns `now` for the page's countdown. It is ordered by `expires_at`, then ID,
@@ -1209,7 +1205,7 @@ Each pending item carries the number, fulfillment, name, phone, delivery address
 and notes, submission and expiry times, the default language, the submitted lines (the status page's
 line shape), the item total, `coupon` (`{ code, percentOff, discountCents }` on that total, or
 null) and, for an accepted automatic quote, `deliveryFeeCents` and `deliveryDistanceMeters` (both null
-otherwise). Reservations carry `requestedPickupAt` and `availablePreparationMinutes`. The choices
+otherwise). Reservations carry `requestedPickupAt` and `availablePreparationMinutes` (null without dine-in). With dine-in the choices
 are empty when none still fit. Both fields are null for immediate orders. `delivery` is null unless a delivery request waits; then it is
 `{ originLat, originLng, tiers }`, the restaurant's current coordinates and bands (read only then,
 because the banner polls this list on every staff page). Active orders come from `dining_sessions` through the partial index
@@ -1239,8 +1235,9 @@ with online ordering switched off returns `ONLINE_NOT_OFFERED` (409) before capt
 restaurant returns `SERVICE_SUSPENDED`. A pause, the current hours, sold-out items and the delivery
 switch do not affect acceptance. Prices come from the submitted snapshot. `estimatedMinutes` is
 15, 30, 45, 60, 75 or 90 for delivery and for immediate pickup without QR dine-in. With QR
-dine-in immediate pickup takes 10, 20, 30 or 45. Scheduled pickup always uses the feasible
-preparation leads from 10, 20, 30 and 45. A delivery estimate covers
+dine-in immediate pickup takes 10, 20, 30 or 45. Scheduled pickup uses the feasible
+preparation leads from 10, 20, 30 and 45 with dine-in. Without it, omit `estimatedMinutes`
+for reservations. Supplying a lead fails validation. A delivery estimate covers
 preparation and travel from acceptance to arrival. A quoted delivery keeps its stored fee.
 Pickup and quoted delivery take neither delivery field. For manual delivery, the staff member
 sends the chosen current band's `deliveryTierMaxMeters` and the
@@ -1258,7 +1255,7 @@ default language) and the items through `OrderLineSnapshot.ToOrderItem` (a delet
 `menu_item_id` null with the snapshot kept), then sets `accepted_at`, `estimated_at` and `session_id`
 and clears the source digests. Immediate orders use acceptance plus the chosen minutes as their
 estimate and enter the kitchen at acceptance. Scheduled pickup keeps the requested time as its
-estimate and enters the kitchen at its stored preparation time.
+estimate. Only mixed restaurants schedule a kitchen start.
 
 **Prepaid acceptance.** An online payment (always a pickup or a quoted delivery, so staff never pick a
 band for it) is captured before its order exists, because a refusal after the capture could only be
@@ -1299,7 +1296,7 @@ With online ordering on, `StaffLayout` mounts `OnlinePendingBanner` for signed-i
 `["online-pending", restaurantId, userId]`, shared with the online orders page) and, while requests
 wait, shows a sticky saffron banner with the total to accept, a neutral count of card holds where
 applicable and a "View" button. At the 20-request cap a separate line explains that customers
-cannot order. The online orders page omits "View". The banner sounds `onlineRing` (low-high pairs)
+cannot order. The mixed-mode online orders page omits "View". The banner sounds `onlineRing` (low-high pairs)
 or `onlineRingTwice` (the same ring twice) while any request has a card hold. It repeats every
 3 seconds while requests wait and the shared `syncIsFresh` rule passes (successful read under
 30 seconds old, visible and online, refreshed since resume). A failed, stale or paused view stops the ringing; cached counts remain
@@ -1319,47 +1316,25 @@ detail column uses the banner's current height for its sticky top offset and ava
 When online ordering is the only service, `/staff/online` is the first tab. Both roles work from
 the same list. Each row gives the number, channel, pickup name or delivery address, deadline or
 appointment and payment. An unpriced delivery shows a subtotal, with the fee still to add.
-The list repeats the detail's red countdown below three minutes. A nonzero count beside
-**To complete** stays visible across tabs.
+The pending list and banner refresh every ten seconds. New requests still ring and keep
+their existing push notifications. The settings link shows restrictions and pauses.
 
-The list shares the settings query and its 60-second interval while visible. A compact link to
-settings appears during a pause, outside hours, for bookings only, for missing setup or suspended
-service, or if the status cannot be read. The ten-second pending read takes precedence for the
-full-queue banner. A failed settings read does not block work on existing orders.
+- **All** lists waiting requests, accepted orders and the last day’s unaccepted requests.
+- **In progress** sorts every accepted open order by target time, including future reservations.
+  The list follows the server even when the target has just passed.
+- **History** shares the full bill list, date ranges, filters and details with Manage. An order
+  leaving the active list refreshes history. A vanished selection links to the closed bill.
 
-- **All** starts with requests awaiting a decision, then orders in progress and future reservations.
-  A compact entry counts orders to complete, flags cancellations or refunds and calls out older days.
-  The last day's unaccepted requests remain available below.
-- **In progress** lists released orders before their target, earliest first. A reservation stays
-  separate until the server clears `awaitingPreparation`. A deadline only regroups rows.
-- **To complete** lists due orders, oldest target first, plus fully cancelled bills at once.
-  Each row offers direct confirmation from a fresh session summary. Reaching the target never writes
-  to the kitchen or bill, sends a customer notification or removes an unpaid order.
+The URL selects the request or session. A phone opens a sheet and wide screens a detail column.
+Staff see contacts, notes, amounts, options and any fee or coupon. A scheduled pickup requires
+one acceptance tap for offline payment. Capturing a card hold still requires confirmation.
+There is no preparation timer, release reminder or manual completion action.
 
-The URL selects a request or session. Phones open a full-height sheet, wide screens a detail
-column. New requests remain reachable from an open sheet. The pinned heading distinguishes the
-amount to collect, the delivery subtotal, the card hold and a captured payment. If the bill has
-changed since capture it shows both amounts. The detail brings together contacts,
-route, notes, dish codes and options, discount, delivery fee, payment and refund information.
-Each estimate shows the corresponding clock time. A manual delivery's fee, total and any shortfall
-stay with these controls. On short screens they scroll together. Card capture still needs confirmation.
-Acceptance opens the resulting order. Staff may finish early from the detail after preparation
-release. More contains line cancellation with a recalculated preview, pre-release reservation
-cancellation, OWNER fee correction and OWNER no-show where applicable. All-cancelled orders require
-an explicit void. Delivery confirmation includes the full address. The list shows all pending
-closure and dish checks. An open detail only shows checks for that session, identified by channel
-and number when available, otherwise by short reference. Recovery remains GET-only. A missing
-selection is reported as gone only after a fresh read of the corresponding list.
-See [completion and permissions](billing-history.md#closure-conditions-and-transaction).
-
-The staff layout shares the pending and active reads every ten seconds while visible and online.
-At the scheduled start it asks for a fresh active list. Reservations that changed from waiting to
-released across consecutive successful reads less than 30 seconds apart share one chime and a
-dismissible 30-second prompt. **View** opens a single session directly. For several starts it
-opens **In progress**, focuses the first by target time and highlights it briefly. Both paths use
-session IDs because daily numbers can repeat. The baseline resets on the first read, resume, lost connectivity or a
-stale read. This is a foreground reminder subject to browser audio permissions. Existing push and
-the repeating ring for unaccepted requests are independent.
+Until [automatic closure](billing-history.md#closure-conditions-and-transaction), More offers dish
+cancellation with a recalculated preview, eligible reservation cancellation, OWNER delivery fee
+correction and OWNER no-show. Cancelling the last dish immediately voids the bill. Unknown results
+use GET-only recovery. Automatic closure leaves the customer’s agreed time visible and makes
+no claim about collection or delivery.
 
 ![Orders and pickup estimates in an online-only restaurant](../images/online-only-en.png)
 
@@ -1780,6 +1755,6 @@ discarded.
   collected with the history filter. Keep a confirmation open while another device handles the
   request, the request expires or a preparation time becomes unavailable. Check that the dialog
   explains the change and sends no write.
-  In an online-only store also check a single and a grouped preparation reminder, paused ordering,
-  the due count and a long delivery with a minimum shortfall at 360px and 1024×768. Simulate a
+  In an online-only store also check direct reservation acceptance, paused ordering,
+  automatic closure, the History tab and a long delivery with a minimum shortfall at 360px and 1024×768. Simulate a
   declined capture separately from a lost response followed by a failed read.

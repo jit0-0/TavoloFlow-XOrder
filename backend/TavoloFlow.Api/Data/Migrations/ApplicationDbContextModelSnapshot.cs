@@ -81,8 +81,8 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnName("channel");
 
                     b.Property<string>("CloseReason")
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
                         .HasColumnName("close_reason");
 
                     b.Property<DateTime?>("ClosedAt")
@@ -175,7 +175,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                             t.HasCheckConstraint("ck_session_channel", "channel IN ('DINE_IN', 'PICKUP', 'DELIVERY')");
 
-                            t.HasCheckConstraint("ck_session_close_reason", "close_reason IS NULL OR close_reason IN ('PAID', 'VOIDED') OR (close_reason = 'EMPTY' AND channel = 'DINE_IN') OR (close_reason = 'NO_SHOW' AND channel <> 'DINE_IN')");
+                            t.HasCheckConstraint("ck_session_close_reason", "close_reason IS NULL OR close_reason IN ('PAID', 'VOIDED') OR (close_reason = 'EMPTY' AND channel = 'DINE_IN') OR (close_reason IN ('NO_SHOW', 'AUTO_CLOSED') AND channel <> 'DINE_IN')");
 
                             t.HasCheckConstraint("ck_session_close_time", "closed_at IS NULL OR closed_at >= opened_at");
 

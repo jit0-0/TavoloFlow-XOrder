@@ -66,7 +66,8 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
         onChange={setCancelling}
         available={orders.some(
           (order) =>
-            order.sessionId === cancelling?.order.sessionId && canCancelPickup(order, model.now),
+            order.sessionId === cancelling?.order.sessionId &&
+            canCancelPickup(order, model.now, simple),
         )}
         model={model}
       />

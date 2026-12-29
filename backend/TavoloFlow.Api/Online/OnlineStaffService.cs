@@ -52,20 +52,23 @@ public sealed class OnlineStaffService(
         TimeZoneInfo? zone = null;
         if (rows.Any(r => r.RequestedPickupAt is not null))
         {
-            var timeZone = await db
+            var service = await db
                 .Restaurants.Where(r => r.Id == restaurantId)
-                .Select(r => r.TimeZone)
+                .Select(r => new { r.DineInEnabled, r.TimeZone })
                 .SingleAsync(ct);
-            zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
-            hours = await OnlineAvailability.HoursAsync(db, restaurantId, ct);
+            if (service.DineInEnabled)
+            {
+                zone = TimeZoneInfo.FindSystemTimeZoneById(service.TimeZone);
+                hours = await OnlineAvailability.HoursAsync(db, restaurantId, ct);
+            }
         }
         var items = rows.Select(r =>
                 OnlinePendingRequestResponse.From(
                     r,
-                    r.RequestedPickupAt is { } pickup
+                    zone is not null && r.RequestedPickupAt is { } pickup
                         ? PickupMinutes
                             .Where(minutes =>
-                                OnlinePickup.PreparationStart(hours, zone!, pickup, minutes, now)
+                                OnlinePickup.PreparationStart(hours, zone, pickup, minutes, now)
                                     is not null
                             )
                             .ToArray()
@@ -271,7 +274,16 @@ public sealed class OnlineStaffService(
         // Like opening a table: a suspended restaurant starts no new work.
         if (restaurant.ServiceStatus != RestaurantServiceStatus.Active)
             throw OnlineErrors.Suspended();
-        // Scheduled pickup always uses preparation lead times, including in online-only stores.
+        if (!restaurant.DineInEnabled && request.RequestedPickupAt is { } agreed)
+        {
+            if (input.EstimatedMinutes is not null)
+                throw ApiException.Validation(
+                    "A scheduled pickup already has an agreed time.",
+                    "estimatedMinutes",
+                    "Omit the preparation time."
+                );
+            return new(null, agreed, await DeliveryFeeAsync(request, input, ct));
+        }
         var choices =
             request.RequestedPickupAt is not null ? OnlinePickup.PreparationChoices
             : request.Fulfillment == OnlineFulfillment.Delivery || !restaurant.DineInEnabled

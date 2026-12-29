@@ -1,14 +1,20 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using TavoloFlow.Api.Billing;
 using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
 using TavoloFlow.Api.Dining;
 using TavoloFlow.Api.Entities;
 using TavoloFlow.Api.Ordering;
+using TavoloFlow.Api.Payments;
 
 namespace TavoloFlow.Api.Kitchen;
 
-public sealed class KitchenService(ApplicationDbContext db, TimeProvider clock)
+public sealed class KitchenService(
+    ApplicationDbContext db,
+    TimeProvider clock,
+    SettlementSignal settlement
+)
 {
     public async Task<KitchenPage> ListAsync(
         Guid restaurantId,
@@ -193,8 +199,35 @@ public sealed class KitchenService(ApplicationDbContext db, TimeProvider clock)
             updated.Status = OrderStatus.Processed;
             updated.ProcessedAt = processedAt;
         }
+        // Mode switches are blocked for active online sessions. Read without taking a restaurant
+        // lock here, since the cancellation already holds the session lock.
+        var voided =
+            cancelling
+            && session.Channel != SessionChannel.DineIn
+            && updated.Items.All(i => i.Status == OrderItemStatus.Cancelled)
+            && await db.Restaurants.AnyAsync(
+                r => r.Id == restaurantId && r.OnlineEnabled && !r.DineInEnabled,
+                ct
+            );
+        if (voided)
+        {
+            var bill = await SessionSummaries.ReadAsync(db, restaurantId, sessionId, ct);
+            if (bill.OrderCount != 1 || bill.TotalAmountCents != 0)
+                throw BillingErrors.Changed(bill);
+            await BillingService.StoreClosedAsync(
+                db,
+                restaurantId,
+                bill,
+                SessionCloseReason.Voided,
+                now,
+                null,
+                ct
+            );
+        }
         var result = KitchenOrderResponse.From(updated);
         await tx.CommitAsync(ct);
+        if (voided && session.OnlinePaidCents != null)
+            settlement.Wake();
         return result;
     }
 

@@ -9,6 +9,7 @@ public enum DiningSessionStatus
 public enum SessionCloseReason
 {
     Paid,
+    AutoClosed,
     Voided,
 
     // Dine-in only: a table opened and closed without orders.

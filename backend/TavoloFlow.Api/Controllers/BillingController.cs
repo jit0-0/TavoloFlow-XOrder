@@ -62,8 +62,7 @@ public sealed class BillingController(
         CancellationToken ct
     ) => Ok(await billing.CloseVoidAsync(RestaurantId, id, input, ct));
 
-    [Authorize(Policy = StoreAuthentication.OwnerPolicy)]
-    [HttpGet("api/owner/history")]
+    [HttpGet("api/staff/history")]
     public async Task<IActionResult> History(
         CancellationToken ct,
         [FromQuery] string? fromDate = null,
@@ -86,8 +85,7 @@ public sealed class BillingController(
             )
         );
 
-    [Authorize(Policy = StoreAuthentication.OwnerPolicy)]
-    [HttpGet("api/owner/history/{id:guid}")]
+    [HttpGet("api/staff/history/{id:guid}")]
     public async Task<IActionResult> HistoryBill(
         Guid id,
         CancellationToken ct,

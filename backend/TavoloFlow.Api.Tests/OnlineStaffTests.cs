@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TavoloFlow.Api.Billing;
 using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
@@ -737,7 +738,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             (await owner.GetFromJsonAsync<ActiveSessionsPage>("/api/staff/sessions/active"))!.Items
         );
         Assert.Empty((await ActiveAsync(owner)).Items);
-        var history = (await owner.GetFromJsonAsync<HistoryPage>("/api/owner/history"))!;
+        var history = (await owner.GetFromJsonAsync<HistoryPage>("/api/staff/history"))!;
         Assert.Equal(
             new[] { ("VOIDED", 8), ("PAID", 7) },
             history.Items.Select(s => (s.CloseReason!, s.Online!.Number))
@@ -1108,7 +1109,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         );
         Assert.Equal(HttpStatusCode.OK, noShow.StatusCode);
 
-        var history = (await owner.GetFromJsonAsync<HistoryPage>("/api/owner/history"))!;
+        var history = (await owner.GetFromJsonAsync<HistoryPage>("/api/staff/history"))!;
         Assert.Equal(
             new[] { ("NO_SHOW", 2700L), ("VOIDED", 0L), ("PAID", 2700L) },
             history.Items.Select(s => (s.CloseReason!, s.TotalAmountCents))
@@ -1381,7 +1382,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         )!;
         Assert.Equal(("CLOSED", "NO_SHOW"), (status.SessionStatus, status.CloseReason));
         var history = (
-            await owner.GetFromJsonAsync<HistoryPage>("/api/owner/history?closeReason=NO_SHOW")
+            await owner.GetFromJsonAsync<HistoryPage>("/api/staff/history?closeReason=NO_SHOW")
         )!;
         Assert.Equal(1, Assert.Single(history.Items).Online!.Number);
 
@@ -1428,20 +1429,53 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.DineInEnabled, enabled));
     }
 
-    private static Task<HttpResponseMessage> CompleteAsync(
-        HttpClient client,
-        Guid id,
-        long amount,
-        int version = 1
-    ) =>
-        PostAsync(
-            client,
-            $"/api/staff/online/sessions/{id}/complete",
-            new { expectedBillVersion = version, confirmedTotalCents = amount }
-        );
+    private static async Task ScanAsync(AccountTestHost host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OnlineAutoClosure>().RunOnceAsync(default);
+    }
+
+    private static async Task<BillSummaryResponse> HistoryAsync(HttpClient client, Guid id) =>
+        (await client.GetFromJsonAsync<BillPage>($"/api/staff/history/{id}"))!.Summary;
 
     [Fact]
-    public async Task Complete_OnlineOnly_ValidatesCurrentServiceAndBillAndClosesOnce()
+    public async Task AutoClose_StartupCatchesUpInBatchesButLeavesFutureReservationsOpen()
+    {
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        await SetDineInAsync(shop, false);
+        await using (var db = database.CreateContext())
+        {
+            for (int i = 1; i <= 52; i++)
+            {
+                var request = OnlineTestData.Request(
+                    shop.RestaurantId,
+                    Noon.AddHours(-1),
+                    i,
+                    shop.Dish.Id
+                );
+                var session = OnlineTestData.Accept(request, request.SubmittedAt, true);
+                if (i == 52)
+                    request.RequestedPickupAt = request.EstimatedAt = Noon.AddDays(2);
+                db.AddRange(request, session);
+            }
+            await db.SaveChangesAsync();
+        }
+        using var host = new AccountTestHost(database, autoCloseWorker: true);
+        host.Clock.Set(MondayNoon);
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        await using var read = database.CreateContext();
+        var closed = read.DiningSessions.Where(s =>
+            s.RestaurantId == shop.RestaurantId && s.CloseReason == SessionCloseReason.AutoClosed
+        );
+        for (int i = 0; i < 200 && await closed.CountAsync() < 51; i++)
+            await Task.Delay(50);
+        Assert.Equal(51, await closed.CountAsync());
+        var future = Assert.Single((await ActiveAsync(staff)).Items);
+        Assert.Equal(Noon.AddDays(2), future.EstimatedAt);
+    }
+
+    [Fact]
+    public async Task AutoClose_OnlineOnly_ValidatesCurrentServiceAndClosesOnce()
     {
         using var host = new AccountTestHost(database);
         host.Clock.Set(MondayNoon);
@@ -1478,44 +1512,42 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             HttpStatusCode.Forbidden,
             "FORBIDDEN"
         );
+        host.Clock.Advance(TimeSpan.FromMinutes(75) - TimeSpan.FromSeconds(1));
+        await ScanAsync(host);
+        Assert.Single((await ActiveAsync(staff)).Items);
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
         await SetDineInAsync(shop, true);
-        foreach (var client in new[] { staff, owner })
-            await AssertErrorAsync(
-                await CompleteAsync(client, id, 2400),
-                HttpStatusCode.Forbidden,
-                "ONLINE_COMPLETION_UNAVAILABLE"
-            );
+        await ScanAsync(host);
+        Assert.Single((await ActiveAsync(staff)).Items);
         await SetDineInAsync(shop, false);
-        await AssertErrorAsync(
-            await CompleteAsync(staff, id, 2400, 2),
-            HttpStatusCode.Conflict,
-            "BILL_CHANGED"
+        await Task.WhenAll(ScanAsync(host), ScanAsync(host));
+        var bill = await HistoryAsync(staff, id);
+        Assert.Equal(bill, await HistoryAsync(owner, id));
+        Assert.Equal(
+            ("AUTO_CLOSED", 0, 1),
+            (bill.CloseReason, bill.NewItemCount, bill.BillVersion)
         );
-        await AssertErrorAsync(
-            await CompleteAsync(staff, id, 2399),
-            HttpStatusCode.Conflict,
-            "BILL_CHANGED"
+        Assert.Equal(active.EstimatedAt, bill.ClosedAt);
+        Assert.Contains(
+            (
+                await staff.GetFromJsonAsync<HistoryPage>(
+                    "/api/staff/history?closeReason=AUTO_CLOSED"
+                )
+            )!.Items,
+            b => b.SessionId == id
         );
-        Assert.Equal(1, Assert.Single((await ActiveAsync(staff)).Items).NewItemCount);
-        var results = await Task.WhenAll(
-            CompleteAsync(staff, id, 2400),
-            CompleteAsync(owner, id, 2400)
-        );
-        var bill = await BillAsync(results[0]);
-        Assert.Equal(bill, await BillAsync(results[1]));
-        Assert.Equal(("PAID", 0, 1), (bill.CloseReason, bill.NewItemCount, bill.BillVersion));
         Assert.Empty((await ActiveAsync(staff)).Items);
         var status = await customer.GetFromJsonAsync<OnlineOrderStatusResponse>(
             $"/api/public/online-orders/{request.StatusToken}"
         );
         Assert.False(status!.Restaurant.DineInEnabled);
-        Assert.Equal("PAID", status.CloseReason);
+        Assert.Equal("AUTO_CLOSED", status.CloseReason);
         await using var read = database.CreateContext();
         var order = await read
             .Orders.Include(o => o.Items)
             .SingleAsync(o => o.DiningSessionId == id);
         Assert.Equal(OrderStatus.Processed, order.Status);
-        Assert.Equal(Noon, order.ProcessedAt);
+        Assert.Equal(bill.ClosedAt, order.ProcessedAt);
         var item = Assert.Single(order.Items);
         Assert.Equal(
             (OrderItemStatus.Ready, bill.ClosedAt, bill.ClosedAt),
@@ -1524,7 +1556,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
     }
 
     [Fact]
-    public async Task Complete_Reservation_RequiresReleaseAndKeepsNoShowOwnerOnly()
+    public async Task Reservation_NoLeadTime_KeepsNoShowOwnerOnly()
     {
         using var host = new AccountTestHost(database);
         host.Clock.Set(MondayNoon);
@@ -1544,9 +1576,16 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             HttpStatusCode.BadRequest,
             "VALIDATION_FAILED"
         );
-        var response = await AcceptAsync(staff, request.Id, 20);
+        Assert.Null(Assert.Single((await PendingAsync(staff)).Items).AvailablePreparationMinutes);
+        var response = await PostAsync(
+            staff,
+            $"/api/staff/online/requests/{request.Id}/accept",
+            new { }
+        );
         var active = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
-        Assert.Equal(Noon.AddMinutes(40), active.KitchenStartsAt);
+        Assert.Null(active.KitchenStartsAt);
+        Assert.False(active.AwaitingPreparation);
+        Assert.Equal(request.RequestedPickupAt, active.EstimatedAt);
         var id = active.SessionId;
         Task<HttpResponseMessage> NoShow(HttpClient client) =>
             PostAsync(
@@ -1559,16 +1598,6 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
                     noShowConfirmed = true,
                 }
             );
-        await AssertErrorAsync(
-            await CompleteAsync(staff, id, 2400),
-            HttpStatusCode.Conflict,
-            "KITCHEN_ORDER_NOT_RELEASED"
-        );
-        await AssertErrorAsync(
-            await NoShow(owner),
-            HttpStatusCode.Conflict,
-            "KITCHEN_ORDER_NOT_RELEASED"
-        );
         host.Clock.Advance(TimeSpan.FromMinutes(40));
         await AssertErrorAsync(await NoShow(staff), HttpStatusCode.Forbidden, "FORBIDDEN");
         var bill = await BillAsync(await NoShow(owner));
@@ -1576,18 +1605,18 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             ("NO_SHOW", 0, 2400L),
             (bill.CloseReason, bill.NewItemCount, bill.TotalAmountCents)
         );
-        await AssertErrorAsync(
-            await CompleteAsync(staff, id, 2400),
-            HttpStatusCode.Conflict,
-            "SESSION_CLOSED"
-        );
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await ScanAsync(host);
+        Assert.Equal("NO_SHOW", (await HistoryAsync(staff, id)).CloseReason);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Complete_Prepaid_RefundsCancelledLinesAndRequiresVoidWhenAllCancelled(
-        bool cancelAll
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AutoClose_Prepaid_RefundsCancelledLinesAndVoidsLastImmediately(
+        bool cancelAll,
+        bool cancelReservation
     )
     {
         using var host = new AccountTestHost(database);
@@ -1604,6 +1633,8 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         request.ItemsTotalCents += 600;
         PayOnline(request, true);
         var session = OnlineTestData.Accept(request, Noon, true);
+        if (cancelReservation)
+            request.RequestedPickupAt = request.EstimatedAt;
         session.OnlinePaidCents = request.PaymentAmountCents;
         request.CapturedAt = Noon;
         await using (var db = database.CreateContext())
@@ -1620,11 +1651,20 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             new { }
         );
         Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
-        await AssertErrorAsync(
-            await CompleteAsync(staff, session.Id, 3000),
-            HttpStatusCode.Conflict,
-            "BILL_CHANGED"
-        );
+        if (cancelReservation)
+        {
+            var path = $"/api/staff/online/sessions/{session.Id}/cancel-reservation";
+            var body = new { reason = "SOLD_OUT" };
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(staff, path, body)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(staff, path, body)).StatusCode);
+            var cancelled = await HistoryAsync(staff, session.Id);
+            Assert.Equal(
+                ("VOIDED", 2, 3),
+                (cancelled.CloseReason, cancelled.CancelledItemCount, cancelled.BillVersion)
+            );
+            Assert.Equal(3000, cancelled.Online!.Payment!.RefundCents);
+            return;
+        }
         if (cancelAll)
         {
             var remaining = order.Items.Single(i => i.Id != line.Id);
@@ -1634,23 +1674,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
                 new { }
             );
             Assert.Equal(HttpStatusCode.OK, last.StatusCode);
-            await AssertErrorAsync(
-                await CompleteAsync(staff, session.Id, 0, 3),
-                HttpStatusCode.Conflict,
-                "SESSION_NOT_PAYABLE"
-            );
-            var voided = await BillAsync(
-                await PostAsync(
-                    staff,
-                    $"/api/staff/sessions/{session.Id}/close-void",
-                    new
-                    {
-                        expectedBillVersion = 3,
-                        confirmedTotalCents = 0,
-                        guestsLeftConfirmed = true,
-                    }
-                )
-            );
+            var voided = await HistoryAsync(staff, session.Id);
             Assert.Equal(
                 ("VOIDED", 2, 0),
                 (voided.CloseReason, voided.CancelledItemCount, voided.NewItemCount)
@@ -1658,13 +1682,15 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             Assert.Equal(3000, voided.Online!.Payment!.RefundCents);
             return;
         }
-        var bill = await BillAsync(await CompleteAsync(staff, session.Id, 2400, 2));
+        host.Clock.Advance(TimeSpan.FromMinutes(21));
+        await ScanAsync(host);
+        var bill = await HistoryAsync(staff, session.Id);
         Assert.Equal((1, 0, 2), (bill.CancelledItemCount, bill.NewItemCount, bill.BillVersion));
         Assert.Equal(600, bill.Online!.Payment!.RefundCents);
     }
 
     [Fact]
-    public async Task Complete_Delivery_UsesCouponAndCorrectedFeeAndPreservesReadyTime()
+    public async Task AutoClose_Delivery_UsesCouponAndCorrectedFeeAndPreservesReadyTime()
     {
         using var host = new AccountTestHost(database);
         host.Clock.Set(MondayNoon);
@@ -1696,15 +1722,11 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         await BillAsync(
             await FeeAsync(owner, id, new { expectedBillVersion = 1, deliveryFeeCents = 200 })
         );
-        await AssertErrorAsync(
-            await CompleteAsync(staff, id, 3000),
-            HttpStatusCode.Conflict,
-            "BILL_CHANGED"
-        );
         host.Clock.Advance(TimeSpan.FromMinutes(16));
-        var bill = await BillAsync(await CompleteAsync(staff, id, 2900, 2));
+        await ScanAsync(host);
+        var bill = await HistoryAsync(staff, id);
         Assert.Equal(
-            ("PAID", 2900L, 0),
+            ("AUTO_CLOSED", 2900L, 0),
             (bill.CloseReason, bill.TotalAmountCents, bill.NewItemCount)
         );
         await using var read = database.CreateContext();

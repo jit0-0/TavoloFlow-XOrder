@@ -6,6 +6,7 @@ import {
   refundOnClose,
   type BillSummary,
   type CloseKind,
+  type CloseReason,
   type ClosureCopy,
   type HistoryRange,
 } from "./state.ts";
@@ -14,11 +15,13 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 const zh = {
   close: {
+    AUTO_CLOSED: "自动完成",
     PAID: "已收款",
     EMPTY: "空桌关闭",
     VOIDED: "全部取消后关闭",
     NO_SHOW: "未取或未送达",
-  } as Record<CloseKind, string>,
+  } as Record<CloseReason, string>,
+  offlineMethod: "线下付款",
   staffPlaced: "员工代点",
   // An order card's own dishes; only the bill total, with any coupon and fee, says what to collect.
   orderDishes: (amount: string) => `菜品 ${amount}`,
@@ -242,11 +245,13 @@ export const billingMessages: Record<Language, typeof zh> = {
   zh,
   it: {
     close: {
+      AUTO_CLOSED: "Chiusura automatica",
       PAID: "Pagato",
       EMPTY: "Chiuso vuoto",
       VOIDED: "Tutto annullato",
       NO_SHOW: "Mancato ritiro o consegna",
     },
+    offlineMethod: "Pagamento di persona",
     staffPlaced: "Inserito dallo staff",
     orderDishes: (amount) => `Piatti ${amount}`,
     originalTotal: (amount) => `Totale originale: ${amount}`,
@@ -475,11 +480,13 @@ export const billingMessages: Record<Language, typeof zh> = {
   },
   en: {
     close: {
+      AUTO_CLOSED: "Auto-closed",
       PAID: "Paid",
       EMPTY: "Closed empty",
       VOIDED: "All cancelled",
       NO_SHOW: "Not collected or delivered",
     },
+    offlineMethod: "Pay in person",
     staffPlaced: "Staff order",
     orderDishes: (amount) => `Dishes ${amount}`,
     originalTotal: (amount) => `Original total: ${amount}`,
@@ -698,7 +705,7 @@ export const billingMessages: Record<Language, typeof zh> = {
 
 // A closure as staff read it on one bill: NO_SHOW is "not collected" for pickup and "not delivered" for
 // delivery; the history filter keeps the combined label.
-export function closeLabel(language: Language, reason: CloseKind, channel: SessionChannel) {
+export function closeLabel(language: Language, reason: CloseReason, channel: SessionChannel) {
   const m = billingMessages[language];
   if (reason !== "NO_SHOW") return m.close[reason];
   return channel === "DELIVERY" ? m.online.notDelivered : m.online.notCollected;

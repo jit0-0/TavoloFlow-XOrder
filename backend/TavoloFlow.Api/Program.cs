@@ -170,6 +170,8 @@ builder
 builder.Services.AddHostedService<PushSender>();
 builder.Services.AddHostedService<SubscriptionReminderWorker>();
 builder.Services.AddHostedService<StripeSettlementWorker>();
+builder.Services.AddScoped<OnlineAutoClosure>();
+builder.Services.AddHostedService<OnlineAutoClosureWorker>();
 builder.Services.AddScoped<DemoSeeder>();
 
 var app = builder.Build();

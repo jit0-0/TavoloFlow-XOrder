@@ -283,6 +283,14 @@ public sealed class RestaurantAdministration(
             throw AdministrationErrors.InvalidServices();
         if (restaurant.DineInEnabled && !dineIn && await HasOpenDineInAsync(id, ct))
             throw AdministrationErrors.ServiceHasOpenWork();
+        // Keep the fulfillment workflow fixed for the lifetime of an accepted order.
+        if (
+            restaurant.DineInEnabled != dineIn
+            && restaurant.OnlineEnabled
+            && online
+            && await HasActiveOnlineAsync(id, ct)
+        )
+            throw AdministrationErrors.ServiceHasOpenWork();
         if (restaurant.OnlineEnabled && !online && await HasOpenOnlineAsync(id, ct))
             throw AdministrationErrors.ServiceHasOpenWork();
         await db
@@ -320,7 +328,10 @@ public sealed class RestaurantAdministration(
     // not yet closed. Expired requests never count, so they cannot keep online ordering on forever.
     private async Task<bool> HasOpenOnlineAsync(Guid id, CancellationToken ct) =>
         await db.OnlineRequests.Undecided(id, clock.GetUtcNow().UtcDateTime).AnyAsync(ct)
-        || await db.DiningSessions.AnyAsync(
+        || await HasActiveOnlineAsync(id, ct);
+
+    private Task<bool> HasActiveOnlineAsync(Guid id, CancellationToken ct) =>
+        db.DiningSessions.AnyAsync(
             s =>
                 s.RestaurantId == id
                 && s.Status == DiningSessionStatus.Active

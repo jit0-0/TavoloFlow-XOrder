@@ -1,5 +1,4 @@
-import { OwnerOnlyNotice } from "@/features/accounts/OwnerOnlyNotice";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { History, SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -24,6 +23,7 @@ import {
   formatTime,
 } from "@/lib/format";
 import { errorMessage } from "@/lib/api";
+import { orderTime } from "@/lib/staff-time";
 import { sessionTitle } from "@/lib/session-label";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn, uniqueBy } from "@/lib/utils";
@@ -44,7 +44,15 @@ import { HistoricalBill } from "./BillViews";
 const label = "space-y-2 text-sm font-medium";
 
 type Props = { search: HistorySearch; navigate: (search: HistorySearch) => void };
-function HistoryContent({ account, search, navigate }: Props & { account: CurrentAccount }) {
+export function HistoryContent({
+  account,
+  search,
+  navigate,
+  orders,
+}: Props & {
+  account: CurrentAccount;
+  orders?: { title: string; tabs: ReactNode; sheetNotice: ReactNode };
+}) {
   const language = useStaffLanguage();
   const m = billingMessages[language];
   const filters = useMemo(
@@ -89,8 +97,9 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
   return (
     <div>
       <PageHeader
-        title={m.historyTitle}
-        back={managementBack(account, language)}
+        title={orders?.title ?? m.historyTitle}
+        tabs={orders?.tabs}
+        back={orders ? undefined : managementBack(account, language)}
         actions={
           <RefreshButton
             label={m.refreshHistory}
@@ -198,6 +207,7 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
         </Notice>
       )}
       <MasterDetail
+        sheetNotice={orders?.sheetNotice}
         open={!!search.sessionId}
         title={selected ? m.historyDetailOf(sessionTitle(selected, language)) : m.historyDetail}
         onClose={() => navigate(filters)}
@@ -275,6 +285,21 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
                     <Badge variant="warning">{m.online.refundingBadge}</Badge>
                   )}
                 </span>
+                {row.online && (
+                  <>
+                    <span className="block truncate">
+                      {row.online.deliveryAddress ?? row.online.customerName}
+                    </span>
+                    <span className="block text-sm text-info-soft-foreground">
+                      {orderTime(
+                        row.channel,
+                        row.online,
+                        language,
+                        Math.max(query.dataUpdatedAt, openedAt),
+                      )}
+                    </span>
+                  </>
+                )}
                 <span className="block text-sm text-muted-foreground">
                   {m.closedAt(
                     (oneDay ? formatTime : formatDateMinute)(
@@ -306,20 +331,15 @@ function HistoryContent({ account, search, navigate }: Props & { account: Curren
   );
 }
 export function HistoryPage(props: Props) {
-  const m = billingMessages[useStaffLanguage()];
   return (
     <AuthBoundary mode="account">
-      {(account) =>
-        account.role === "OWNER" ? (
-          <HistoryContent
-            key={`${account.restaurantId}:${account.userId}`}
-            account={account}
-            {...props}
-          />
-        ) : (
-          <OwnerOnlyNotice account={account}>{m.ownerOnly}</OwnerOnlyNotice>
-        )
-      }
+      {(account) => (
+        <HistoryContent
+          key={`${account.restaurantId}:${account.userId}`}
+          account={account}
+          {...props}
+        />
+      )}
     </AuthBoundary>
   );
 }
