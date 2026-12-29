@@ -49,7 +49,9 @@ const zhErrors = {
   MENU_RESOURCE_NOT_FOUND: "分类、菜品或选项不存在，请刷新菜单。",
   ONLINE_CLOSED: "现在不在线上点单的营业时间内。",
   ONLINE_COMPLETION_UNAVAILABLE: "餐厅服务已更改，请刷新后查看可用的结账方式。",
+  ONLINE_HANDOVER_REQUIRED: "线上单需要整单交出，请重新加载传菜页面。",
   ONLINE_NOT_OFFERED: "本餐厅未开通线上点单。",
+  ONLINE_ORDER_NOT_READY: "还有菜在做，全部出餐后才能交出这笔线上单。",
   PUSH_NOT_CONFIGURED: "这台服务器没有开启锁屏通知。",
   PLATFORM_PUSH_DEVICE_LIMIT: "本账号的通知设备已达 20 台。请先在不用的设备上关闭通知。",
   PUSH_DEVICE_LIMIT: "本餐厅开启锁屏通知的设备已达 20 台，请先在不用的设备上关闭。",
@@ -140,7 +142,9 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     ONLINE_CLOSED: "Ora gli ordini online sono fuori orario.",
     ONLINE_COMPLETION_UNAVAILABLE:
       "I servizi sono cambiati. Aggiorna per vedere come chiudere il conto.",
+    ONLINE_HANDOVER_REQUIRED: "Ricarica la pagina Pass per consegnare l’intero ordine online.",
     ONLINE_NOT_OFFERED: "Questo ristorante non offre ordini online.",
+    ONLINE_ORDER_NOT_READY: "Attendi che tutti i piatti siano pronti prima di consegnare l’ordine.",
     PUSH_NOT_CONFIGURED: "Questo server non invia notifiche a schermo bloccato.",
     PLATFORM_PUSH_DEVICE_LIMIT:
       "Hai già attivato le notifiche su 20 dispositivi. Disattivale su un dispositivo che non usi.",
@@ -245,7 +249,9 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     MENU_RESOURCE_NOT_FOUND: "Category, dish or option not found. Refresh the menu.",
     ONLINE_CLOSED: "Online ordering is outside its hours right now.",
     ONLINE_COMPLETION_UNAVAILABLE: "Services have changed. Refresh to see how to close this order.",
+    ONLINE_HANDOVER_REQUIRED: "Reload the Pass page to hand over the whole online order.",
     ONLINE_NOT_OFFERED: "This restaurant doesn’t offer online ordering.",
+    ONLINE_ORDER_NOT_READY: "Wait until all dishes are ready before handing over the order.",
     PUSH_NOT_CONFIGURED: "This server doesn’t send lock-screen notifications.",
     PLATFORM_PUSH_DEVICE_LIMIT:
       "Notifications are already on for 20 devices. Turn them off on a device you don’t use.",

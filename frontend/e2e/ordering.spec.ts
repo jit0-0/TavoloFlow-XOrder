@@ -288,30 +288,41 @@ test("a changed menu default never renames the fields of an open editor", async 
   await expect(page.locator("#descriptionEn")).toHaveValue("Broth");
 });
 
-test("pass waits for every page before handing over the bag and keeps dine-in available", async ({
+function passDish(index: number, channel: "DINE_IN" | "PICKUP" | "DELIVERY") {
+  const online = channel !== "DINE_IN";
+  return {
+    ...dish,
+    id: id(100 + index),
+    orderId: id(online ? 40 : 41),
+    quantity: 1,
+    remark: null,
+    options: [],
+    orderStatus: "PROCESSED",
+    defaultLanguage: "en",
+    sessionId: online ? id(4) : sessionId,
+    channel,
+    tableLabel: online ? null : "A1",
+    online: online ? { number: 11, customerName: "Mario", estimatedAt: time(10) } : null,
+    readyAt: time(-1),
+    servedAt: null,
+  };
+}
+
+test("pass waits for every page, hands over one bag and serves dine-in separately", async ({
   page,
 }) => {
   const next = gate();
   let attempts = 0;
   const served: string[] = [];
-  const items = Array.from({ length: 101 }, (_, index) => {
-    const online = index === 0 || index === 100;
-    return {
-      ...dish,
-      id: id(100 + index),
-      orderId: id(40),
-      quantity: 1,
-      remark: null,
-      options: [],
-      orderStatus: "PROCESSED",
-      defaultLanguage: "en",
-      sessionId: online ? id(4) : sessionId,
-      channel: online ? "DELIVERY" : "DINE_IN",
-      tableLabel: online ? null : "A1",
-      online: online ? { number: 11, customerName: "Mario", estimatedAt: time(10) } : null,
-      readyAt: time(-1),
-      servedAt: null,
-    };
+  const items = Array.from({ length: 101 }, (_, index) =>
+    passDish(index, index === 0 || index === 100 ? "DELIVERY" : "DINE_IN"),
+  );
+  const tableDish = items[1];
+  const handoverPath = "/staff/sessions/" + id(4) + "/handover";
+  const servedPath = "/staff/orders/" + tableDish.orderId + "/items/" + tableDish.id + "/served";
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") writes.push(new URL(req.url()).pathname);
   });
   const handlers: Handlers = {
     "/staff/pass": async (url) => {
@@ -330,12 +341,15 @@ test("pass waits for every page before handing over the bag and keeps dine-in av
         },
       };
     },
+    [handoverPath]: () => {
+      served.push(items[0].id, items[100].id);
+      return { json: { sessionId: id(4), servedCount: 2 } };
+    },
+    [servedPath]: () => {
+      served.push(tableDish.id);
+      return { json: { ...tableDish, servedAt: time(0) } };
+    },
   };
-  for (const item of [items[0], items[100]])
-    handlers["/staff/orders/" + item.orderId + "/items/" + item.id + "/served"] = () => {
-      served.push(item.id);
-      return { json: { ...item, servedAt: time(0) } };
-    };
   await setup(page, handlers);
   await page.goto("/staff/pass");
   const handOver = button(page, /Handed to rider/);
@@ -348,7 +362,48 @@ test("pass waits for every page before handing over the bag and keeps dine-in av
   await expect(handOver).toBeDisabled();
   await button(page, "Load more dishes").click();
   await handOver.click();
-  await expect.poll(() => served).toEqual([items[0].id, items[100].id]);
+  await expect(handOver).toHaveCount(0);
+  await expect(page.getByText(/handed to the rider/)).toBeVisible();
+  expect(writes).toEqual(["/api" + handoverPath]);
+  await button(page, /served/i)
+    .first()
+    .click();
+  await expect.poll(() => served).toContain(tableDish.id);
+  expect(writes).toEqual(["/api" + handoverPath, "/api" + servedPath]);
+});
+
+test("a lost handover response re-reads the pass without replaying the write", async ({ page }) => {
+  const bag = [passDish(0, "PICKUP"), passDish(1, "PICKUP")];
+  const reread = gate();
+  let writes = 0;
+  await setup(page, {
+    "/staff/pass": async () => {
+      if (writes) await reread.promise;
+      const items = writes ? [] : bag;
+      return {
+        json: {
+          items,
+          nextCursor: null,
+          totalCount: items.length,
+          latestReadyAt: items[0]?.readyAt ?? null,
+        },
+      };
+    },
+  });
+  await page.route("**/api/staff/sessions/" + id(4) + "/handover", (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({});
+    writes++;
+    return route.abort("failed");
+  });
+  await page.goto("/staff/pass");
+  const handOver = button(page, /Handed to customer/);
+  await handOver.click();
+  await expect(page.getByText(/result not confirmed/)).toBeVisible();
+  await expect(handOver).toBeDisabled();
+  reread.resolve();
+  await expect(page.getByText("No dishes to serve.")).toBeVisible();
+  expect(writes).toBe(1);
 });
 
 test("reconnect discards the old pending read and the floor locks immediately offline", async ({

@@ -457,7 +457,11 @@ sequenceDiagram
   alt Online ordering only
     S->>A: POST /api/staff/online/sessions/{id}/complete
   else With QR dine-in
-    S->>A: Kitchen and Pass, as for tables
+    S->>A: Kitchen marks each dish ready or cancelled
+    opt Handover to the customer or rider from Pass
+      S->>A: POST /api/staff/sessions/{id}/handover
+      A->>D: Lock the session, check the order and stamp all waiting dishes in one transaction
+    end
     T->>A: POST /api/owner/sessions/{id}/checkout (or close-no-show)
   end
 ```

@@ -108,3 +108,5 @@ public sealed record PassPage(
     long TotalCount,
     DateTime? LatestReadyAt
 );
+
+public sealed record HandoverResponse(Guid SessionId, int ServedCount);

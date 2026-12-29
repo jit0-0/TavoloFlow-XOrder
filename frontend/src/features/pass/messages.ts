@@ -31,12 +31,12 @@ const zh = {
   // Hook feedback.
   arrived: (count: number) => `有新的菜品出餐；当前待送 ${count} 道。`,
   done: (label: string) => `${label}：已送达。`,
-  settled: (label: string) => `${label}：已由其他设备处理或该桌已结账，列表已更新。`,
+  settled: (label: string) => `${label}：已由其他设备处理或该桌已结账。`,
   unknown: (label: string) =>
     `${label}：结果未能确认。列表刷新后，若菜品仍在，请再点一次「已送达」。`,
   handedOver: (label: string, channel: OnlineChannel) =>
     `${label}：已交给${channel === "PICKUP" ? "顾客" : "骑手"}。`,
-  handoverSettled: (label: string) => `${label}：已由其他设备处理或这一单已关闭，列表已更新。`,
+  handoverSettled: (label: string) => `${label}：已由其他设备处理或这一单已关闭。`,
   handoverUnknown: (label: string) =>
     `${label}：结果未能确认。列表刷新后，若这一单仍在，请再点一次。`,
 };
@@ -71,14 +71,12 @@ export const passMessages: Record<Language, typeof zh> = {
     loadMore: "Carica altri piatti",
     arrived: (count) => `Nuovi piatti pronti; da servire: ${count}.`,
     done: (label) => `${label}: servito.`,
-    settled: (label) =>
-      `${label}: già gestito da un altro dispositivo o tavolo già chiuso; lista aggiornata.`,
+    settled: (label) => `${label}: già gestito da un altro dispositivo o tavolo già chiuso.`,
     unknown: (label) =>
       `${label}: esito non confermato. Dopo l’aggiornamento, se il piatto è ancora in lista, tocca di nuovo «Servito».`,
     handedOver: (label, channel) =>
       `${label}: consegnato al ${channel === "PICKUP" ? "cliente" : "rider"}.`,
-    handoverSettled: (label) =>
-      `${label}: già gestito da un altro dispositivo o ordine chiuso; lista aggiornata.`,
+    handoverSettled: (label) => `${label}: già gestito da un altro dispositivo o ordine chiuso.`,
     handoverUnknown: (label) =>
       `${label}: esito non confermato. Dopo l’aggiornamento, se l’ordine è ancora in lista, tocca di nuovo.`,
   },
@@ -110,14 +108,13 @@ export const passMessages: Record<Language, typeof zh> = {
     loadMore: "Load more dishes",
     arrived: (count) => `New dishes ready; to serve: ${count}.`,
     done: (label) => `${label}: served.`,
-    settled: (label) =>
-      `${label}: already handled on another device or the table is closed; list updated.`,
+    settled: (label) => `${label}: already handled on another device or the table is closed.`,
     unknown: (label) =>
       `${label}: result not confirmed. After the update, if the dish is still listed, tap “Served” again.`,
     handedOver: (label, channel) =>
       `${label}: handed to the ${channel === "PICKUP" ? "customer" : "rider"}.`,
     handoverSettled: (label) =>
-      `${label}: already handled on another device or the order is closed; list updated.`,
+      `${label}: already handled on another device or the order is closed.`,
     handoverUnknown: (label) =>
       `${label}: result not confirmed. After the update, if the order is still listed, tap again.`,
   },

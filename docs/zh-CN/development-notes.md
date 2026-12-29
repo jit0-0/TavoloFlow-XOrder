@@ -457,7 +457,11 @@ sequenceDiagram
   alt 纯线上餐厅
     S->>A: POST /api/staff/online/sessions/{id}/complete
   else 同时开通扫码堂食
-    S->>A: 厨房和传菜，与堂食相同
+    S->>A: 厨房逐道出餐或取消
+    opt 在传菜页确认已交给顾客或骑手
+      S->>A: POST /api/staff/sessions/{id}/handover
+      A->>D: 在同一事务中锁住用餐记录、核对整单并标记所有待交接菜品
+    end
     T->>A: POST /api/owner/sessions/{id}/checkout（或 close-no-show）
   end
 ```

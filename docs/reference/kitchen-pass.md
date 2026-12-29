@@ -142,12 +142,13 @@ restaurant at once.
 Once a loaded page contains an online dish, the pass fetches remaining pages sequentially while
 live. Online handover requires the final cursor and a unique dish count matching every page's total.
 A failed continuation allows a manual retry. Loaded dine-in dishes remain actionable while fresh.
-Each page is its own snapshot and individual served writes can still race with another device.
+Each page is its own snapshot. The server checks the order again under the session lock.
 
 | Method and path                                     | Input                                  | Success                                            |
 | --------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
 | `GET /api/staff/pass`                               | cursor, limit 50/max 100 (UI uses 100) | `{ items, nextCursor, totalCount, latestReadyAt }` |
-| `POST /api/staff/orders/{id}/items/{itemId}/served` | No business fields                     | The updated pass item                              |
+| `POST /api/staff/orders/{id}/items/{itemId}/served` | No business fields                     | The updated dine-in pass item                      |
+| `POST /api/staff/sessions/{sessionId}/handover`     | No business fields                     | `{ sessionId, servedCount }` (online lines stamped) |
 
 Pass items contain `id`, `orderId`, `orderStatus` (`NEW` while any line of the order is still in the
 kitchen, otherwise `PROCESSED`), `sessionId`, `channel`, `tableLabel`, `online` (as in the kitchen),
@@ -156,20 +157,26 @@ nullable `servedAt`. They contain no prices or request IDs. The explicit "served
 handed to the guest or pickup customer, and for a delivery order handed to the rider. Closure can also
 write this field without a handover.
 
-The online handover has no endpoint of its own: the page calls the served endpoint for each of the order's
-lines in turn. A line another device or a closure already settled (`ORDER_ITEM_CHANGED`,
-`ORDER_ITEM_NOT_FOUND`, `SESSION_CLOSED`, `SESSION_NOT_FOUND`) is skipped; any other failure stops the
-sequence, shows its error (or that the result is unconfirmed when the answer was lost) and refreshes the
-list, so the lines still listed show what remains and a human taps again. Like a single served write it
-persists no marker.
 The list uses ascending `(readyAt, id)` keyset paging with tenant-bound cursors. Rows, count and
 watermark come from one Repeatable Read snapshot. `latestReadyAt` is the restaurant-wide maximum ready
 time of waiting READY lines; closure stamping keeps closed work out of that partial waiting index.
 
-Served writes resolve tenant/order/line, acquire only session UPDATE and conditionally set the time
-where `status = 'READY' AND served_at IS NULL`. Time is at least `readyAt`. This changes neither order
-status, processed time, bill version nor cancellation eligibility. Repeats/races return
-`ORDER_ITEM_CHANGED`, misbound targets `ORDER_ITEM_NOT_FOUND`, closed visits `SESSION_CLOSED`.
+Both actions take the same session UPDATE lock as kitchen transitions and closure. They only stamp
+lines where `status = 'READY' AND served_at IS NULL`. Existing timestamps and cancelled lines stay
+untouched. Neither action changes order status, processing time, bill version or cancellation
+eligibility. A closed visit returns `SESSION_CLOSED`. A repeat with nothing waiting returns
+`ORDER_ITEM_CHANGED`.
+
+- **Dine-in.** The server checks the tenant, order and line binding (`ORDER_ITEM_NOT_FOUND`) and
+  stamps the dish at or after `readyAt`. Online lines return `ONLINE_HANDOVER_REQUIRED` so an older
+  tablet cannot partially hand over an order. Reload the page after upgrading.
+- **Pickup and delivery.** Pass sends one handover POST. The server requires the restaurant's active
+  online session and its single order (`SESSION_NOT_FOUND` for other targets). The order must have
+  reached its preparation time (`KITCHEN_ORDER_NOT_RELEASED`) and be PROCESSED with no NEW lines
+  (`ONLINE_ORDER_NOT_READY`). In one transaction it counts the waiting lines and stamps them in one
+  UPDATE with a shared time at least as late as `processedAt`. A count mismatch rolls the transaction
+  back. This also finishes an older partial handover without changing earlier timestamps.
+
 There is no SERVED enum state, undo, confirmation dialog or served history.
 
 Closure does not require delivered dishes. In the same closure transaction, remaining unserved READY
@@ -198,8 +205,8 @@ Recovery GETs the original order and target line. A terminal state is reported a
 overwriting it. A still-NEW target releases the marker for a fresh human action; cancellation confirms
 again. Legacy whole-order markers use null itemId and permit GET-only review. There is no automatic POST.
 
-Pass deliberately persists no marker: the refreshed waiting list reconciles an unknown write. If the
-line remains, staff can explicitly tap again; the conditional endpoint prevents a second state change.
+Pass persists no marker. After a lost response it reads the waiting list without replaying the POST.
+Staff can tap again if the dish or order still appears after a successful refresh.
 Kitchen writes invalidate kitchen, kitchen count, pass, Floor, dining, active online order and bill queries. Served writes refresh the pass
 list itself. Old responses
 are cancelled/discarded after hiding, disconnecting or changing identity; kitchen confirmation closes.
@@ -246,6 +253,8 @@ Sources: [KitchenService](../../backend/TavoloFlow.Api/Kitchen/KitchenService.cs
 [operation tracker](../../frontend/src/lib/operations.ts).
 
 Tests: [kitchen/pass integration](../../backend/TavoloFlow.Api.Tests/KitchenTests.cs),
+[online handover](../../backend/TavoloFlow.Api.Tests/OnlineStaffTests.cs),
+[browser regressions](../../frontend/e2e/ordering.spec.ts),
 [upgrade tests](../../backend/TavoloFlow.Api.Tests/ItemProcessingMigrationTests.cs),
 [kitchen logic](../../frontend/tests/kitchen.test.ts), [pass logic](../../frontend/tests/pass.test.ts).
 Manual scenarios: two devices race on one line, cancellation versus closure, lost responses with

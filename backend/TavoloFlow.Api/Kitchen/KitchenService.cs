@@ -215,13 +215,7 @@ public sealed class KitchenService(ApplicationDbContext db, TimeProvider clock)
             IsolationLevel.RepeatableRead,
             ct
         );
-        var waiting = db
-            .OrderItems.AsNoTracking()
-            .Where(i =>
-                i.RestaurantId == restaurantId
-                && i.Status == OrderItemStatus.Ready
-                && i.ServedAt == null
-            );
+        var waiting = WaitingItems(restaurantId);
         var latest = await waiting.MaxAsync(i => i.ReadyAt, ct);
         var active = waiting.Where(i => i.Order.DiningSession.Status == DiningSessionStatus.Active);
         var total = await active.LongCountAsync(ct);
@@ -266,7 +260,13 @@ public sealed class KitchenService(ApplicationDbContext db, TimeProvider clock)
             ?? throw ItemMissing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Same session lock as the kitchen transitions, so a closure cannot interleave.
-        await LockActiveSessionAsync(restaurantId, sessionId, RowLock.Update, ct);
+        var session = await LockActiveSessionAsync(restaurantId, sessionId, RowLock.Update, ct);
+        if (session.Channel != SessionChannel.DineIn)
+            throw new ApiException(
+                409,
+                "ONLINE_HANDOVER_REQUIRED",
+                "Reload the pass to hand over the whole online order."
+            );
         var target = db.OrderItems.Where(i =>
             i.RestaurantId == restaurantId && i.OrderId == id && i.Id == itemId
         );
@@ -292,6 +292,73 @@ public sealed class KitchenService(ApplicationDbContext db, TimeProvider clock)
         await tx.CommitAsync(ct);
         return result;
     }
+
+    public async Task<HandoverResponse> HandOverAsync(
+        Guid restaurantId,
+        Guid sessionId,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var session = await LockActiveSessionAsync(restaurantId, sessionId, RowLock.Update, ct);
+        if (session.Channel == SessionChannel.DineIn)
+            throw DiningErrors.SessionNotFound();
+
+        // An accepted online session has a single order. Read the whole order under the
+        // same lock as preparation and closure, independently of the tablet's pass pages.
+        var waiting = WaitingItems(restaurantId);
+        var orders = await db
+            .Orders.AsNoTracking()
+            .Where(o =>
+                o.RestaurantId == restaurantId
+                && o.DiningSessionId == sessionId
+                && o.DiningSession.OnlineRequest != null
+            )
+            .OrderBy(o => o.Id)
+            .Select(o => new
+            {
+                Order = o,
+                Cooking = o.Items.Any(i => i.Status == OrderItemStatus.New),
+                Waiting = waiting.Count(i => i.OrderId == o.Id),
+            })
+            .Take(2)
+            .ToArrayAsync(ct);
+        if (orders.Length != 1)
+            throw DiningErrors.SessionNotFound();
+        var bag = orders[0];
+        var order = bag.Order;
+        var now = clock.GetUtcNow().UtcDateTime;
+        EnsureReleased(order, now);
+        if (order.Status != OrderStatus.Processed || bag.Cooking)
+            throw new ApiException(
+                409,
+                "ONLINE_ORDER_NOT_READY",
+                "Some dishes are still in preparation."
+            );
+
+        // Preserve timestamps from any partial handover recorded by an older release.
+        if (bag.Waiting == 0)
+            throw Changed();
+        // Processing time is the latest ready/cancellation time, even if the clock moved back.
+        if (now < order.ProcessedAt)
+            now = order.ProcessedAt!.Value;
+        var changed = await waiting
+            .Where(i => i.OrderId == order.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(i => i.ServedAt, now), ct);
+        if (changed != bag.Waiting)
+            throw Changed();
+        await tx.CommitAsync(ct);
+        return new(sessionId, changed);
+    }
+
+    private IQueryable<OrderItem> WaitingItems(Guid restaurantId) =>
+        db
+            .OrderItems.AsNoTracking()
+            .Where(i =>
+                i.RestaurantId == restaurantId
+                && i.Status == OrderItemStatus.Ready
+                && i.ServedAt == null
+            );
 
     private Task<DateTime?> LatestQueuedAsync(
         Guid restaurantId,

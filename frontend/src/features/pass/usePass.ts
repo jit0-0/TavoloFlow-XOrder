@@ -18,7 +18,14 @@ import { isLive, onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { uniqueBy } from "@/lib/utils";
-import { markServed, passKey, readPass, type PassItem, type PassPage } from "./api";
+import {
+  handOverSession,
+  markServed,
+  passKey,
+  readPass,
+  type PassItem,
+  type PassPage,
+} from "./api";
 import { passMessages } from "./messages";
 import { passComplete, passSections, type PassTable } from "./state";
 
@@ -125,37 +132,50 @@ export function usePass(account: CurrentAccount) {
     }
   }, [head, openedAt, view.active, view.resumeAfter, play, m]);
 
-  // No pending marker is persisted: the write only applies to a READY dish not yet served, so a repeat
-  // is harmless, and the list itself answers whether a lost request went through.
-  async function serve(item: PassItem) {
+  // Both actions have one conditional write. On a lost response only re-read the pass.
+  async function recordServed(
+    id: string,
+    items: readonly PassItem[],
+    send: (signal: AbortSignal) => Promise<void>,
+    feedback: { done: string; settled: string; unknown: string },
+  ) {
     if (!fresh || !isLive() || !sameAccount()) return;
-    const op = ops.start(item.id);
+    const op = ops.start(id);
     if (!op) return;
     const current = () => op.isCurrent() && sameAccount();
-    const table = sessionTitle(item, language);
-    const label = `${table} · ${displayName(item, item.defaultLanguage, language).text} ×${item.quantity}`;
-    setBusy((ids) => [...ids, item.id]);
+    setBusy((ids) => [...ids, id]);
     try {
-      await markServed(item, withTimeout(op.signal));
+      await send(withTimeout(op.signal));
       if (!current()) return;
-      await removeServed([item.id]);
+      await removeServed(items.map((item) => item.id));
       if (!current()) return;
       setError("");
-      setNotice(m.done(label));
+      setNotice(feedback.done);
       void refresh();
     } catch (e) {
       if (!current()) return;
       if (e instanceof ApiError && settled.has(e.code)) {
         setError("");
-        setNotice(m.settled(label));
+        setNotice(feedback.settled);
       } else {
         setNotice("");
-        setError(errorMessage(e, m.unknown(label), language));
+        setError(errorMessage(e, feedback.unknown, language));
       }
-      void refresh();
+      await refresh();
     } finally {
-      if (op.finish()) setBusy((ids) => ids.filter((id) => id !== item.id));
+      if (op.finish()) setBusy((ids) => ids.filter((key) => key !== id));
     }
+  }
+
+  function serve(item: PassItem) {
+    if (item.channel !== "DINE_IN") return;
+    const table = sessionTitle(item, language);
+    const label = `${table} · ${displayName(item, item.defaultLanguage, language).text} ×${item.quantity}`;
+    return recordServed(item.id, [item], (signal) => markServed(item, signal), {
+      done: m.done(label),
+      settled: m.settled(label),
+      unknown: m.unknown(label),
+    });
   }
 
   const items = uniqueBy(
@@ -172,50 +192,27 @@ export function usePass(account: CurrentAccount) {
       void fetchNextPage({ cancelRefetch: false });
   }, [fresh, sections.online.length, hasNextPage, isFetching, isError, fetchNextPage]);
 
-  // An online order leaves as one bag: each of its waiting dishes is marked served in turn, through the
-  // same conditional write as a single dish, and only once none of its dishes is still in the kitchen.
-  // A dish another device or a closure already settled is skipped; any other failure stops the round,
-  // and the refreshed list shows what is left, to tap again.
-  async function handOver(table: PassTable) {
+  // Staff must see the complete bag before handing it over, even though the server
+  // can stamp every waiting line independently of pagination.
+  function handOver(table: PassTable) {
     if (
       !complete ||
-      !fresh ||
-      !isLive() ||
       client.getQueryData(key) !== query.data ||
       table.cooking ||
-      table.channel === "DINE_IN" ||
-      !sameAccount()
+      table.channel === "DINE_IN"
     )
       return;
-    const op = ops.start(table.sessionId);
-    if (!op) return;
-    const current = () => op.isCurrent() && sameAccount();
     const label = sessionTitle(table, language);
-    const served: string[] = [];
-    setBusy((ids) => [...ids, table.sessionId]);
-    try {
-      for (const item of table.items) {
-        try {
-          await markServed(item, withTimeout(op.signal));
-          served.push(item.id);
-        } catch (e) {
-          if (!(e instanceof ApiError && settled.has(e.code))) throw e;
-        }
-        if (!current()) return;
-      }
-      await removeServed(table.items.map((item) => item.id));
-      if (!current()) return;
-      setError("");
-      setNotice(served.length > 0 ? m.handedOver(label, table.channel) : m.handoverSettled(label));
-      void refresh();
-    } catch (e) {
-      if (!current()) return;
-      setNotice("");
-      setError(errorMessage(e, m.handoverUnknown(label), language));
-      void refresh();
-    } finally {
-      if (op.finish()) setBusy((ids) => ids.filter((id) => id !== table.sessionId));
-    }
+    return recordServed(
+      table.sessionId,
+      table.items,
+      (signal) => handOverSession(table.sessionId, signal),
+      {
+        done: m.handedOver(label, table.channel),
+        settled: m.handoverSettled(label),
+        unknown: m.handoverUnknown(label),
+      },
+    );
   }
 
   return {

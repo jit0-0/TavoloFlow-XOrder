@@ -457,7 +457,11 @@ sequenceDiagram
   alt Solo ordini online
     S->>A: POST /api/staff/online/sessions/{id}/complete
   else Con QR al tavolo
-    S->>A: Cucina e Pass, come per i tavoli
+    S->>A: La Cucina segna ogni piatto pronto o annullato
+    opt Consegna al cliente o al rider dal Pass
+      S->>A: POST /api/staff/sessions/{id}/handover
+      A->>D: Blocca la sessione, verifica l'ordine e segna tutti i piatti in attesa in una transazione
+    end
     T->>A: POST /api/owner/sessions/{id}/checkout (oppure close-no-show)
   end
 ```

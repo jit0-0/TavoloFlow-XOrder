@@ -40,4 +40,8 @@ public sealed class KitchenController(KitchenService kitchen, CurrentAccount cur
     [HttpPost("api/staff/orders/{id:guid}/items/{itemId:guid}/served")]
     public async Task<IActionResult> Served(Guid id, Guid itemId, CancellationToken ct) =>
         Ok(await kitchen.ServedAsync(current.RequireUser().RestaurantId, id, itemId, ct));
+
+    [HttpPost("api/staff/sessions/{sessionId:guid}/handover")]
+    public async Task<IActionResult> HandOver(Guid sessionId, CancellationToken ct) =>
+        Ok(await kitchen.HandOverAsync(current.RequireUser().RestaurantId, sessionId, ct));
 }

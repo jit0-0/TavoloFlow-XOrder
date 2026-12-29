@@ -39,7 +39,7 @@ export async function readPass(cursor: string | null, signal: AbortSignal): Prom
   return { ...result, receivedAt: Date.now() };
 }
 
-// Only a READY dish not yet served is accepted; a repeat or a lost race returns ORDER_ITEM_CHANGED.
+// Only a READY dine-in dish not yet served is accepted.
 export async function markServed(item: Pick<PassItem, "id" | "orderId">, signal: AbortSignal) {
   const result = await write<PassItem>(
     `/api/staff/orders/${item.orderId}/items/${item.id}/served`,
@@ -49,5 +49,20 @@ export async function markServed(item: Pick<PassItem, "id" | "orderId">, signal:
   );
   if (result.id !== item.id || typeof result.servedAt !== "string")
     throw new Error("Invalid pass response");
-  return result;
+}
+
+// The server determines which lines to stamp under the session lock.
+export async function handOverSession(sessionId: string, signal: AbortSignal) {
+  const result = await write<{ sessionId: string; servedCount: number }>(
+    `/api/staff/sessions/${sessionId}/handover`,
+    "POST",
+    {},
+    signal,
+  );
+  if (
+    result.sessionId !== sessionId ||
+    !Number.isInteger(result.servedCount) ||
+    result.servedCount < 1
+  )
+    throw new Error("Invalid handover response");
 }

@@ -158,7 +158,9 @@ When no lines remain NEW, the order becomes PROCESSED.
 Cancellation removes the line from the payable amount while retaining its snapshots.
 
 The pass screen, offered only with QR dine-in, lists READY dishes waiting for delivery in ACTIVE visits, grouped by visit.
-Marking a line served records a separate timestamp; it changes neither status nor bill version.
+Dine-in dishes can be served individually. Staff hand over a pickup or delivery order in one action
+once every dish is ready or cancelled. The server stamps all waiting dishes atomically.
+Serving changes neither status nor bill version.
 There is no undo, partial quantity, served history or delivery confirmation dialog.
 Kitchen/pass poll every 10 seconds while visible and online.
 Stale or unsynchronized screens block writes; arrival sounds are subject to browser audio permissions.

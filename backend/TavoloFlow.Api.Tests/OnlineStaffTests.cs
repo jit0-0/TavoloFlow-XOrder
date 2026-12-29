@@ -752,6 +752,114 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         Assert.Equal(("CLOSED", "PAID"), (status.SessionStatus, status.CloseReason));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandOver_TwoDevices_StampsAllReadyLinesOnceAndKeepsTheBillOpen(bool delivery)
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        var request = delivery
+            ? Delivery(shop, Noon, 1)
+            : OnlineTestData.Request(shop.RestaurantId, Noon, 1, shop.Dish.Id);
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 600, 1));
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 800, 1));
+        request.ItemsTotalCents += 1400;
+        await using (var db = database.CreateContext())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+        using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
+        var accepted = await AcceptAsync(owner, request.Id, 30, delivery ? 250 : null);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var sessionId = (
+            await accepted.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>()
+        )!.SessionId;
+        var path = $"/api/staff/sessions/{sessionId}/handover";
+        async Task<BillPage> BillAsync() =>
+            (await owner.GetFromJsonAsync<BillPage>($"/api/staff/sessions/{sessionId}/bill"))!;
+        var order = Assert.Single((await BillAsync()).Orders);
+        Task<HttpResponseMessage> LineAsync(int index, string action) =>
+            PostAsync(
+                staff,
+                $"/api/staff/orders/{order.Id}/items/{order.Items[index].Id}/{action}",
+                new { }
+            );
+
+        Assert.Equal(HttpStatusCode.OK, (await LineAsync(0, "ready")).StatusCode);
+        await AssertErrorAsync(
+            await PostAsync(staff, path, new { }),
+            HttpStatusCode.Conflict,
+            "ONLINE_ORDER_NOT_READY"
+        );
+        Assert.Equal(HttpStatusCode.OK, (await LineAsync(1, "ready")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await LineAsync(2, "cancel")).StatusCode);
+        await AssertErrorAsync(
+            await LineAsync(0, "served"),
+            HttpStatusCode.Conflict,
+            "ONLINE_HANDOVER_REQUIRED"
+        );
+        await AssertErrorAsync(
+            await staff.PostAsJsonAsync(path, new { }),
+            HttpStatusCode.BadRequest,
+            "CSRF_VALIDATION_FAILED"
+        );
+        var other = await OnlineTestData.SeedShopAsync(database);
+        using var foreign = await OnlineTestData.LoginAsync(host, other.Staff);
+        await AssertErrorAsync(
+            await PostAsync(foreign, path, new { }),
+            HttpStatusCode.NotFound,
+            "SESSION_NOT_FOUND"
+        );
+        Assert.Equal(2, (await staff.GetFromJsonAsync<PassPage>("/api/staff/pass"))!.TotalCount);
+        var before = await BillAsync();
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var results = await Task.WhenAll(
+            PostAsync(staff, path, new { }),
+            PostAsync(owner, path, new { })
+        );
+        var success = Assert.Single(results, r => r.IsSuccessStatusCode);
+        Assert.Equal(
+            new HandoverResponse(sessionId, 2),
+            await success.Content.ReadFromJsonAsync<HandoverResponse>()
+        );
+        await AssertErrorAsync(
+            Assert.Single(results, r => !r.IsSuccessStatusCode),
+            HttpStatusCode.Conflict,
+            "ORDER_ITEM_CHANGED"
+        );
+        Assert.Empty((await staff.GetFromJsonAsync<PassPage>("/api/staff/pass"))!.Items);
+        var after = await BillAsync();
+        Assert.Equal(before.Summary, after.Summary);
+        Assert.Equal(before.Orders.Single().ProcessedAt, after.Orders.Single().ProcessedAt);
+        await using var check = database.CreateContext();
+        var lines = await check.OrderItems.Where(i => i.OrderId == order.Id).ToArrayAsync();
+        Assert.Null(Assert.Single(lines, i => i.Status == OrderItemStatus.Cancelled).ServedAt);
+        Assert.All(
+            lines.Where(i => i.Status == OrderItemStatus.Ready),
+            i => Assert.Equal(Noon.AddMinutes(1), i.ServedAt)
+        );
+
+        var closed = await PostAsync(
+            owner,
+            $"/api/owner/sessions/{sessionId}/checkout",
+            new
+            {
+                expectedBillVersion = after.Summary.BillVersion,
+                confirmedTotalCents = after.Summary.TotalAmountCents,
+            }
+        );
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        await AssertErrorAsync(
+            await PostAsync(staff, path, new { }),
+            HttpStatusCode.Conflict,
+            "SESSION_CLOSED"
+        );
+    }
+
     [Fact]
     public async Task Accept_Delivery_TakesTheFeeAndDeliveryTimes_WhateverTheSwitch()
     {

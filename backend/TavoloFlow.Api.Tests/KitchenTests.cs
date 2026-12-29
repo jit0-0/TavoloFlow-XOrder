@@ -779,6 +779,11 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         Assert.Null(waiting.ServedAt);
         Assert.All(page.Items.Concat(rest.Items), i => Assert.Equal("PROCESSED", i.OrderStatus));
         Assert.Equal(rest.Items.Single().ReadyAt, page.LatestReadyAt);
+        await AssertErrorAsync(
+            await PostAsync(staff, $"/api/staff/sessions/{waiting.SessionId}/handover", new { }),
+            HttpStatusCode.NotFound,
+            "SESSION_NOT_FOUND"
+        );
         var json = await staff.GetStringAsync("/api/staff/pass");
         foreach (var secret in new[] { "clientRequestId", "joinCode", "unitPriceCents" })
             Assert.DoesNotContain(secret, json);
@@ -970,6 +975,54 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
         Assert.NotNull(saved.ServedAt);
     }
 
+    [Fact]
+    public async Task HandOver_FailureAfterUpdate_RollsBackTheBagAndPreservesEarlierServings()
+    {
+        using var host = new AccountTestHost(database);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        var now = new DateTime(2026, 11, 16, 11, 0, 0, DateTimeKind.Utc);
+        host.Clock.Set(now);
+        var request = OnlineTestData.Request(shop.RestaurantId, now, 1, shop.Dish.Id);
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 600, 1));
+        request.Lines.Add(OnlineTestData.Line(shop.Dish.Id, 800, 1));
+        request.ItemsTotalCents += 1400;
+        var session = OnlineTestData.Accept(request, now, true);
+        var order = session.Orders.Single();
+        await using var db = database.CreateContext();
+        db.AddRange(request, session);
+        await db.SaveChangesAsync();
+        var kitchen = new KitchenService(db, host.Clock);
+        foreach (var item in order.Items)
+            await kitchen.ReadyAsync(shop.RestaurantId, order.Id, item.Id, default);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await using (var failing = Intercepted(new FailHandover()))
+        {
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new KitchenService(failing, host.Clock).HandOverAsync(
+                    shop.RestaurantId,
+                    session.Id,
+                    default
+                )
+            );
+            Assert.Equal("Injected handover failure.", failure.Message);
+        }
+        Assert.Equal(3, (await kitchen.PassAsync(shop.RestaurantId, null, 50, default)).TotalCount);
+
+        // An older tablet could have handed over just the first line before the upgrade.
+        var first = order.Items.First().Id;
+        await db
+            .OrderItems.Where(i => i.Id == first)
+            .ExecuteUpdateAsync(u => u.SetProperty(i => i.ServedAt, now));
+        var result = await kitchen.HandOverAsync(shop.RestaurantId, session.Id, default);
+        Assert.Equal(2, result.ServedCount);
+        var saved = await db
+            .OrderItems.AsNoTracking()
+            .Where(i => i.OrderId == order.Id)
+            .ToDictionaryAsync(i => i.Id, i => i.ServedAt);
+        Assert.Equal(now, saved[first]);
+        Assert.All(saved.Where(i => i.Key != first), i => Assert.Equal(now.AddMinutes(1), i.Value));
+    }
+
     private async Task<Setup> SeedAsync(AccountTestHost host)
     {
         await using var db = database.CreateContext();
@@ -1084,6 +1137,24 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
                 .AddInterceptors(interceptor)
                 .Options
         );
+
+    private sealed class FailHandover : DbCommandInterceptor
+    {
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData data,
+            int result,
+            CancellationToken ct = default
+        )
+        {
+            if (command.CommandText.StartsWith("UPDATE order_items", StringComparison.Ordinal))
+            {
+                Assert.Equal(3, result);
+                throw new InvalidOperationException("Injected handover failure.");
+            }
+            return ValueTask.FromResult(result);
+        }
+    }
 
     private sealed class FailVersion : DbCommandInterceptor
     {
