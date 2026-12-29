@@ -1,5 +1,5 @@
 import { useContext, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { BellRing } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -8,8 +8,9 @@ import type { CurrentAccount } from "@/features/accounts/api";
 import { onlineRing, onlineRingTwice } from "@/lib/alert-sound";
 import { syncIsFresh } from "@/lib/live-view";
 import { useAlertSound } from "@/lib/useAlertSound";
-import { useLiveView } from "@/lib/useLiveView";
+import { isLive, onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
+import { storeKey } from "@/lib/store-views";
 import { onlinePendingQuery } from "./api";
 import { onlineOrdersMessages } from "./messages";
 import { PreparationContext } from "./preparation-context";
@@ -40,6 +41,18 @@ function measureBanner(banner: HTMLDivElement | null) {
 export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
   const m = onlineOrdersMessages[useStaffLanguage()];
   const view = useLiveView();
+  const client = useQueryClient();
+  // This banner stays mounted across staff routes. Disabled observers alone
+  // would let pre-suspension reads land with a fresh timestamp after resume.
+  useEffect(
+    () =>
+      onLifecycleChange(() => {
+        if (isLive()) return;
+        for (const view of ["online-pending", "online-active", "online-not-accepted"] as const)
+          void client.cancelQueries({ queryKey: storeKey(view, account) });
+      }),
+    [client, account],
+  );
   const pending = useQuery({
     ...onlinePendingQuery(account),
     enabled: view.active,

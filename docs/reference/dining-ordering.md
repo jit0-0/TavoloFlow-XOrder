@@ -225,8 +225,9 @@ return `BILL_LIMIT_REACHED`; an existing intent still recovers before first-subm
 ## Frontend state and unknown results
 
 Carts use tab-local sessionStorage keyed by `tavoloflow:cart:{restaurantId}:{tableId}` and retain
-the observed visit (null before opening). Same item, same options and trimmed remark merge;
-differing options or remarks stay separate. In the cart (QR, online and staff), a line without a note
+the observed visit (null before opening). Adding an identical plain choice increments its quantity. While notes
+are edited, each row keeps its identity. Review refreshes the menu, then combines matching dishes,
+options and trimmed remarks. Exceeding a limit leaves the editable draft intact. In the cart (QR, online and staff), a line without a note
 shows a small "Add note" link that opens and focuses its field; a field left empty folds back into the
 link, and a line with a note always shows its field. Carts are version 3: each line keeps a snapshot of its
 dish (including its nullable sale price) and its chosen options (id, group id, names, delta), refreshed
@@ -239,7 +240,9 @@ LAN environments.
 
 Before POST, save and read back the complete intent. Storage failure allows editing but blocks
 submission; pending intents freeze edits. Server order responses are not persisted locally.
-The phone cart is a browser history step. Reloading with a cleared cart skips that step and shows the
+Dismissing the phone cart by button, gesture or Back abandons review and any pending price
+read. The next review checks the same draft again. This never cancels submission or lookup.
+Editing a new order clears the previous receipt. The phone cart is a browser history step. Reloading with a cleared cart skips that step and shows the
 menu. A saved draft or pending submission can still restore the cart.
 
 | Situation                                 | Required recovery                                                                          |

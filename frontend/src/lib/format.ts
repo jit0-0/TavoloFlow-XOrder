@@ -30,7 +30,7 @@ export function formatMoney(cents: number, language: Language = "zh"): string {
 
 // "2.5 km", from metres, with a no-break space; Italian uses a decimal comma.
 export function formatKm(meters: number, language: Language = "zh"): string {
-  const km = String(Math.round(meters / 100) / 10);
+  const km = String(meters / 1000);
   return `${language === "it" ? km.replace(".", ",") : km}\u00a0km`;
 }
 

@@ -259,6 +259,8 @@ dotnet test TavoloFlow.slnx
 cd frontend
 node --test --test-isolation=none tests/*.test.ts
 npm run build
+npx playwright install chromium
+npm run test:e2e
 npm run lint
 ```
 

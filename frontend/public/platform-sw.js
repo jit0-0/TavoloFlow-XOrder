@@ -42,14 +42,17 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const target = new URL(restaurantsPage, self.location.origin).href;
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const platform = windows.find((client) => {
-        const path = new URL(client.url).pathname;
+      const client = windows.find((window) => {
+        const path = new URL(window.url).pathname;
         return path === "/platform" || path.startsWith("/platform/");
       });
-      if (platform) {
-        await platform.focus();
-        if (platform.url === target) return;
-        if (await platform.navigate(target).catch(() => null)) return;
+      if (client) {
+        try {
+          await client.focus();
+          if (client.url === target || (await client.navigate(target))) return;
+        } catch {
+          // The selected window may have disappeared since matchAll.
+        }
       }
       await self.clients.openWindow(target);
     })(),

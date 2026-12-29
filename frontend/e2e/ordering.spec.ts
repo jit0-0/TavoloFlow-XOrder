@@ -1,0 +1,400 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const id = (n: number) => "aaaaaaaa-bbbb-4ccc-a111-" + String(n).padStart(12, "0");
+const sessionId = id(3);
+const time = (minutes: number) => new Date(Date.now() + minutes * 60000).toISOString();
+const restaurant = {
+  id: id(1),
+  name: "Demo",
+  defaultLanguage: "en",
+  theme: "LACQUER",
+  joinCodeRequired: true,
+  dineInEnabled: true,
+  orderingEnabled: true,
+  serviceStatus: "ACTIVE",
+  currencyCode: "EUR",
+  publicPhone: null,
+  deliveryEnabled: false,
+  deliveryTiers: [],
+  holiday: null,
+};
+const dish = {
+  id: id(10),
+  categoryId: id(9),
+  nameEn: "Ramen",
+  nameIt: "Pasta",
+  nameZh: "拉面",
+  descriptionEn: null,
+  descriptionIt: null,
+  descriptionZh: null,
+  priceCents: 1350,
+  salePriceCents: null,
+  itemCode: null,
+  optionGroupIds: [],
+  allergenReviewed: true,
+  allergenCodes: [],
+  isAvailable: true,
+  imageId: null,
+};
+const menu = {
+  restaurantId: restaurant.id,
+  defaultLanguage: "en",
+  availableLanguages: ["en", "it", "zh"],
+  allergens: [],
+  optionGroups: [],
+  categories: [{ id: id(9), nameEn: "Food" }],
+  items: [dish, { ...dish, id: id(11), nameEn: "Gyoza" }],
+};
+const access = {
+  restaurantId: restaurant.id,
+  tableId: id(2),
+  sessionId,
+  status: "ACTIVE",
+  serviceStatus: "ACTIVE",
+  isTableEnabled: true,
+  orderingEnabled: true,
+};
+const accessPath = "/public/sessions/" + sessionId + "/access";
+const button = (page: Page, name: RegExp | string) =>
+  page.getByRole("button", { name, exact: typeof name === "string" });
+const add = (page: Page) => button(page, "Add to cart: Ramen");
+const openCart = (page: Page) => button(page, /View cart/i).click();
+
+type Reply = { json: unknown; status?: number };
+type Handlers = Record<string, (url: URL) => Reply | Promise<Reply>>;
+async function setup(page: Page, handlers: Handlers = {}) {
+  const defaults: Record<string, unknown> = {
+    "/auth/me": {
+      restaurantId: id(1),
+      userId: id(5),
+      username: "owner",
+      role: "OWNER",
+      restaurantName: "Demo",
+      restaurantTheme: "LACQUER",
+      services: { online: true, dineIn: true },
+      mustChangePassword: false,
+    },
+    "/staff/push/key": { publicKey: null },
+    "/auth/csrf": { token: "test" },
+    "/public/csrf": { token: "test" },
+    "/staff/menu": menu,
+    "/staff/online/pending": { items: [], now: time(0), delivery: null },
+    "/staff/online/active": { items: [] },
+    "/staff/online/not-accepted": { items: [], now: time(0) },
+    "/public/qr/demo/bootstrap": {
+      restaurant,
+      menu,
+      table: { id: id(2), tableLabel: "A1", isEnabled: true },
+      activeSessionId: sessionId,
+    },
+    [accessPath]: access,
+    ["/public/sessions/" + sessionId + "/orders"]: {
+      items: [],
+      nextCursor: null,
+      totalAmountCents: 0,
+    },
+    "/public/r/demo/bootstrap": {
+      restaurant,
+      menu,
+      status: "OPEN",
+      payment: { mode: "ONLINE_ONLY", testMode: true, prepayScheduledPickup: false },
+      pickupCalendar: null,
+      pickupTimes: null,
+      turnstile: null,
+    },
+    "/public/r/demo/ordering-context": { pending: null, awaitingPayment: null },
+  };
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://127.0.0.1:4173") return route.abort();
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    const key = url.pathname.slice(4);
+    const handler = handlers[key] ?? handlers[key.replace(/\/by-client-id\/.+$/, "/by-client-id")];
+    if (handler) return route.fulfill(await handler(url));
+    if (!(key in defaults)) throw new Error("Missing test response for " + key);
+    return route.fulfill({ json: defaults[key] });
+  });
+}
+
+test("typing a note that matches another line temporarily keeps focus on its own dish", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto("/r/demo");
+  await add(page).click();
+  await openCart(page);
+  const notes = page.locator("#cart input");
+  await button(page, /Add note.*Ramen/).click();
+  await notes.first().fill("no onions");
+  await button(page, "Close").click();
+  await add(page).click();
+  await button(page, "Add to cart: Gyoza").click();
+  await openCart(page);
+  await button(page, /Add note.*Gyoza/).click();
+  await notes.last().fill("spicy");
+  await button(page, /Add note.*Ramen/).click();
+  await notes.nth(1).pressSequentially("no onions please");
+  await expect(notes.nth(1)).toHaveValue("no onions please");
+  await expect(notes.nth(2)).toHaveValue("spicy");
+  await page.reload();
+  await expect(notes.nth(1)).toHaveValue("no onions please");
+});
+
+test("dismissing QR review unlocks the draft and the next review rereads prices", async ({
+  page,
+}) => {
+  let price = 1350;
+  await setup(page, {
+    "/public/qr/demo/bootstrap": () => ({
+      json: {
+        restaurant,
+        menu: { ...menu, items: [{ ...dish, priceCents: price }] },
+        table: { id: id(2), tableLabel: "A1", isEnabled: true },
+        activeSessionId: sessionId,
+      },
+    }),
+  });
+  await page.goto("/q/demo");
+  await add(page).click();
+  await openCart(page);
+  await button(page, /Add note.*Ramen/).click();
+  await page.locator("#cart input").fill("less salt");
+  for (const close of ["back", "close", "swipe"]) {
+    await button(page, "Review order").click();
+    await expect(button(page, "Confirm and place order")).toBeVisible();
+    await expect(page.locator("#cart")).toContainText((price / 100).toFixed(2));
+    if (close === "back") await page.goBack();
+    else if (close === "close") await button(page, "Close").click();
+    else {
+      const box = await page.getByRole("dialog").boundingBox();
+      const start = box!.y + 10;
+      await page.mouse.move(160, start);
+      await page.mouse.down();
+      await page.mouse.move(160, start + box!.height * 0.8, { steps: 10 });
+      await page.mouse.up();
+    }
+    await expect(add(page)).toBeEnabled();
+    price += 100;
+    await openCart(page);
+    await expect(page.locator("#cart input")).toHaveValue("less salt");
+  }
+});
+
+test("a poll during join cannot swallow the successful result", async ({ page }) => {
+  const join = gate();
+  let joined = false,
+    reads = 0,
+    joining = false;
+  await setup(page, {
+    [accessPath]: () => {
+      reads++;
+      return joined ? { json: access } : { status: 401, json: { code: "GUEST_AUTH_REQUIRED" } };
+    },
+    "/public/qr/demo/join": async () => {
+      joining = true;
+      await join.promise;
+      joined = true;
+      return { json: access };
+    },
+  });
+  await page.clock.install();
+  await page.goto("/q/demo");
+  const code = page.locator("#guest-join-code");
+  await expect(code).toBeVisible();
+  await page.clock.fastForward(27000);
+  await code.fill("123456");
+  await code.press("Enter");
+  await expect.poll(() => joining).toBe(true);
+  const before = reads;
+  await page.clock.fastForward(4000);
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  join.resolve();
+  await expect(code).toBeHidden();
+  await expect.poll(() => reads).toBeGreaterThan(before + 1);
+});
+
+test("payment authorization recovered while still at checkout opens status once", async ({
+  page,
+}) => {
+  let authorized = false,
+    posts = 0;
+  const order = { statusToken: "test", number: 12, expiresAt: time(9) };
+  await setup(page, {
+    "/public/r/demo/requests": () => {
+      posts++;
+      return { status: 503, json: { code: "ONLINE_PAYMENT_UNAVAILABLE" } };
+    },
+    "/public/r/demo/requests/by-client-id": () => ({
+      json: { ...order, paymentStatus: authorized ? "AUTHORIZED" : "AWAITING" },
+    }),
+    "/public/online-orders/test/payment-check": () => {
+      authorized = true;
+      return { json: { paymentUrl: null } };
+    },
+    "/public/online-orders/test": () => ({
+      json: {
+        ...order,
+        restaurant,
+        phase: "WAITING",
+        customerName: "Mario",
+        fulfillment: "PICKUP",
+        submittedAt: time(0),
+        items: [],
+        totalAmountCents: 1350,
+        payment: { authorized: true, amountCents: 1350 },
+      },
+    }),
+  });
+  await page.goto("/r/demo");
+  await add(page).click();
+  await openCart(page);
+  await button(page, "Checkout").click();
+  await page.locator("#online-name").fill("Mario");
+  await page.locator("#online-phone").fill("+390123456789");
+  await button(page, /^Pay €/).click();
+  await page.locator("#root").getByRole("button", { name: "Check the result" }).click();
+  await page
+    .locator("#root")
+    .getByRole("button", { name: /Continue paying/ })
+    .click();
+  await expect(page).toHaveURL(/\/o\/test$/);
+  await expect(page.getByText("No. 12")).toBeVisible();
+  expect(posts).toBe(1);
+});
+
+test("a changed menu default never renames the fields of an open editor", async ({ page }) => {
+  let language = "en";
+  await setup(page, {
+    "/staff/menu": () => ({
+      json: {
+        ...menu,
+        defaultLanguage: language,
+        categories: [{ id: id(9), nameEn: language === "en" ? "Food" : "Updated category" }],
+      },
+    }),
+  });
+  await page.goto("/staff/menu");
+  await button(page, /^Edit: Ramen/).click();
+  await page.locator("#nameEn").fill("Noodles");
+  await page.locator("#descriptionEn").fill("Broth");
+  language = "it";
+  await page.context().setOffline(true);
+  const response = page.waitForResponse("**/api/staff/menu");
+  await page.context().setOffline(false);
+  await response;
+  await expect(page.locator("#categoryId")).toContainText("Updated category");
+  await expect(page.locator("#nameIt")).toHaveValue("Pasta");
+  await expect(page.locator("#nameEn")).toHaveValue("Noodles");
+  await expect(page.locator("#descriptionEn")).toHaveValue("Broth");
+});
+
+test("pass waits for every page before handing over the bag and keeps dine-in available", async ({
+  page,
+}) => {
+  const next = gate();
+  let attempts = 0;
+  const served: string[] = [];
+  const items = Array.from({ length: 101 }, (_, index) => {
+    const online = index === 0 || index === 100;
+    return {
+      ...dish,
+      id: id(100 + index),
+      orderId: id(40),
+      quantity: 1,
+      remark: null,
+      options: [],
+      orderStatus: "PROCESSED",
+      defaultLanguage: "en",
+      sessionId: online ? id(4) : sessionId,
+      channel: online ? "DELIVERY" : "DINE_IN",
+      tableLabel: online ? null : "A1",
+      online: online ? { number: 11, customerName: "Mario", estimatedAt: time(10) } : null,
+      readyAt: time(-1),
+      servedAt: null,
+    };
+  });
+  const handlers: Handlers = {
+    "/staff/pass": async (url) => {
+      const second = url.searchParams.has("cursor");
+      if (second && ++attempts === 1) {
+        await next.promise;
+        return { status: 503, json: { code: "UNAVAILABLE" } };
+      }
+      const waiting = items.filter((i) => !served.includes(i.id));
+      return {
+        json: {
+          items: second ? waiting.slice(100) : waiting.slice(0, 100),
+          nextCursor: !second && waiting.length > 100 ? "more" : null,
+          totalCount: waiting.length,
+          latestReadyAt: items[0].readyAt,
+        },
+      };
+    },
+  };
+  for (const item of [items[0], items[100]])
+    handlers["/staff/orders/" + item.orderId + "/items/" + item.id + "/served"] = () => {
+      served.push(item.id);
+      return { json: { ...item, servedAt: time(0) } };
+    };
+  await setup(page, handlers);
+  await page.goto("/staff/pass");
+  const handOver = button(page, /Handed to rider/);
+  await expect.poll(() => attempts).toBe(1);
+  await expect(button(page, /served/i).first()).toBeEnabled();
+  await expect(handOver).toBeDisabled();
+  next.resolve();
+  await expect(page.getByText(/Incomplete list/)).toBeVisible();
+  await expect(button(page, /served/i).first()).toBeEnabled();
+  await expect(handOver).toBeDisabled();
+  await button(page, "Load more dishes").click();
+  await handOver.click();
+  await expect.poll(() => served).toEqual([items[0].id, items[100].id]);
+});
+
+test("reconnect discards the old pending read and the floor locks immediately offline", async ({
+  page,
+}) => {
+  const old = gate(),
+    fresh = gate();
+  let reads = 0;
+  await setup(page, {
+    "/staff/floor": () => ({ json: { ...restaurant, tables: [] } }),
+    "/staff/online/pending": async () => {
+      const first = ++reads === 1;
+      await (first ? old : fresh).promise;
+      return { json: { items: [], now: time(0), delivery: null } };
+    },
+  });
+  await page.goto("/staff/floor");
+  const toggle = page.getByRole("switch").first();
+  await expect(toggle).toBeEnabled();
+  await expect.poll(() => reads).toBe(1);
+  await page.context().setOffline(true);
+  await expect(toggle).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect.poll(() => reads).toBeGreaterThan(1);
+  old.resolve();
+  fresh.resolve();
+  await expect(toggle).toBeEnabled();
+});
+
+function gate() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+test("failed route chunks offer a localized reload without leaving the route", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => localStorage.setItem("tavoloflow:staff-language", "it"));
+  const chunk = /\/assets\/staff\.menu-[^/]+\.js$/;
+  await page.route(chunk, (route) => route.abort());
+  await page.goto("/staff/menu");
+  await expect(button(page, "Ricarica la pagina")).toBeVisible();
+  await expect(page).toHaveURL(/\/staff\/menu$/);
+  await page.unroute(chunk);
+  await button(page, "Ricarica la pagina").click();
+  await expect(page.getByRole("heading", { name: "Gestione menu" })).toBeVisible();
+});

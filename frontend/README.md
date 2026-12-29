@@ -8,15 +8,17 @@ For the ready-to-run Docker demo, start with the [root README](../README.md#quic
 
 Run from this directory with Node 24:
 
-| Command                                             | Purpose                                                                   |
-| --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `npm ci`                                            | Install the locked dependency set                                         |
-| `npm run dev`                                       | Serve `http://localhost:5173`, proxying `/api` to `http://localhost:5093` |
-| `npm run build`                                     | Run Vite, generate route tree and production output, then `tsc -b`        |
-| `npm run lint`                                      | Oxlint checks                                                             |
-| `npm run format` / `npm run format:check`           | Write/check Prettier formatting                                           |
-| `node --test --test-isolation=none tests/*.test.ts` | Run pure TypeScript logic tests with Node's runner                        |
-| `npm run preview`                                   | Preview production output at `http://localhost:4173`                      |
+| Command                                             | Purpose                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm ci`                                            | Install the locked dependency set                                                                 |
+| `npm run dev`                                       | Serve `http://localhost:5173`, proxying `/api` to `http://localhost:5093`                         |
+| `npm run build`                                     | Run Vite, generate route tree and production output, then `tsc -b`                                |
+| `npm run lint`                                      | Oxlint checks                                                                                     |
+| `npm run format` / `npm run format:check`           | Write/check Prettier formatting                                                                   |
+| `node --test --test-isolation=none tests/*.test.ts` | Run pure TypeScript logic tests with Node's runner                                                |
+| `npx playwright install chromium`                   | Install the test browser after `npm ci`                                                           |
+| `npm run test:e2e`                                  | Run Chromium against the last production build on loopback port 4173 with simulated API responses |
+| `npm run preview`                                   | Preview production output at `http://localhost:4173`                                              |
 
 The API must run separately for native development. Vite uses strict port 5173 rather than silently
 switching ports. `vite build` generates `src/routeTree.gen.ts` before TypeScript checks route types;
@@ -36,7 +38,7 @@ Store, Guest, Platform and anonymous requests use separate helpers in `lib/api.t
 reads omit credentials. Protected query keys isolate identities and restaurant/account/visit data;
 writes have no automatic retry or offline queue. The domain documents describe their recovery rules.
 
-Every hook that writes follows the same shape:
+Order and service hooks share these recovery patterns.
 
 - `useOperations()` (`lib/operations.ts`) tracks the requests in flight, one per key. A result may
   apply only while `op.isCurrent()`. A lifecycle change calls `cancelAll()`, and unmounting cancels

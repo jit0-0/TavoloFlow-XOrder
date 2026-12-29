@@ -16,7 +16,10 @@ export type OrderInput = {
   clientRequestId: string;
   items: OrderLineInput[];
 };
+// Symbols survive line edits via spread but never enter storage or the request body.
+export const draftKey = Symbol("draftKey");
 export type CartLine = {
+  [draftKey]?: number;
   item: MenuItem;
   // Snapshots of the chosen options in display order, refreshed with the dish.
   options: ChosenOption[];
@@ -127,9 +130,9 @@ export function addableQuantity(
   item: LineChoice["item"],
   options: LineChoice["options"],
 ) {
-  const same = lines.find((line) => sameLine(line, { item, options, remark: "" }));
-  if (!same && lines.length >= MAX_LINES) return 0;
-  const line = MAX_LINE_QUANTITY - (same?.quantity ?? 0);
+  const same = lines.filter((line) => sameLine(line, { item, options, remark: "" }));
+  if (!same.length && lines.length >= MAX_LINES) return 0;
+  const line = MAX_LINE_QUANTITY - portionCount(same);
   return Math.max(0, Math.min(line, MAX_PORTIONS - portionCount(lines)));
 }
 
@@ -152,13 +155,19 @@ export function addItem<C extends CartDraft>(
   quantity = 1,
 ): C {
   if (cart.pending) return cart;
+  if (!Number.isInteger(quantity) || quantity < 1) throw new CartError("limits");
   if (!item.isAvailable || !item.allergenReviewed) throw new CartError("unavailable");
   if (selectionIssue(item, groups, optionIds)) throw new CartError("options");
   const options = chosenOptions(item, groups, optionIds);
-  return validateCart({
-    ...cart,
-    lines: merge([...cart.lines, { item, options, quantity, remark: "" }]),
-  });
+  // Only increment the matching line. Other notes may still be in the middle of an edit.
+  const choice = { item, options, quantity, remark: "" };
+  const index = cart.lines.findIndex((line) => sameLine(line, choice));
+  if (index >= 0) {
+    if (quantity > addableQuantity(cart.lines, item, options)) throw new CartError("limits");
+    return editLine(cart, index, { quantity: cart.lines[index].quantity + quantity });
+  }
+  const key = 1 + Math.max(0, ...cart.lines.map((line) => line[draftKey] ?? 0));
+  return validateCart({ ...cart, lines: [...cart.lines, { ...choice, [draftKey]: key }] });
 }
 export function editLine<C extends CartDraft>(
   cart: C,
@@ -168,10 +177,8 @@ export function editLine<C extends CartDraft>(
   if (cart.pending) return cart;
   return validateCart({
     ...cart,
-    lines: merge(
-      cart.lines.flatMap((line, i) =>
-        i !== index ? [line] : patch.quantity === 0 ? [] : [{ ...line, ...patch }],
-      ),
+    lines: cart.lines.flatMap((line, i) =>
+      i !== index ? [line] : patch.quantity === 0 ? [] : [{ ...line, ...patch }],
     ),
   });
 }
@@ -188,7 +195,8 @@ export function refreshCart<C extends CartDraft>(
     if (selectionIssue(item, groups, ids)) throw new CartError("options");
     return { ...line, item, options: chosenOptions(item, groups, ids) };
   });
-  return validateCart({ ...cart, lines });
+  // Only review may merge lines. A matching prefix while typing is not a finished note.
+  return validateCart({ ...cart, lines: merge(lines) });
 }
 export function createIntent(cart: Cart, sessionId: string, requestId: string): OrderInput {
   validateCart(cart);
@@ -273,7 +281,8 @@ export function restoreLines(value: unknown): CartLine[] {
     )
   )
     throw new Error();
-  return lines.map((l) => ({
+  return lines.map((l, index) => ({
+    [draftKey]: index + 1,
     item: l.item,
     options: l.options.map((o) => ({
       id: o.id,

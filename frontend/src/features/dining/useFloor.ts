@@ -3,10 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { ApiError, errorMessage, withTimeout } from "@/lib/api";
 import { invalidateStoreViews } from "@/lib/store-views";
-import { isLive, onLifecycleChange } from "@/lib/useLiveView";
+import { syncIsFresh, syncIsStalled } from "@/lib/live-view";
+import { isLive, onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import {
+  floorKey,
   floorQuery,
   openTable,
   readFloor,
@@ -33,8 +35,41 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
   const language = useStaffLanguage();
   const m = diningMessages[language];
 
-  const floor = useQuery(floorQuery(account));
-  const session = useQuery(sessionQuery(account, selected));
+  const view = useLiveView();
+  const [openedAt] = useState(Date.now);
+  const since = Math.max(view.resumeAfter, openedAt);
+  const floor = useQuery({ ...floorQuery(account), enabled: view.active });
+  const session = useQuery({
+    ...sessionQuery(account, selected),
+    enabled: view.active && !!selected,
+  });
+  // Allow a 30-second poll to finish before the previous read expires.
+  const fresh = syncIsFresh(
+    floor.dataUpdatedAt,
+    view.now,
+    since,
+    view.active,
+    floor.isError,
+    60_000,
+  );
+  const sessionFresh = syncIsFresh(
+    session.dataUpdatedAt,
+    view.now,
+    since,
+    view.active,
+    session.isError,
+    60_000,
+  );
+  const stalled = syncIsStalled(fresh, view.now, since, view.active, floor.isError);
+  useEffect(
+    () =>
+      onLifecycleChange(() => {
+        if (isLive()) return;
+        void client.cancelQueries({ queryKey: floorKey(account) });
+        if (selected) void client.cancelQueries({ queryKey: sessionKey(account, selected) });
+      }),
+    [client, account, selected],
+  );
 
   const [busy, setBusy] = useState(false);
   // Session-specific feedback belongs inside the detail sheet, above the join code.
@@ -91,7 +126,7 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
   }
 
   const recover = useCallback(async () => {
-    if (!pending) return;
+    if (!pending || !isLive()) return;
     const op = ops.start("floor");
     if (!op) return;
     setBusy(true);
@@ -99,7 +134,7 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
     setCode(null);
     try {
       // Both writes are checked on the floor: the switch's state, or the table's open visit.
-      const data = await readFloor(op.signal);
+      const data = await readFloor(withTimeout(op.signal));
       if (!op.isCurrent()) return;
       client.setQueryData(floorQuery(account).queryKey, data);
       if (pending.kind === "accepting") setNotice(m.checkedAccepting(data.orderingEnabled));
@@ -131,15 +166,19 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
     const initial = window.setTimeout(() => void recover(), 0);
     const stop = onLifecycleChange(() => {
       if (isLive()) void recover();
+      else {
+        ops.cancelAll();
+        setBusy(false);
+      }
     });
     return () => {
       window.clearTimeout(initial);
       stop();
     };
-  }, [recover]);
+  }, [recover, ops]);
 
   async function open(table: FloorTable) {
-    if (pending) return;
+    if (pending || !fresh || !isLive()) return;
     const op = ops.start("floor");
     if (!op) return;
     const action: PendingDiningAction = { kind: "open", tableId: table.id };
@@ -175,7 +214,7 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
   // Sends the target state, so a pause confirmed after another device already changed the switch
   // still pauses instead of flipping it back.
   async function setAccepting(enabled: boolean) {
-    if (!floor.data || pending) return;
+    if (!floor.data || pending || !fresh || !isLive()) return;
     const op = ops.start("floor");
     if (!op) return;
     remember({ kind: "accepting", enabled });
@@ -198,7 +237,7 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
   }
 
   async function viewCode() {
-    if (!selected) return;
+    if (!selected || !sessionFresh || !fresh || !isLive()) return;
     const op = ops.start("floor");
     if (!op) return;
     const generation = ++codeGeneration.current;
@@ -219,6 +258,10 @@ export function useFloor(account: CurrentAccount, selected: string, select: (id:
 
   return {
     floor,
+    fresh,
+    sessionFresh,
+    view,
+    stalled,
     session,
     busy,
     pending,

@@ -173,7 +173,13 @@ export function useStaffOrder({
       setReview(draft);
     } catch (e) {
       if (op.isCurrent())
-        setFeedback(e instanceof CartError ? m.changed : errorMessage(e, m.menuError, language));
+        setFeedback(
+          e instanceof CartError
+            ? e.issue === "limits"
+              ? orderMessages[language].limits
+              : m.changed
+            : errorMessage(e, m.menuError, language),
+        );
     } finally {
       if (op.finish()) setBusy(false);
     }

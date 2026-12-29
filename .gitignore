@@ -88,3 +88,5 @@ dist-ssr
 /deploy/web/
 /deploy/backups/
 /deploy/state/
+test-results/
+playwright-report/

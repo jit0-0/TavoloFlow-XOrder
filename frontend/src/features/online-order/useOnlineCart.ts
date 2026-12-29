@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ApiError, withTimeout } from "@/lib/api";
 import { randomUuid } from "@/lib/ids";
 import { isLive, useLiveActive } from "@/lib/useLiveView";
@@ -71,6 +71,7 @@ import {
 export function useOnlineCart(slug: string, data: OnlineMenu, language: Language) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const restaurantId = data.restaurant.id;
   const key = onlineCartKey(restaurantId);
   const [initial] = useState(() => {
@@ -216,7 +217,7 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
 
   // The submission is stored (submissionOutcome). Placed: forget the cart, remember the status link
   // for this restaurant and open it, except when a background read finds a payment completed on
-  // Stripe, whose return already showed the status page: the customer came back to the menu on purpose.
+  // Stripe and the customer already returned to the menu. A checkout without its review is blank.
   // Not paid yet: remember the link, keep the intent and open Stripe's page when there is one. Lapsed:
   // nothing reached the restaurant, so the cart is free again with its dishes and checkout filled in
   // as the order was sent.
@@ -245,10 +246,17 @@ export function useOnlineCart(slug: string, data: OnlineMenu, language: Language
       setReview(null);
       setForm((value) => ({ ...value, pickupDate: undefined, pickupTime: undefined }));
       setRefusedPickupTime(undefined);
-      if (!(read && result.paymentStatus === "AUTHORIZED"))
-        void navigate({ to: "/o/$token", params: { token: result.statusToken } });
+      const checkout =
+        router.state.location.pathname ===
+        router.buildLocation({ to: "/r/$slug/checkout", params: { slug } }).pathname;
+      if (checkout || !read || result.paymentStatus !== "AUTHORIZED")
+        void navigate({
+          to: "/o/$token",
+          params: { token: result.statusToken },
+          replace: checkout,
+        });
     },
-    [remember, restaurantId, navigate],
+    [remember, restaurantId, navigate, router, slug],
   );
 
   const recover = useCallback(async () => {

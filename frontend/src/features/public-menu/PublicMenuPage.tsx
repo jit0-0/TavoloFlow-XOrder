@@ -5,7 +5,7 @@ import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerClose, DrawerContent } from "@/components/ui/drawer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useHistorySheet } from "@/lib/useHistorySheet";
+import { useCartSheet } from "@/lib/useHistorySheet";
 import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { useDocumentTheme } from "@/lib/useDocumentTheme";
 import { publicMenuQuery, type PublicMenu } from "./api";
@@ -50,7 +50,7 @@ function MenuContent({
   // The phone cart is a history step, so the back gesture closes it instead of leaving the menu.
   const canRestoreCart =
     cart.cart.lines.length > 0 || !!cart.cart.pending || !!cart.receipt || !!cart.blocked;
-  const cartSheet = useHistorySheet("cart", canRestoreCart);
+  const cartSheet = useCartSheet(cart.back, canRestoreCart);
   // Set when the phone cart closes to let the guest join first: focus then goes to the join control.
   const focusJoin = useRef(false);
   const m = messages[language];
@@ -183,7 +183,10 @@ function MenuContent({
           <Drawer
             open={cartSheet.open}
             onOpenChange={(open) => {
-              if (!open) cartSheet.hide();
+              if (!open) {
+                cart.back();
+                cartSheet.hide();
+              }
             }}
             showSwipeHandle
           >

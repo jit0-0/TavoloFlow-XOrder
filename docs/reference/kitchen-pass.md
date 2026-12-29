@@ -139,6 +139,11 @@ to rider" for delivery. While the order still has a dish in the kitchen (`orderS
 is disabled and the card says the other dishes are still cooking, because an online order leaves the
 restaurant at once.
 
+Once a loaded page contains an online dish, the pass fetches remaining pages sequentially while
+live. Online handover requires the final cursor and a unique dish count matching every page's total.
+A failed continuation allows a manual retry. Loaded dine-in dishes remain actionable while fresh.
+Each page is its own snapshot and individual served writes can still race with another device.
+
 | Method and path                                     | Input                                  | Success                                            |
 | --------------------------------------------------- | -------------------------------------- | -------------------------------------------------- |
 | `GET /api/staff/pass`                               | cursor, limit 50/max 100 (UI uses 100) | `{ items, nextCursor, totalCount, latestReadyAt }` |

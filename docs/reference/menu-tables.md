@@ -122,7 +122,8 @@ no idempotency key. A known successful write
 followed by refresh failure is reported separately.
 
 The category, dish and option group forms show the name (and a dish's description) in the menu's
-default language; the other two languages fold behind an "Other languages" button whose marks say
+default language at editor opening. Background refresh never remaps fields to another language.
+The other two languages fold behind an "Other languages" button whose marks say
 which already have a name. Folded inputs stay in the form and are always sent. The fold starts open
 when only another language has a name, and opens itself when the server marks one of its fields. Each
 option shows its default-language name beside its extra price, with its other names and allergens

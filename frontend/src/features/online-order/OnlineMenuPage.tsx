@@ -8,7 +8,7 @@ import { Drawer, DrawerClose, DrawerContent } from "@/components/ui/drawer";
 import { formatNearTime, formatWeekdayTime } from "@/lib/format";
 import type { Language } from "@/lib/language";
 import { useDocumentTheme } from "@/lib/useDocumentTheme";
-import { useHistorySheet } from "@/lib/useHistorySheet";
+import { useCartSheet } from "@/lib/useHistorySheet";
 import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { orderMessages } from "@/features/orders/messages";
 import { GuestFallback } from "@/features/public-menu/GuestFallback";
@@ -65,7 +65,7 @@ function MenuContent({
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
   // The phone cart is a history step, so the back gesture closes it instead of leaving the menu.
-  const cartSheet = useHistorySheet("cart");
+  const cartSheet = useCartSheet(cart.back);
   const m = onlineOrderMessages[language];
   const mm = menuMessages[language];
   const closed = closedNotice(data, language);
@@ -106,21 +106,6 @@ function MenuContent({
     leaving.current = false;
     cart.back();
   });
-  // System Back skips the drawer's onOpenChange. Cancel the read as soon as the
-  // cart history entry is left, but let a successful navigation to checkout through.
-  const back = cart.back;
-  useEffect(
-    () =>
-      router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
-        if (
-          fromLocation?.state.sheet === "cart" &&
-          toLocation.state.sheet !== "cart" &&
-          fromLocation.pathname === toLocation.pathname
-        )
-          back();
-      }),
-    [router, back],
-  );
   // The router scrolls every navigation to the top; coming back from the checkout returns to where
   // the customer left the menu instead.
   useEffect(

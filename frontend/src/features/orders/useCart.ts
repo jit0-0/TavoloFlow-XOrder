@@ -138,6 +138,7 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
       const next = change(current.current);
       setMessage(null);
       setReview(null);
+      setReceipt(null);
       remember(next);
     } catch (e) {
       setMessage(e instanceof CartError ? e.issue : "generic");
@@ -145,8 +146,9 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
   }
 
   // The cart runs one request step at a time; one timeout covers the whole step.
-  function start() {
-    const op = ops.start("order");
+  function start(kind: "review" | "order") {
+    if (ops.running()) return null;
+    const op = ops.start(kind);
     if (!op) return null;
     setBusy(true);
     setMessage(null);
@@ -208,6 +210,12 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
     };
   }, [pendingId, guest.verified, guest.visit.ended, recover]);
 
+  const back = useCallback(() => {
+    if (current.current.pending || ops.has("order")) return;
+    if (ops.has("review")) cancel();
+    else setReview(null);
+  }, [cancel, ops]);
+
   async function prepare() {
     if (current.current.pending || !current.current.lines.length || blocked || guest.visit.ended)
       return;
@@ -219,7 +227,7 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
       )?.focus();
       return;
     }
-    const work = start();
+    const work = start("review");
     if (!work) return;
     try {
       const latest = await readBootstrap(token, work.signal);
@@ -264,7 +272,7 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
     if (blocked || guest.visit.ended || !guest.verified || !isLive()) return;
     if ((!retry && (!review || current.current.pending)) || (retry && !current.current.pending))
       return;
-    const work = start();
+    const work = start("order");
     if (!work) return;
     let pending: OrderInput | null = null;
     try {
@@ -315,6 +323,6 @@ export function useCart(token: string, data: PublicMenu, guest: Guest, confirmed
     confirm: () => send(false),
     retry: () => send(true),
     recover,
-    back: () => setReview(null),
+    back,
   };
 }

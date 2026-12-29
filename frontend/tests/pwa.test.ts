@@ -207,7 +207,7 @@ type WindowClient = {
   focused: number;
   navigated: string[];
   focus: () => Promise<void>;
-  navigate: (url: string) => Promise<WindowClient>;
+  navigate: (url: string) => Promise<WindowClient | null>;
 };
 
 // Runs the real sw.js with only its push and click handlers' browser APIs stubbed.
@@ -421,4 +421,25 @@ test("home shows the installation steps for this device", () => {
   assert.equal(installDevice(ipad, 0), "desktop");
   assert.equal(installDevice(android, 5), "android");
   assert.equal(installDevice(windows, 10), "desktop");
+});
+
+test("a disappearing window falls back to one new window in the same app", async () => {
+  for (const [script, scope, target] of [
+    ["public/sw.js", "staff", "online"],
+    ["public/platform-sw.js", "platform", "restaurants"],
+  ]) {
+    const url = "https://app.example.com/" + scope;
+    for (const failure of ["focus", "navigate", "null"]) {
+      const worker = pushWorker([{ url: url + "other" }, { url }], script);
+      const client = worker.clients[1];
+      const gone = async () => {
+        throw new Error("closed");
+      };
+      if (failure === "focus") client.focus = gone;
+      else client.navigate = failure === "navigate" ? gone : async () => null;
+      await worker.click({ close() {} });
+      assert.equal(worker.clients[0].focused, 0);
+      assert.deepEqual(worker.opened, [url + "/" + target]);
+    }
+  }
 });

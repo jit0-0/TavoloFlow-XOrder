@@ -282,7 +282,7 @@ export function Actions({
 
 export function CategoryForm({
   initial,
-  defaultLanguage,
+  defaultLanguage: currentLanguage,
   busy,
   error,
   cancel,
@@ -290,6 +290,8 @@ export function CategoryForm({
   feedback,
 }: FormProps & { initial?: Category; defaultLanguage: Language }) {
   const m = menuMessages[useStaffLanguage()];
+  // Uncontrolled inputs must retain their language and name until the editor closes.
+  const [defaultLanguage] = useState(currentLanguage);
   const [validation, setValidation] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -335,6 +337,7 @@ export function ItemForm({
 }) {
   const language = useStaffLanguage();
   const m = menuMessages[language];
+  const [defaultLanguage] = useState(menu.defaultLanguage);
   const [codes, setCodes] = useState(initial?.allergenCodes ?? []);
   const [reviewed, setReviewed] = useState(initial?.allergenReviewed ?? false);
   const [groupIds, setGroupIds] = useState(initial?.optionGroupIds ?? []);
@@ -370,7 +373,7 @@ export function ItemForm({
       reveal(field);
     }
     if (!Object.values(names).some(Boolean)) {
-      fail(m.namesInvalid, firstName(form, menu.defaultLanguage));
+      fail(m.namesInvalid, firstName(form, defaultLanguage));
       return;
     }
     if (priceCents === null) {
@@ -464,7 +467,7 @@ export function ItemForm({
         <NameFields
           initial={initial}
           descriptions
-          defaultLanguage={menu.defaultLanguage}
+          defaultLanguage={defaultLanguage}
           error={error}
         />
         <fieldset className="space-y-3">

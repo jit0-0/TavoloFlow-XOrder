@@ -475,7 +475,9 @@ otherwise) signs connections that have no stored secret: locally no webhook is c
 intent, so the GET recovery finds the request `AWAITING`: the phone cart bar reads "Awaiting payment"
 with the amount, and the cart (also the top of the phone menu) offers "Continue paying X €" (the payment check, then the page) and "Change order", which frees the
 intent and keeps the dishes; the unpaid request lapses on its own, and a payment still made on its
-page counts. `AUTHORIZED` clears the cart without leaving the menu, `LAPSED` frees the intent and says
+page counts. Recovering `AUTHORIZED` clears the cart. Customers already on the menu stay there.
+If checkout is still open, its history entry is replaced by the order status page.
+`LAPSED` frees the intent and says
 the order never reached the restaurant. Both ways of freeing the intent refill checkout from it
 (`checkoutFormFromIntent`): fulfillment, payment method, name, phone, address and notes, coupon, pickup
 time and delivery quote. The intent keeps the quote's town and distance for this (the request body,
@@ -939,7 +941,7 @@ checkout tells them (the delivery option's minimum, then the quote or the price 
 keeps the same height in every language.
 The order status and privacy pages show the phone with its number in the header's second row, beside
 the status page's reread. Customer pages and staff order and bill cards group
-digits for display. Dial links use the stored phone. A status other than `OPEN` is
+digits for display. Dial links use the stored phone. A status other than `OPEN` or `SCHEDULED_ONLY` is
 explained by a text-only notice below it and keeps the checkout closed; browsing and building a cart
 stay possible. The cart repeats the reason as a warning above its disabled button, and the phone cart
 bar adds "can't order right now" after the count, so a customer scrolled past the notice still sees it. A remembered order still in
@@ -960,7 +962,8 @@ requested pickup time, the payment method and, online, the payment page's langua
 damaged. The cart is a bottom sheet on phones and a side column from `lg`. At heights up to
 `30rem`, dishes and totals scroll together so warnings leave the dishes reachable.
 Checkout is a page of its own, `/r/{slug}/checkout`, at every width.
-"Checkout" rereads the bootstrap, requires `OPEN`, refreshes the lines' prices and choices and opens
+"Checkout" rereads the bootstrap, allows `OPEN` or scheduled pickup under
+`SCHEDULED_ONLY`, refreshes the lines’ prices and choices and opens
 the page. The route nests under the menu: `OnlineMenuPage` keeps `useOnlineCart`, passes it through
 `OnlineCheckoutContext`, hides the menu (still mounted) and renders the page in its outlet, so the
 cart, the checkout form and the menu's images survive, and the system back gesture returns to the
@@ -1052,7 +1055,9 @@ above the button, asks for the house number and town (only house-level matches a
 street without its number is the usual cause) while letting the customer order, the restaurant then
 confirming the fee from the price list. The delivery privacy line says the
 data go to the restaurant, without "only", since the address may also reach Geoapify and Google Maps
-(see the privacy page). The intent carries `deliveryQuote: { quote, feeCents }` (null otherwise),
+(see the privacy page). Checkout and the waiting order show the measured distance in kilometres
+to metre precision, so a price above a band boundary never looks like a price on that boundary.
+The intent carries `deliveryQuote: { quote, feeCents }` (null otherwise),
 saved and read back with the rest; a `DELIVERY_QUOTE_INVALID` refusal frees the intent, drops the
 quote so checkout asks again, and rereads the menu. `DELIVERY_FEE_CHANGED` likewise returns the
 customer to the cart for another review, keeping any available distance and refreshing the fee

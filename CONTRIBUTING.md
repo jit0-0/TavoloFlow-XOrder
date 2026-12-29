@@ -37,6 +37,8 @@ npm run format:check
 npm run lint
 node --test --test-isolation=none tests/*.test.ts
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
 ## Guidelines

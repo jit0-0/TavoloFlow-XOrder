@@ -414,12 +414,18 @@ cd frontend
 node --test --test-isolation=none tests/*.test.ts
 # 生产构建和类型检查
 npm run build
+# 首次使用或升级 Playwright 后安装浏览器
+npx playwright install chromium
+# 针对刚生成的生产构建运行浏览器测试
+npm run test:e2e
 # Lint 和格式检查
 npm run lint
 npm run format:check
 ```
 
-前端没有 React 组件的测试框架。值得测试的逻辑（购物车规则、订单恢复、语言、主题……）都放在纯模块里，比如各个功能的 `state.ts` 和 `lib/` 里的部分文件，由 Node 24 自带的测试运行器直接执行，运行时直接去掉 TypeScript 类型。所以这些模块之间用相对路径加 `.ts` 扩展名导入，而不是 `@/` 别名。
+`frontend/e2e/` 中的 Playwright 测试在 `127.0.0.1:4173` 启动预览服务器，请保持端口空闲。测试模拟 API 响应，包括延迟和中断的请求，无需账号、数据库或外部服务。Linux 上可以像 CI 一样运行 `npx playwright install --with-deps chromium`，一并安装系统依赖。
+
+共享逻辑（购物车规则、订单恢复、语言、主题……）都放在纯模块里，比如各个功能的 `state.ts` 和 `lib/` 里的部分文件，由 Node 24 自带的测试运行器直接执行，运行时直接去掉 TypeScript 类型。所以这些模块之间用相对路径加 `.ts` 扩展名导入，而不是 `@/` 别名。
 
 `npm run build` 执行的是 `vite build && tsc -b`：先由 Vite 重新生成 TanStack Router 的路由树 `src/routeTree.gen.ts` 并编译；再由 TypeScript 检查类型，包括路由。新增路由时，`routeTree.gen.ts` 也要一起提交。`npm run format` 用 Prettier 修正格式。
 

@@ -129,10 +129,9 @@ export function OptionGroupForm({
 }) {
   const language = useStaffLanguage();
   const m = menuMessages[language];
+  const [defaultLanguage] = useState(menu.defaultLanguage);
   const source = initial ?? copyOf ?? template;
-  const [rows, setRows] = useState(() =>
-    initialRows(menu.defaultLanguage, initial, copyOf, template),
-  );
+  const [rows, setRows] = useState(() => initialRows(defaultLanguage, initial, copyOf, template));
   const [required, setRequired] = useState((source?.minSelect ?? 1) > 0);
   const [max, setMax] = useState(source?.maxSelect ?? 1);
   const [dishes, setDishes] = useState(() =>
@@ -155,13 +154,13 @@ export function OptionGroupForm({
   const label = (row: Row, index: number) =>
     displayName(
       { nameZh: row.nameZh, nameIt: row.nameIt, nameEn: row.nameEn },
-      menu.defaultLanguage,
+      defaultLanguage,
       language,
     ).text || m.optionNumber(index + 1);
 
   // The options' names use the same order as the group's: the menu's default language first.
-  const first = languageOf(menu.defaultLanguage);
-  const others = otherLanguages(menu.defaultLanguage);
+  const first = languageOf(defaultLanguage);
+  const others = otherLanguages(defaultLanguage);
   const nameField = (row: Row, index: number, { code, suffix }: (typeof languages)[number]) => (
     <Field className="min-w-0 flex-1">
       <FieldLabel htmlFor={`${row.key}-name${suffix}`}>
@@ -197,7 +196,7 @@ export function OptionGroupForm({
         nameIt: (item.nameIt ?? "").slice(0, MAX_OPTION_NAME),
         nameEn: (item.nameEn ?? "").slice(0, MAX_OPTION_NAME),
         allergenCodes: item.allergenCodes,
-        languagesOpen: othersStartOpen(item, menu.defaultLanguage),
+        languagesOpen: othersStartOpen(item, defaultLanguage),
       }));
     if (!added.length) return;
     setRows(isBlankStart(rows) ? added : [...rows, ...added]);
@@ -221,7 +220,7 @@ export function OptionGroupForm({
       reveal(field);
     }
     if (!Object.values(names).some(Boolean)) {
-      fail(m.namesInvalid, firstName(form, menu.defaultLanguage));
+      fail(m.namesInvalid, firstName(form, defaultLanguage));
       return;
     }
     const unnamed = rows.find(
@@ -268,7 +267,7 @@ export function OptionGroupForm({
       <FieldSet disabled={busy} className="gap-6">
         <NameFields
           initial={initial ?? copyOf ?? template?.names}
-          defaultLanguage={menu.defaultLanguage}
+          defaultLanguage={defaultLanguage}
           error={error}
         />
         <fieldset className="space-y-3">

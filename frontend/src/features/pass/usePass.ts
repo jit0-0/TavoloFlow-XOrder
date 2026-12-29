@@ -14,13 +14,13 @@ import {
 } from "@/lib/live-view";
 import { sessionTitle } from "@/lib/session-label";
 import { useAlertSound } from "@/lib/useAlertSound";
-import { onLifecycleChange, useLiveView } from "@/lib/useLiveView";
+import { isLive, onLifecycleChange, useLiveView } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { uniqueBy } from "@/lib/utils";
 import { markServed, passKey, readPass, type PassItem, type PassPage } from "./api";
 import { passMessages } from "./messages";
-import { passSections, type PassTable } from "./state";
+import { passComplete, passSections, type PassTable } from "./state";
 
 // Codes meaning another device or a closure got there first: the list, not this tap, is the truth.
 const settled = new Set([
@@ -60,9 +60,9 @@ export function usePass(account: CurrentAccount) {
   const fresh = syncIsFresh(
     head?.receivedAt ?? 0,
     view.now,
-    view.resumeAfter,
+    Math.max(openedAt, view.resumeAfter),
     view.active,
-    query.isError,
+    query.isError && !query.isFetchNextPageError,
   );
   const stalled = syncIsStalled(
     fresh,
@@ -100,6 +100,9 @@ export function usePass(account: CurrentAccount) {
   useEffect(() => {
     // Late write responses are discarded on lifecycle changes; the refreshed list shows what happened.
     const stop = onLifecycleChange(() => {
+      // Query already fetches on mount and re-enable. Only cancel a stale read on suspension.
+      baseline.current = null;
+      if (!isLive()) void client.cancelQueries({ queryKey: key });
       ops.cancelAll();
       setBusy([]);
     });
@@ -110,18 +113,7 @@ export function usePass(account: CurrentAccount) {
   }, [ops, client, key]);
 
   useEffect(() => {
-    let alive = true;
-    baseline.current = null;
-    void client.cancelQueries({ queryKey: key }).then(() => {
-      if (alive && view.active) void refresh();
-    });
-    return () => {
-      alive = false;
-    };
-  }, [view.active, view.resumeAfter, client, key, refresh]);
-
-  useEffect(() => {
-    if (!head || !view.active || head.receivedAt < view.resumeAfter) return;
+    if (!head || !view.active || head.receivedAt < Math.max(openedAt, view.resumeAfter)) return;
     // Removing a served dish from the cache, or loading another page, is not a new poll.
     if (baseline.current && head.receivedAt <= baseline.current.at) return;
     const result = watermarkAdvanced(baseline.current, head.latestReadyAt, head.receivedAt);
@@ -131,12 +123,12 @@ export function usePass(account: CurrentAccount) {
       setNotice(m.arrived(head.totalCount));
       play();
     }
-  }, [head, view.active, view.resumeAfter, play, m]);
+  }, [head, openedAt, view.active, view.resumeAfter, play, m]);
 
   // No pending marker is persisted: the write only applies to a READY dish not yet served, so a repeat
   // is harmless, and the list itself answers whether a lost request went through.
   async function serve(item: PassItem) {
-    if (!fresh || !sameAccount()) return;
+    if (!fresh || !isLive() || !sameAccount()) return;
     const op = ops.start(item.id);
     if (!op) return;
     const current = () => op.isCurrent() && sameAccount();
@@ -166,12 +158,35 @@ export function usePass(account: CurrentAccount) {
     }
   }
 
+  const items = uniqueBy(
+    (query.data?.pages ?? []).flatMap((page) => page.items),
+    (item) => item.id,
+  );
+  const sections = passSections(items);
+  const complete = passComplete(query.data?.pages ?? [], items.length);
+  const { hasNextPage, fetchNextPage, isFetching, isError } = query;
+  // Continue only while an online order could be split across pages. A failed
+  // continuation leaves the loaded dine-in dishes usable until the head expires.
+  useEffect(() => {
+    if (fresh && sections.online.length && hasNextPage && !isFetching && !isError)
+      void fetchNextPage({ cancelRefetch: false });
+  }, [fresh, sections.online.length, hasNextPage, isFetching, isError, fetchNextPage]);
+
   // An online order leaves as one bag: each of its waiting dishes is marked served in turn, through the
   // same conditional write as a single dish, and only once none of its dishes is still in the kitchen.
   // A dish another device or a closure already settled is skipped; any other failure stops the round,
   // and the refreshed list shows what is left, to tap again.
   async function handOver(table: PassTable) {
-    if (!fresh || table.cooking || table.channel === "DINE_IN" || !sameAccount()) return;
+    if (
+      !complete ||
+      !fresh ||
+      !isLive() ||
+      client.getQueryData(key) !== query.data ||
+      table.cooking ||
+      table.channel === "DINE_IN" ||
+      !sameAccount()
+    )
+      return;
     const op = ops.start(table.sessionId);
     if (!op) return;
     const current = () => op.isCurrent() && sameAccount();
@@ -203,15 +218,12 @@ export function usePass(account: CurrentAccount) {
     }
   }
 
-  const items = uniqueBy(
-    (query.data?.pages ?? []).flatMap((page) => page.items),
-    (item) => item.id,
-  );
   return {
+    complete,
     query,
     head,
     items,
-    sections: passSections(items),
+    sections,
     fresh,
     stalled,
     view,

@@ -21,6 +21,8 @@
 **/obj
 **/node_modules
 **/dist
+**/test-results
+**/playwright-report
 **/.tanstack
 **/.env
 **/.env.*

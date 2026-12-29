@@ -67,6 +67,8 @@ test("cents format without floating-point rounding; € stays on the amount's li
 });
 
 test("distances show kilometres with at most one decimal, km on the same line; Italian uses a decimal comma", () => {
+  assert.equal(formatKm(3001, "en"), "3.001\u00a0km");
+  assert.equal(formatKm(3020, "it"), "3,02\u00a0km");
   assert.equal(formatKm(3000), "3\u00a0km");
   assert.equal(formatKm(2500, "it"), "2,5\u00a0km");
   assert.equal(formatKm(2500, "en"), "2.5\u00a0km");

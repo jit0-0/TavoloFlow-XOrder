@@ -385,6 +385,7 @@ query prefix. Identity changes cancel and clear only the appropriate caches; unr
 and other-identity state survives. A background network error is not proof of logout and preserves
 forms; an actual auth rejection clears protected data.
 
+Identity reads, login and password changes time out after 15 seconds.
 Login, password changes and logout have no automatic retry or offline queue. Recheck identity after an
 unknown result. Management operations save only scoped identifiers and expected versions before writes;
 recovery uses GET. A missing create target does not prove an old request cannot arrive: an explicit

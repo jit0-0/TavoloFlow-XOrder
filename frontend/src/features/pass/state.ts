@@ -1,5 +1,5 @@
 import type { SessionNaming } from "../../lib/session-label.ts";
-import type { PassItem } from "./api.ts";
+import type { PassItem, PassPage } from "./api.ts";
 
 // One visit's waiting dishes. cooking: its order still has dishes in the kitchen, so an online order
 // is not complete yet.
@@ -33,6 +33,15 @@ export function passSections(items: readonly PassItem[]) {
     dineIn: tables.filter((table) => table.channel === "DINE_IN"),
     online: tables.filter((table) => table.channel !== "DINE_IN"),
   };
+}
+
+// Pages are independent snapshots. Never present a partial bag as ready to leave.
+export function passComplete(pages: readonly PassPage[], uniqueCount: number) {
+  return (
+    pages.length > 0 &&
+    pages.at(-1)?.nextCursor === null &&
+    pages.every((page) => page.totalCount === uniqueCount)
+  );
 }
 
 // How long a dish has waited at the pass. A display choice only: nothing is blocked or reordered.

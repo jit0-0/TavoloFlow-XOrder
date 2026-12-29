@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage, platformRequest, request } from "@/lib/api";
+import { errorTranslations } from "@/lib/api-messages";
 import { isPlatformQuery, isPrivateQuery } from "@/lib/query-scope";
 import { isLive, onLifecycleChange } from "@/lib/useLiveView";
 import { useOperations } from "@/lib/useOperations";
@@ -202,7 +203,11 @@ export function useManagement(scope: "platform" | "store", userId: string, resta
           /* Keep recovery marker if storage is blocked. */
         }
       }
-      setMessage(errorMessage(error, m.writeUnknown, language));
+      setMessage(
+        definitive && error.code === "STRIPE_UNAVAILABLE"
+          ? errorTranslations[language].STRIPE_UNAVAILABLE
+          : errorMessage(error, m.writeUnknown, language),
+      );
       return false;
     } finally {
       if (op.finish()) setBusy(false);

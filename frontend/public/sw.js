@@ -238,13 +238,19 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const target = new URL(onlineOrdersPage, self.location.origin).href;
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const staff = windows.find((client) => new URL(client.url).pathname.startsWith("/staff"));
-      if (!staff) {
-        await self.clients.openWindow(target);
-        return;
+      const client = windows.find((window) => {
+        const path = new URL(window.url).pathname;
+        return path === "/staff" || path.startsWith("/staff/");
+      });
+      if (client) {
+        try {
+          await client.focus();
+          if (client.url === target || (await client.navigate(target))) return;
+        } catch {
+          // The selected window may have disappeared since matchAll.
+        }
       }
-      await staff.focus();
-      if (staff.url !== target) await staff.navigate(target).catch(() => undefined);
+      await self.clients.openWindow(target);
     })(),
   );
 });

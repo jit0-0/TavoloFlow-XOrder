@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError, errorMessage } from "@/lib/api";
+import { ApiError, errorMessage, withTimeout } from "@/lib/api";
 import { changePlatformPassword, platformLogin } from "./api";
 import { platformQuery, replacePlatform, type PlatformIdentity } from "./identity";
 import { LanguageSwitch } from "@/features/accounts/LanguageSwitch";
@@ -173,12 +173,12 @@ function PlatformForm({ password = false }: { password?: boolean }) {
         ? await changePlatformPassword(
             String(data.get("currentPassword")),
             String(data.get("newPassword")),
-            work.signal,
+            withTimeout(work.signal),
           )
         : await platformLogin(
             String(data.get("username")),
             String(data.get("password")),
-            work.signal,
+            withTimeout(work.signal),
           );
       if (!work.signal.aborted) {
         await replacePlatform(account);

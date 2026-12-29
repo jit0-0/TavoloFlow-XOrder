@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PassItem } from "../src/features/pass/api.ts";
-import { groupByTable, passSections, passWaitLevel } from "../src/features/pass/state.ts";
+import {
+  passComplete,
+  groupByTable,
+  passSections,
+  passWaitLevel,
+} from "../src/features/pass/state.ts";
 import { watermarkAdvanced } from "../src/lib/live-view.ts";
 
 const dish = (id: string, sessionId: string, tableLabel: string, readyAt: string): PassItem => ({
@@ -116,4 +121,14 @@ test("a dish waiting five minutes at the pass is highlighted", () => {
   assert.equal(passWaitLevel(0), "normal");
   assert.equal(passWaitLevel(4), "normal");
   assert.equal(passWaitLevel(5), "late");
+});
+
+test("a handover requires all pages and matching counts across snapshots", () => {
+  const page = { items: [], totalCount: 101, nextCursor: null, latestReadyAt: null, receivedAt: 1 };
+  const head = { ...page, nextCursor: "more" };
+  assert.equal(passComplete([], 0), false);
+  assert.equal(passComplete([head], 100), false);
+  assert.equal(passComplete([head, page], 100), false);
+  assert.equal(passComplete([head, { ...page, totalCount: 102 }], 101), false);
+  assert.equal(passComplete([head, page], 101), true);
 });

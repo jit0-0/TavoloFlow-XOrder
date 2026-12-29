@@ -20,7 +20,6 @@ import { ActiveBillPanel } from "@/features/billing/ActiveBillPanel";
 import { useRestaurantTime } from "@/features/online/useRestaurantTime";
 import { tableMessages } from "@/features/tables/messages";
 import { sessionTitle } from "@/lib/session-label";
-import { useLiveView } from "@/lib/useLiveView";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { FloorTable } from "./api";
@@ -48,7 +47,7 @@ function FloorContent({
   const m = diningMessages[language];
   const orderCopy = staffOrderMessages[language];
   const model = useFloor(account, selected, select);
-  const now = useRestaurantTime(account, useLiveView().now);
+  const now = useRestaurantTime(account, model.view.now);
   const { floor, session, busy, pending } = model;
 
   // Opening a table needs a human confirmation.
@@ -81,13 +80,13 @@ function FloorContent({
     [m.free, tables.filter((table) => !table.session && table.isEnabled).length],
     [m.waiting, tables.reduce((n, table) => n + (table.session?.newItemCount ?? 0), 0)],
   ] as const;
-  const writeLocked = busy || !!pending || !!confirmation || pausing;
+  const interactionLocked = busy || !!pending || !!confirmation || pausing;
+  const writeLocked = !model.fresh || interactionLocked;
   const canOrder =
     selectedTable?.isEnabled === true &&
     session.data?.status === "ACTIVE" &&
     floor.data?.serviceStatus === "ACTIVE" &&
-    !floor.isError &&
-    !session.isError &&
+    model.sessionFresh &&
     !writeLocked;
   return (
     <div>
@@ -95,15 +94,15 @@ function FloorContent({
         title={m.title}
         status={
           <SyncStatus
-            receivedAt={floor.dataUpdatedAt}
-            stalled={floor.isError || floor.fetchStatus === "paused"}
+            receivedAt={model.fresh || model.stalled ? floor.dataUpdatedAt : undefined}
+            stalled={model.stalled}
           />
         }
         actions={
           <RefreshButton
             label={m.refresh}
             fetching={floor.isFetching}
-            disabled={busy}
+            disabled={busy || !model.view.active}
             onClick={() => void model.refresh()}
           />
         }
@@ -111,14 +110,14 @@ function FloorContent({
       <div className="mb-5 space-y-3 empty:hidden">
         {floor.data?.serviceStatus === "SUSPENDED" && <Notice tone="warning">{m.suspended}</Notice>}
         {model.notice && <Notice>{model.notice}</Notice>}
-        {(model.error || floor.isError || floor.fetchStatus === "paused") && (
+        {(model.error || model.stalled) && (
           <Notice tone="error">{model.error || m.readError}</Notice>
         )}
         {pending && (
           <Notice
             tone="warning"
             action={
-              <Button disabled={busy} onClick={() => void model.recover()}>
+              <Button disabled={busy || !model.view.active} onClick={() => void model.recover()}>
                 {m.verify}
               </Button>
             }
@@ -149,7 +148,7 @@ function FloorContent({
                 className="after:-inset-y-[11px]"
                 aria-labelledby="accepting-orders"
                 checked={floor.data.orderingEnabled}
-                disabled={writeLocked || floor.isError || floor.fetchStatus === "paused"}
+                disabled={writeLocked}
                 onCheckedChange={(checked) =>
                   checked ? void model.setAccepting(true) : setPausing(true)
                 }
@@ -185,7 +184,7 @@ function FloorContent({
                 <JoinCode
                   sessionId={session.data.sessionId}
                   code={model.code}
-                  disabled={busy || !!pending}
+                  disabled={writeLocked || !model.sessionFresh}
                   viewCode={() => void model.viewCode()}
                 />
               )}
@@ -198,7 +197,7 @@ function FloorContent({
                 session.data.channel === "DINE_IN" && (
                   <Button
                     className="w-full"
-                    disabled={writeLocked}
+                    disabled={writeLocked || !model.sessionFresh}
                     onClick={() => {
                       setSentSession(null);
                       showOrder(selected, true);
@@ -251,8 +250,9 @@ function FloorContent({
                   now={now}
                   selected={!!table.session && table.session.id === selected}
                   disabled={
-                    writeLocked ||
-                    (!table.session && (!table.isEnabled || floor.data?.serviceStatus !== "ACTIVE"))
+                    interactionLocked ||
+                    (!table.session &&
+                      (!model.fresh || !table.isEnabled || floor.data?.serviceStatus !== "ACTIVE"))
                   }
                   onSelect={() => {
                     model.clearFeedback();
@@ -272,7 +272,7 @@ function FloorContent({
         description={floor.data?.joinCodeRequired === false ? m.openHintNoCode : m.openHint}
         confirmLabel={m.confirmOpen}
         busy={busy}
-        confirmDisabled={!!pending}
+        confirmDisabled={!!pending || !model.fresh}
         onConfirm={() => void confirmOpen()}
         onCancel={() => setConfirmation(null)}
       />
@@ -282,7 +282,7 @@ function FloorContent({
         description={m.pauseHint}
         confirmLabel={m.pauseConfirm}
         busy={busy}
-        confirmDisabled={!!pending}
+        confirmDisabled={!!pending || !model.fresh}
         onConfirm={() => void confirmPause()}
         onCancel={() => setPausing(false)}
       />

@@ -54,11 +54,12 @@ export function useGuestVisit(
     enabled: !!visit.sessionId && !visit.ended,
     refetchInterval: 30_000,
   });
+  const codeGeneration = useRef(0);
   // Hides the join code and discards a code read in flight, without aborting a join.
   const clearCode = useCallback(() => {
-    ops.invalidate();
+    codeGeneration.current++;
     setCode("");
-  }, [ops]);
+  }, []);
   const remember = useCallback(
     (next: GuestVisit) => {
       setVisit(next);
@@ -120,6 +121,7 @@ export function useGuestVisit(
 
   useEffect(() => {
     // A changed/closed server session invalidates in-flight sensitive reads as well as local inputs.
+    ops.invalidate();
     clearCode();
     setInput("");
     setError("");
@@ -139,6 +141,7 @@ export function useGuestVisit(
     const check = () => {
       setOnline(navigator.onLine);
       setVisible(document.visibilityState === "visible");
+      ops.invalidate();
       clearCode();
       setVerificationAfter(Date.now());
       // Cancel old-identity requests before revalidating; their late responses must not repopulate protected queries.
@@ -159,7 +162,7 @@ export function useGuestVisit(
       broadcast?.close();
       stopListening();
     };
-  }, [client, clearCode]);
+  }, [client, clearCode, ops]);
 
   useEffect(() => {
     if (!retryAt) return;
@@ -271,12 +274,18 @@ export function useGuestVisit(
     setBusy(true);
     setError("");
     setCode("");
+    const generation = ++codeGeneration.current;
     try {
       const result = await readGuestJoinCode(visit.sessionId, withTimeout(op.signal));
-      if (op.isCurrent() && result.sessionId === visit.sessionId && isLive())
+      if (
+        op.isCurrent() &&
+        generation === codeGeneration.current &&
+        result.sessionId === visit.sessionId &&
+        isLive()
+      )
         setCode(result.joinCode);
     } catch (e) {
-      if (op.isCurrent()) {
+      if (op.isCurrent() && generation === codeGeneration.current) {
         showError(e);
         void access.refetch();
       }
@@ -288,8 +297,6 @@ export function useGuestVisit(
   async function browse() {
     const op = ops.start("visit");
     if (!op) return;
-    // Browsing hides the code itself, which invalidates this very operation: it therefore stops only
-    // when aborted, not on the code invalidations that happen while it runs.
     clearCode();
     setUnknown(false);
     setError("");
@@ -297,13 +304,13 @@ export function useGuestVisit(
     try {
       // Explicit re-entry must use a fresh entrance, not the previous visit's cached bootstrap.
       const latest = await readBootstrap(token, withTimeout(op.signal));
-      if (op.signal.aborted) return;
+      if (!op.isCurrent()) return;
       await client.cancelQueries({ queryKey: guestKeys.table(data.restaurant.id, data.table.id) });
       client.removeQueries({ queryKey: guestKeys.table(data.restaurant.id, data.table.id) });
       client.setQueryData(publicMenuKey(token), latest);
       remember({ sessionId: latest.activeSessionId, skipped: false, ended: false });
     } catch (e) {
-      if (!op.signal.aborted) {
+      if (op.isCurrent()) {
         if (e instanceof ApiError && e.code === "QR_NOT_FOUND")
           client.setQueryData(publicMenuKey(token), null);
         else showError(e);

@@ -68,10 +68,26 @@ test("cart merges the same dish and normalized note, keeping different preparati
   cart = addItem(cart, item);
   assert.equal(cart.lines.length, 2);
   cart = editLine(cart, 1, { remark: "少盐" });
+  assert.equal(cart.lines.length, 2);
+  assert.equal(editLine(cart, 1, { remark: "少盐少油" }).lines[1].remark, "少盐少油");
+  cart = refreshCart(cart, [item]);
   assert.equal(cart.lines.length, 1);
   assert.equal(cart.lines[0].quantity, 3);
   assert.equal(totalCents(cart.lines), 2100);
   assert.equal(editLine(cart, 0, { quantity: 0 }).lines.length, 0);
+});
+
+test("review refuses a combined line over 20 without changing either draft note", () => {
+  let cart = editLine(addItem(blank(), item), 0, { quantity: 20, remark: "salt" });
+  cart = editLine(addItem(cart, item), 1, { remark: " salt " });
+  throwsIssue(() => refreshCart(cart, [item]), "limits");
+  assert.deepEqual(
+    cart.lines.map((l) => [l.quantity, l.remark]),
+    [
+      [20, "salt"],
+      [1, " salt "],
+    ],
+  );
 });
 
 test("line, total quantity, note and line count limits reject instead of silently changing the draft", () => {

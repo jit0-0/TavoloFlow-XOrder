@@ -1,4 +1,4 @@
-import { ApiError, request, write } from "@/lib/api";
+import { ApiError, request, write, withTimeout } from "@/lib/api";
 import type { RestaurantTheme } from "@/lib/theme";
 
 export type CurrentAccount = {
@@ -18,7 +18,7 @@ export type AccountScope = Pick<CurrentAccount, "restaurantId" | "userId">;
 
 export async function getCurrentAccount(signal?: AbortSignal): Promise<CurrentAccount | null> {
   try {
-    return await request<CurrentAccount>("/api/auth/me", { signal });
+    return await request<CurrentAccount>("/api/auth/me", { signal: withTimeout(signal) });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
@@ -26,10 +26,15 @@ export async function getCurrentAccount(signal?: AbortSignal): Promise<CurrentAc
 }
 
 export const login = (username: string, password: string) =>
-  write<CurrentAccount>("/api/auth/login", "POST", { username, password });
+  write<CurrentAccount>("/api/auth/login", "POST", { username, password }, withTimeout());
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
-  write<CurrentAccount>("/api/auth/change-password", "POST", { currentPassword, newPassword });
+  write<CurrentAccount>(
+    "/api/auth/change-password",
+    "POST",
+    { currentPassword, newPassword },
+    withTimeout(),
+  );
 
 export async function logout(pushEndpoint: string | null, signal: AbortSignal) {
   try {

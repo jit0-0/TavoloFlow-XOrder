@@ -40,7 +40,7 @@ export function createOperations() {
     has: (key: string) => running.has(key),
     running: () => running.size > 0,
     // Later results are ignored, but the requests keep going and stay registered. The guest page uses
-    // it to discard a join code it is about to hide without aborting a join in flight.
+    // it when the visit or browser identity changes during a request.
     invalidate() {
       generation++;
     },

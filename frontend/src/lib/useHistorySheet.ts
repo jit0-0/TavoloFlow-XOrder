@@ -111,3 +111,22 @@ export function useHistorySheet(
   const hide = () => void hideThen();
   return { open, show, hide, hideThen };
 }
+
+// System Back skips the drawer's onOpenChange. Leaving just the cart step must
+// cancel review/repricing, but a navigation to checkout must keep the review.
+export function useCartSheet(back: () => void, restoreOnMount = true) {
+  const router = useRouter();
+  useEffect(
+    () =>
+      router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+        if (
+          fromLocation?.state.sheet === "cart" &&
+          toLocation.state.sheet !== "cart" &&
+          fromLocation.pathname === toLocation.pathname
+        )
+          back();
+      }),
+    [router, back],
+  );
+  return useHistorySheet("cart", restoreOnMount);
+}

@@ -15,7 +15,14 @@ import { cn, uniqueBy } from "@/lib/utils";
 import { ordersKey, readOrders, type Order, type OrderItemStatus } from "./api";
 import { orderMessages, type OrderMessage } from "./messages";
 import { QuantityStepper } from "./QuantityStepper";
-import { linePrice, MAX_LINE_QUANTITY, orderHeadline, totalCents, type CartLine } from "./state";
+import {
+  draftKey,
+  linePrice,
+  MAX_LINE_QUANTITY,
+  orderHeadline,
+  totalCents,
+  type CartLine,
+} from "./state";
 import { selectionIssue } from "./options";
 import { optionNames, optionSummary } from "@/lib/options";
 import type { useCart } from "./useCart";
@@ -360,6 +367,7 @@ export function CartLines({
   return (
     <ul className="divide-y">
       {lines.map((line, index) => {
+        const key = line[draftKey] ?? index;
         const name = displayName(line.item, defaultLanguage, language);
         const currentItem = menu.items.find((i) => i.id === line.item.id);
         const available = currentItem?.isAvailable && currentItem.allergenReviewed;
@@ -373,7 +381,7 @@ export function CartLines({
           ) === null;
         const unit = linePrice(line);
         return (
-          <li key={index} className="space-y-2.5 py-3.5">
+          <li key={key} className="space-y-2.5 py-3.5">
             <div className="flex items-start justify-between gap-3">
               <p lang={name.language} className="min-w-0 font-medium wrap-break-word">
                 {!editable && `${line.quantity} × `}
@@ -424,7 +432,7 @@ export function CartLines({
                     {m.remove}
                   </Button>
                 </div>
-                {line.remark.trim() !== "" || noteOpen === index ? (
+                {line.remark.trim() !== "" || noteOpen === key ? (
                   <Input
                     maxLength={200}
                     placeholder={m.remarkPlaceholder}
@@ -432,9 +440,9 @@ export function CartLines({
                     value={line.remark}
                     disabled={frozen}
                     // Mounted by its link: the field takes the focus the link had.
-                    autoFocus={noteOpen === index}
-                    onFocus={() => setNoteOpen(index)}
-                    onBlur={() => setNoteOpen((open) => (open === index ? null : open))}
+                    autoFocus={noteOpen === key}
+                    onFocus={() => setNoteOpen(key)}
+                    onBlur={() => setNoteOpen((open) => (open === key ? null : open))}
                     onChange={(event) => change(index, { remark: event.target.value })}
                   />
                 ) : (
@@ -444,7 +452,7 @@ export function CartLines({
                     className="relative flex min-h-0 w-fit gap-1 px-0 py-0 after:absolute after:-inset-x-2 after:-inset-y-2.5"
                     aria-label={`${m.addRemark} · ${name.text}`}
                     disabled={frozen}
-                    onClick={() => setNoteOpen(index)}
+                    onClick={() => setNoteOpen(key)}
                   >
                     <Plus />
                     {m.addRemark}

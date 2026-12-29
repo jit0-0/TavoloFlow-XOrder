@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { ApiError, platformRequest } from "@/lib/api";
+import { ApiError, platformRequest, withTimeout } from "@/lib/api";
 import { queryClient } from "@/lib/query-client";
 import { isPlatformQuery } from "@/lib/query-scope";
 
@@ -22,7 +22,9 @@ export const platformQuery = queryOptions({
   queryFn: async ({ signal }) => {
     let account: PlatformIdentity | null;
     try {
-      account = await platformRequest<PlatformIdentity>("/api/platform/auth/me", { signal });
+      account = await platformRequest<PlatformIdentity>("/api/platform/auth/me", {
+        signal: withTimeout(signal),
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) account = null;
       else throw error;

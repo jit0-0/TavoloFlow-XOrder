@@ -162,7 +162,9 @@ function OnlineCard({ table, model }: { table: PassTable; model: Model }) {
           variant="success"
           size="lg"
           className="w-full font-semibold"
-          disabled={!model.fresh || table.cooking || model.busy.includes(table.sessionId)}
+          disabled={
+            !model.complete || !model.fresh || table.cooking || model.busy.includes(table.sessionId)
+          }
           aria-label={m.handOverLabel(sessionTitle(table, language), action)}
           onClick={() => void model.handOver(table)}
         >
@@ -192,7 +194,13 @@ function PassContent({ account }: { account: CurrentAccount }) {
     <div>
       <PageHeader
         title={m.title}
-        status={<SyncStatus receivedAt={model.head?.receivedAt} stalled={model.stalled} />}
+        status={
+          <SyncStatus
+            receivedAt={model.head?.receivedAt}
+            stalled={model.stalled}
+            partial={model.fresh && model.query.isFetchNextPageError}
+          />
+        }
         back={isTab ? undefined : { to: "/staff", label: c.home }}
         actions={
           <QueueScreenActions
@@ -239,6 +247,11 @@ function PassContent({ account }: { account: CurrentAccount }) {
                 <h2 id={`pass-${kind}`} className={both ? "text-lg font-semibold" : "sr-only"}>
                   {m.sections[kind]}
                 </h2>
+                {kind === "online" && !model.complete && (
+                  <Notice tone="warning">
+                    {model.query.isFetching ? m.checkingBag : m.incompleteBag}
+                  </Notice>
+                )}
                 <QueueGrid>
                   {tables.map((table) =>
                     kind === "dineIn" ? (

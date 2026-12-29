@@ -414,12 +414,18 @@ cd frontend
 node --test --test-isolation=none tests/*.test.ts
 # Production build and type checking
 npm run build
+# Once and after upgrading Playwright
+npx playwright install chromium
+# Run browser tests against the build
+npm run test:e2e
 # Lint and formatting
 npm run lint
 npm run format:check
 ```
 
-The frontend has no test framework for React components. The logic worth testing (cart rules, order recovery, languages, themes…) lives in pure modules, such as the features' `state.ts` files and some files in `lib/`, and Node 24's built-in test runner runs it directly, stripping the TypeScript types on the fly. That's why those modules import each other with relative paths and the `.ts` extension, instead of the `@/` alias.
+The Playwright tests in `frontend/e2e/` start the preview on `127.0.0.1:4173` and simulate API responses, including delayed and interrupted requests. Keep the port free. No database, credentials or external services are required. On Linux, `npx playwright install --with-deps chromium` also installs system libraries as in CI.
+
+Shared logic (cart rules, order recovery, languages, themes…) lives in pure modules, such as the features' `state.ts` files and some files in `lib/`, and Node 24's built-in test runner runs it directly, stripping the TypeScript types on the fly. That's why those modules import each other with relative paths and the `.ts` extension, instead of the `@/` alias.
 
 `npm run build` runs `vite build && tsc -b`: first Vite regenerates `src/routeTree.gen.ts`, TanStack Router's route tree, and builds; then TypeScript checks the types, routes included. If you add a route, `routeTree.gen.ts` goes into the commit too. `npm run format` fixes the formatting with Prettier.
 

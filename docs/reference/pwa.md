@@ -90,7 +90,8 @@ and ringing are unchanged. Server contracts, the VAPID key and the sending rules
   still shows a generic notification, because browsers require one per push and Safari revokes
   subscriptions that show none. A tap focuses an open `/staff` window and navigates it to
   `/staff/online`, or opens a new window there. Opening the online orders page, or returning to it,
-  closes this device's online-order notifications.
+  closes this device's online-order notifications. Both staff and platform workers try opening
+  a new window once if focus fails or navigation fails or returns no client.
 - **Lock screen.** The system shows one notification and plays its own sound once; it never rings
   continuously. Do-not-disturb, focus modes and battery savers may delay or silence it.
 
