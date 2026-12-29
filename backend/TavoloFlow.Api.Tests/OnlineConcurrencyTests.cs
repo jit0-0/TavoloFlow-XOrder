@@ -59,7 +59,45 @@ public sealed class OnlineConcurrencyTests(PostgreSqlFixture database)
     }
 
     [Fact]
-    public async Task SetSlug_ChangeIsCommittedOnlyAfterReadingBackTheRestaurant()
+    public async Task Pending_BandsChangedDuringRead_UsesOneSnapshot()
+    {
+        var clock = new TestClock();
+        clock.Set(Noon);
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        var request = OnlineTestData.Request(shop.RestaurantId, Noon.UtcDateTime, 1);
+        request.Fulfillment = OnlineFulfillment.Delivery;
+        request.DeliveryAddress = "Via Roma 1";
+        var tier = new DeliveryTier
+        {
+            RestaurantId = shop.RestaurantId,
+            MaxMeters = 4000,
+            FeeCents = 300,
+        };
+        await using var db = database.CreateContext();
+        db.AddRange(request, tier);
+        await db.SaveChangesAsync();
+
+        var gate = new CommandGate("FROM online_requests ", hold: true);
+        await using var reading = OnlineTestData.Intercepted(database, gate);
+        var service = OnlineTestData.Staff(reading, clock);
+        var pending = service.PendingAsync(shop.RestaurantId, default);
+        try
+        {
+            await gate.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            tier.FeeCents = 400;
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            gate.Release.TrySetResult();
+        }
+        Assert.Equal(300, Assert.Single((await pending).Delivery!.Tiers).FeeCents);
+        var refreshed = await service.PendingAsync(shop.RestaurantId, default);
+        Assert.Equal(400, Assert.Single(refreshed.Delivery!.Tiers).FeeCents);
+    }
+
+    [Fact]
+    public async Task SetSlug_ChangeIsCommittedWithTheResponseSnapshot()
     {
         var shop = await OnlineTestData.SeedShopAsync(database);
         var gate = new CommandGate("UPDATE restaurants", hold: true);

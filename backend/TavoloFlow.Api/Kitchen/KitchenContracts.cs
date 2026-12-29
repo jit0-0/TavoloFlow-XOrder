@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Entities;
 using TavoloFlow.Api.Online;
@@ -21,25 +22,51 @@ public sealed record KitchenOrderResponse(
     OrderLineResponse[] Items,
     bool IsStaffPlaced,
     DateTime QueuedAt
+);
+
+// Keep the order and its lines for kitchen transitions. Project just the ticket fields
+// so each joined item does not repeat the entire submitted order JSON.
+internal sealed record KitchenOrderRow(
+    Order Order,
+    SessionChannel Channel,
+    string? TableLabel,
+    OnlineTicketResponse? Online
 )
 {
-    // Requires Items, DiningSession and its OnlineRequest to be loaded.
-    public static KitchenOrderResponse From(Order order) =>
+    public static IQueryable<KitchenOrderRow> Project(IQueryable<Order> orders) =>
+        from order in orders.Include(o => o.Items)
+        let session = order.DiningSession
+        let request = session.OnlineRequest
+        select new KitchenOrderRow(
+            order,
+            session.Channel,
+            session.TableLabelSnapshot,
+            request == null
+                ? null
+                : new OnlineTicketResponse(
+                    request.Number,
+                    request.CustomerName,
+                    request.EstimatedAt!.Value,
+                    request.RequestedPickupAt
+                )
+        );
+
+    public KitchenOrderResponse Response() =>
         new(
-            order.Id,
-            order.DiningSessionId,
-            ApiEnum.Text(order.DiningSession.Channel),
-            order.DiningSession.TableLabelSnapshot,
-            OnlineTicketResponse.For(order.DiningSession),
-            ApiEnum.Text(order.Status),
-            order.CreatedAt,
-            order.ProcessedAt,
-            order.DefaultLanguageSnapshot,
-            order.TotalAmountCents,
-            OrderResponse.Payable(order),
-            OrderLineResponse.ForOrder(order),
-            order.IsStaffPlaced,
-            order.KitchenQueueAt
+            Order.Id,
+            Order.DiningSessionId,
+            ApiEnum.Text(Channel),
+            TableLabel,
+            Online,
+            ApiEnum.Text(Order.Status),
+            Order.CreatedAt,
+            Order.ProcessedAt,
+            Order.DefaultLanguageSnapshot,
+            Order.TotalAmountCents,
+            OrderResponse.Payable(Order),
+            OrderLineResponse.ForOrder(Order),
+            Order.IsStaffPlaced,
+            Order.KitchenQueueAt
         );
 }
 
@@ -50,11 +77,7 @@ public sealed record KitchenPage(
     long TotalCount,
     long PendingCount,
     DateTime? LatestQueuedAt
-)
-{
-    // Older staff tabs use this property until the next app reload.
-    public DateTime? LatestCreatedAt => LatestQueuedAt;
-}
+);
 
 // OrderStatus is the whole order's: NEW while any of its lines is still in the kitchen, so the pass can
 // hold an online order's handover until every dish is ready.
@@ -78,24 +101,34 @@ public sealed record PassItemResponse(
     DateTime? ServedAt
 )
 {
-    // Requires Order, its DiningSession and the session's OnlineRequest to be loaded.
-    public static PassItemResponse From(OrderItem item) =>
-        new(
+    public static IQueryable<PassItemResponse> Project(IQueryable<OrderItem> items) =>
+        from item in items
+        let order = item.Order
+        let session = order.DiningSession
+        let request = session.OnlineRequest
+        select new PassItemResponse(
             item.Id,
             item.OrderId,
-            ApiEnum.Text(item.Order.Status),
-            item.Order.DiningSessionId,
-            ApiEnum.Text(item.Order.DiningSession.Channel),
-            item.Order.DiningSession.TableLabelSnapshot,
-            OnlineTicketResponse.For(item.Order.DiningSession),
-            item.Order.DefaultLanguageSnapshot,
+            ApiEnum.Text(order.Status),
+            order.DiningSessionId,
+            ApiEnum.Text(session.Channel),
+            session.TableLabelSnapshot,
+            request == null
+                ? null
+                : new OnlineTicketResponse(
+                    request.Number,
+                    request.CustomerName,
+                    request.EstimatedAt!.Value,
+                    request.RequestedPickupAt
+                ),
+            order.DefaultLanguageSnapshot,
             item.ItemCodeSnapshot,
             item.NameZhSnapshot,
             item.NameItSnapshot,
             item.NameEnSnapshot,
             item.Quantity,
             item.Remark,
-            OrderLineOptionResponse.ForLine(item),
+            OrderLineOptionResponse.ForOptions(item.OptionsSnapshot),
             item.ReadyAt!.Value,
             item.ServedAt
         );

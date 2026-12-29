@@ -5,6 +5,7 @@ using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
 using TavoloFlow.Api.Dining;
 using TavoloFlow.Api.Entities;
+using TavoloFlow.Api.Online;
 using TavoloFlow.Api.Ordering;
 using TavoloFlow.Api.Payments;
 
@@ -75,15 +76,15 @@ public sealed class KitchenService(
             state == OrderStatus.New
                 ? filtered.OrderBy(o => o.KitchenQueueAt).ThenBy(o => o.Id)
                 : filtered.OrderByDescending(o => o.ProcessedAt).ThenByDescending(o => o.Id);
-        var rows = await sorted.Take(limit + 1).ToArrayAsync(ct);
+        var rows = await KitchenOrderRow.Project(sorted.Take(limit + 1)).ToArrayAsync(ct);
         var (page, next) = Paging.Page(
             rows,
             limit,
-            last => new Cursor(restaurantId, status, SortTime(last, state), last.Id)
+            last => new Cursor(restaurantId, status, SortTime(last.Order, state), last.Order.Id)
         );
         await tx.CommitAsync(ct);
         return new(
-            page.Select(KitchenOrderResponse.From).ToArray(),
+            page.Select(row => row.Response()).ToArray(),
             next,
             total,
             pending,
@@ -100,9 +101,9 @@ public sealed class KitchenService(
         var sessionId = await SessionIdAsync(restaurantId, id, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockActiveSessionAsync(restaurantId, sessionId, RowLock.Share, ct);
-        var order = await FindAsync(restaurantId, id, ct);
-        EnsureReleased(order, clock.GetUtcNow().UtcDateTime);
-        var result = KitchenOrderResponse.From(order);
+        var row = await FindAsync(restaurantId, id, ct);
+        EnsureReleased(row.Order, clock.GetUtcNow().UtcDateTime);
+        var result = row.Response();
         await tx.CommitAsync(ct);
         return result;
     }
@@ -141,11 +142,13 @@ public sealed class KitchenService(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Same session UPDATE lock as ordering/closure. Never acquire restaurant/table locks afterwards.
         var session = await LockActiveSessionAsync(restaurantId, sessionId, RowLock.Update, ct);
-        var order = await FindAsync(restaurantId, id, ct);
+        var order = (await FindAsync(restaurantId, id, ct)).Order;
         var item = order.Items.SingleOrDefault(i => i.Id == itemId) ?? throw ItemMissing();
         if (item.Status != OrderItemStatus.New)
             throw Changed();
         var cancelling = to == OrderItemStatus.Cancelled;
+        if (!cancelling)
+            await OnlineAutoClosure.RequireManualWorkflowAsync(db, session, ct);
         if (cancelling && session.BillVersion == int.MaxValue)
             throw new ApiException(
                 409,
@@ -184,7 +187,8 @@ public sealed class KitchenService(
                     u => u.SetProperty(s => s.BillVersion, s => s.BillVersion + 1),
                     ct
                 );
-        var updated = await FindAsync(restaurantId, id, ct);
+        var row = await FindAsync(restaurantId, id, ct);
+        var updated = row.Order;
         if (updated.Items.All(i => i.Status != OrderItemStatus.New))
         {
             var processedAt = updated.Items.Max(i => (i.CancelledAt ?? i.ReadyAt)!.Value);
@@ -205,10 +209,7 @@ public sealed class KitchenService(
             cancelling
             && session.Channel != SessionChannel.DineIn
             && updated.Items.All(i => i.Status == OrderItemStatus.Cancelled)
-            && await db.Restaurants.AnyAsync(
-                r => r.Id == restaurantId && r.OnlineEnabled && !r.DineInEnabled,
-                ct
-            );
+            && await OnlineAutoClosure.AppliesAsync(db, restaurantId, ct);
         if (voided)
         {
             var bill = await SessionSummaries.ReadAsync(db, restaurantId, sessionId, ct);
@@ -224,7 +225,7 @@ public sealed class KitchenService(
                 ct
             );
         }
-        var result = KitchenOrderResponse.From(updated);
+        var result = row.Response();
         await tx.CommitAsync(ct);
         if (voided && session.OnlinePaidCents != null)
             settlement.Wake();
@@ -259,21 +260,16 @@ public sealed class KitchenService(
                     ValueTuple.Create(after.At, after.Id)
                 )
             );
-        var rows = await active
-            .Include(i => i.Order)
-                .ThenInclude(o => o.DiningSession)
-                    .ThenInclude(s => s.OnlineRequest)
-            .OrderBy(i => i.ReadyAt)
-            .ThenBy(i => i.Id)
-            .Take(limit + 1)
+        var rows = await PassItemResponse
+            .Project(active.OrderBy(i => i.ReadyAt).ThenBy(i => i.Id).Take(limit + 1))
             .ToArrayAsync(ct);
         var (page, next) = Paging.Page(
             rows,
             limit,
-            last => new PassCursor(restaurantId, last.ReadyAt!.Value, last.Id)
+            last => new PassCursor(restaurantId, last.ReadyAt, last.Id)
         );
         await tx.CommitAsync(ct);
-        return new(page.Select(PassItemResponse.From).ToArray(), next, total, latest);
+        return new(page, next, total, latest);
     }
 
     public async Task<PassItemResponse> ServedAsync(
@@ -314,14 +310,7 @@ public sealed class KitchenService(
             .ExecuteUpdateAsync(u => u.SetProperty(i => i.ServedAt, now), ct);
         if (changed != 1)
             throw Changed();
-        var result = PassItemResponse.From(
-            await target
-                .AsNoTracking()
-                .Include(i => i.Order)
-                    .ThenInclude(o => o.DiningSession)
-                        .ThenInclude(s => s.OnlineRequest)
-                .SingleAsync(ct)
-        );
+        var result = await PassItemResponse.Project(target.AsNoTracking()).SingleAsync(ct);
         await tx.CommitAsync(ct);
         return result;
     }
@@ -337,6 +326,7 @@ public sealed class KitchenService(
         if (session.Channel == SessionChannel.DineIn)
             throw DiningErrors.SessionNotFound();
 
+        await OnlineAutoClosure.RequireManualWorkflowAsync(db, session, ct);
         // An accepted online session has a single order. Read the whole order under the
         // same lock as preparation and closure, independently of the tablet's pass pages.
         var waiting = WaitingItems(restaurantId);
@@ -421,15 +411,17 @@ public sealed class KitchenService(
     }
 
     private IQueryable<Order> Orders(Guid restaurantId) =>
-        db
-            .Orders.AsNoTracking()
-            .Include(o => o.Items)
-            .Include(o => o.DiningSession)
-                .ThenInclude(s => s.OnlineRequest)
-            .Where(o => o.RestaurantId == restaurantId);
+        db.Orders.AsNoTracking().Where(o => o.RestaurantId == restaurantId);
 
-    private async Task<Order> FindAsync(Guid restaurantId, Guid id, CancellationToken ct) =>
-        await Orders(restaurantId).SingleOrDefaultAsync(o => o.Id == id, ct) ?? throw Missing();
+    private async Task<KitchenOrderRow> FindAsync(
+        Guid restaurantId,
+        Guid id,
+        CancellationToken ct
+    ) =>
+        await KitchenOrderRow
+            .Project(Orders(restaurantId).Where(o => o.Id == id))
+            .SingleOrDefaultAsync(ct)
+        ?? throw Missing();
 
     // An order never moves to another session, so its session can be resolved before the transaction.
     private async Task<Guid> SessionIdAsync(Guid restaurantId, Guid id, CancellationToken ct) =>

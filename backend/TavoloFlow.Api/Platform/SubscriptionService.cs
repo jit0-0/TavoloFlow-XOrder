@@ -32,7 +32,7 @@ public sealed class SubscriptionService(
     )
     {
         ValidateMetadata(contact, monthlyFee);
-        restaurant.OwnerContact = InputRules.TrimToNull(contact);
+        restaurant.OwnerContact = InputRules.TrimText(contact, "ownerContact");
         restaurant.DefaultMonthlyFeeCents = monthlyFee;
         if (initial is null)
             return;
@@ -87,7 +87,7 @@ public sealed class SubscriptionService(
                 PeriodId = period.Id,
                 Kind = kind,
                 CreatedAt = Now,
-                Reason = InputRules.TrimToNull(reason),
+                Reason = InputRules.TrimText(reason, "reason"),
                 Change = JsonSerializer.Serialize(
                     new SubscriptionChange(before, SubscriptionPeriodResponse.From(period))
                 ),
@@ -151,7 +151,8 @@ public sealed class SubscriptionService(
         var latestPaidStart = ordered
             .LastOrDefault(p => p.StartsOn <= today && p.PaidOn is not null)
             ?.StartsOn;
-        for (var index = ordered.Length - 1; index >= 0; index--)
+        // Keep the earliest outstanding deadline even when the next one is due soon.
+        for (var index = 0; index < ordered.Length; index++)
         {
             var period = ordered[index];
             var remaining = period.EndsOn.DayNumber - today.DayNumber;
@@ -240,7 +241,7 @@ public sealed class SubscriptionService(
             r =>
             {
                 ValidateMetadata(input.OwnerContact, input.DefaultMonthlyFeeCents);
-                var contact = InputRules.TrimToNull(input.OwnerContact);
+                var contact = InputRules.TrimText(input.OwnerContact, "ownerContact");
                 var changed =
                     r.OwnerContact != contact
                     || r.DefaultMonthlyFeeCents != input.DefaultMonthlyFeeCents;

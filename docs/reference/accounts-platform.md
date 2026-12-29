@@ -219,7 +219,7 @@ After commit, the controller attempts to remove that connection's webhook from S
 ## Presentation settings
 
 Changes to the theme, holidays, map URL, join-code requirement, menu language and online link each
-update one column and read back the restaurant in the same transaction. The response reflects that
+change one column and return the restaurant snapshot taken under the same transaction lock. The response reflects that
 write even if another administrator changes the same setting immediately afterwards.
 
 Only the platform sets a restaurant theme: TERRACOTTA, LACQUER, INDIGO, INK or TARO. The update changes
@@ -263,6 +263,11 @@ keeps at least one service on (`ck_restaurant_services`) and a link whenever onl
 | Link uniqueness  | Global (`uq_restaurant_slug`); a taken link returns `SLUG_CONFLICT` (409) on creation or change                                                                                      |
 | Link change      | Single-column update; the old `/r/{slug}` and its printed QR codes stop working at once, table QR codes stay valid. The link is never cleared, so turning online back on restores it |
 | Accepting orders | `ordering_enabled` belongs to dine-in only; the services write leaves it untouched                                                                                                   |
+
+Changing the online link takes the restaurant UPDATE lock. A request still awaiting a card
+hold blocks a different link with `SLUG_CHANGE_PAYMENT_PENDING` (409), even if the payment page
+ID has yet to be saved. Each request stops blocking the change on authorization or at the end of
+its 35-minute payment window. Saving the current link and editing other settings remain possible.
 
 An expired payment window allows the platform to turn online ordering off. If a hold is discovered
 while the service is off, it stays expired for [settlement](online-ordering.md#online-payment).

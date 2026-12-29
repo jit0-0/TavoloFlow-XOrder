@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TavoloFlow.Api.Accounts;
+using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
 using TavoloFlow.Api.Entities;
 
@@ -27,6 +28,7 @@ public sealed class PlatformAccountService(
         CancellationToken ct
     )
     {
+        InputRules.ValidateText(username, "username");
         var normalized = AccountInput.NormalizeUsername(username);
         var user = await db
             .PlatformUsers.AsNoTracking()

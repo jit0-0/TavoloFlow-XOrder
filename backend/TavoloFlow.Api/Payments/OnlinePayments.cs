@@ -78,30 +78,46 @@ public sealed class OnlinePayments(
                 throw OnlineErrors.PaymentUnavailable();
             // A repeat with the same key returns the same page, so whichever call stores it stores the same.
             // A request the settlement closed meanwhile (it expired during the call) keeps no page.
-            var stored = await db
+            await db
                 .OnlineRequests.Where(r =>
                     r.Id == request.Id && r.CheckoutSessionId == null && r.PaymentSettledAt == null
                 )
                 .ExecuteUpdateAsync(u => u.SetProperty(r => r.CheckoutSessionId, created.Id), ct);
-            var settled =
-                stored == 0
-                && await db.OnlineRequests.AnyAsync(
-                    r => r.Id == request.Id && r.PaymentSettledAt != null,
-                    ct
-                );
             await transaction.CommitAsync(ct);
-            return settled ? null : created.Url;
+            return await StillPayableAsync(restaurantId, requestId, created.Id, ct)
+                ? created.Url
+                : null;
         }
         var checkout = await CallAsync(
             connection,
             key => stripe.GetCheckoutAsync(key, checkoutId, restaurantId, ct)
         );
         if (checkout.Status == StripeClient.CheckoutOpen)
-            return checkout.Url;
+            return await StillPayableAsync(restaurantId, requestId, checkoutId, ct)
+                ? checkout.Url
+                : null;
         if (checkout.Status == StripeClient.CheckoutComplete)
             await RecordAsync(restaurantId, requestId, checkout, ct);
         return null;
     }
+
+    // A Stripe call or lock wait can outlast the payment window. Keep a late page for
+    // settlement, but only offer the currently stored page while payment is still due.
+    private Task<bool> StillPayableAsync(
+        Guid restaurantId,
+        Guid requestId,
+        string checkoutId,
+        CancellationToken ct
+    ) =>
+        db
+            .OnlineRequests.AwaitingPayment(restaurantId, clock.GetUtcNow().UtcDateTime)
+            .AnyAsync(
+                r =>
+                    r.Id == requestId
+                    && r.CheckoutSessionId == checkoutId
+                    && r.PaymentSettledAt == null,
+                ct
+            );
 
     // Stripe's webhook named a completed payment page; its body is not trusted, so the page is read back
     // with the restaurant's key before anything is written. Pages this server did not create (the

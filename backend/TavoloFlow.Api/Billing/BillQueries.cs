@@ -43,9 +43,6 @@ public sealed class BillQueries(ApplicationDbContext db, TimeProvider clock)
             throw BillingErrors.Changed(summary);
         var query = db
             .Orders.AsNoTracking()
-            .Include(o => o.Items)
-            .Include(o => o.DiningSession)
-                .ThenInclude(s => s.OnlineRequest)
             .Where(o => o.RestaurantId == restaurantId && o.DiningSessionId == sessionId);
         if (after is not null)
             query = query.Where(o =>
@@ -54,10 +51,8 @@ public sealed class BillQueries(ApplicationDbContext db, TimeProvider clock)
                     ValueTuple.Create(after.At, after.Id)
                 )
             );
-        var rows = await query
-            .OrderBy(o => o.CreatedAt)
-            .ThenBy(o => o.Id)
-            .Take(limit + 1)
+        var rows = await KitchenOrderRow
+            .Project(query.OrderBy(o => o.CreatedAt).ThenBy(o => o.Id).Take(limit + 1))
             .ToArrayAsync(ct);
         var (page, next) = Paging.Page(
             rows,
@@ -67,12 +62,12 @@ public sealed class BillQueries(ApplicationDbContext db, TimeProvider clock)
                 sessionId,
                 history,
                 session.BillVersion,
-                last.CreatedAt,
-                last.Id
+                last.Order.CreatedAt,
+                last.Order.Id
             )
         );
         await tx.CommitAsync(ct);
-        return new(summary, page.Select(KitchenOrderResponse.From).ToArray(), next);
+        return new(summary, page.Select(row => row.Response()).ToArray(), next);
     }
 
     // Every ACTIVE session in all channels, oldest first: the bills page. Reads only open visits
@@ -103,7 +98,7 @@ public sealed class BillQueries(ApplicationDbContext db, TimeProvider clock)
     )
     {
         Paging.EnsureLimit(limit);
-        tableLabel = InputRules.TrimToNull(tableLabel);
+        tableLabel = InputRules.TrimText(tableLabel, "tableLabel");
         if (tableLabel?.Length > 50)
             throw ApiException.Validation("The table label can be at most 50 characters.");
         SessionCloseReason? reason = null;

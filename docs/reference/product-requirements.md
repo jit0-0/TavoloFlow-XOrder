@@ -39,8 +39,10 @@ when online ordering is on. Restaurants without dine-in have no floor or tables.
 immediate or scheduled pickup and restaurant-run delivery, paid on collection or delivery or, where
 the platform turns it on at the owner's request, online: the card is held at checkout and charged only when staff accept, into
 the restaurant's own Stripe account, which the platform connects (see
-[online ordering](online-ordering.md#online-payment)). Staff accept each order first. Scheduled
-pickup enters the kitchen at the preparation time selected by staff. Staff devices can turn on
+[online ordering](online-ordering.md#online-payment)). The platform can change the online link once
+all outstanding card payment windows have expired or the corresponding holds are authorized.
+Staff accept each order first. With QR dine-in, scheduled pickup enters the kitchen at the
+preparation time selected by staff. Staff devices can turn on
 lock-screen notifications of new orders (see [online ordering](online-ordering.md)).
 Temporary passwords are shown only in the successful response.
 The owner changes the initial password, prepares menu/allergens and creates tables with fixed QR codes.
@@ -170,7 +172,9 @@ Stale or unsynchronized screens block writes; arrival sounds are subject to brow
 Staff can read the complete active bill. With QR dine-in only the owner confirms offline collection.
 In an [online-only restaurant](online-ordering.md#online-only-restaurants), both roles manage
 the entire order from Orders. Reservations go straight into the active list with their pickup time.
-The server closes each order at its target without a handover or offline payment confirmation.
+The server closes each order at its target. It rejects manual READY, handover and PAID checkout.
+An owner may record a no-show while the order is open, including before its target time.
+After closure, staff can consult history and handle any further issues offline.
 The customer sees the agreed time without a kitchen progress indicator. Cancelling the last dish
 voids the bill immediately. History is available from Orders and Manage.
 An online order paid by card was charged on acceptance; its closure records any
@@ -180,11 +184,11 @@ The server recomputes and compares the bill atomically before closing.
 
 | Reason  | Conditions                                                                                      | Role        |
 | ------- | ----------------------------------------------------------------------------------------------- | ----------- |
-| PAID    | Positive receivable, no NEW lines, matching version/amount, owner confirms collection           | OWNER       |
+| PAID    | QR dine-in enabled, positive receivable, no NEW lines, matching version/amount, owner confirms collection           | OWNER       |
 | AUTO_CLOSED | Online-only pickup or delivery at its agreed time with a positive bill | Server |
 | EMPTY   | No orders ever placed, zero amount, matching version, guests confirmed gone                     | STAFF/OWNER |
 | VOIDED  | Existing orders with every line CANCELLED, zero amount, matching version, guests confirmed gone | STAFF/OWNER |
-| NO_SHOW | Online orders only: PAID's conditions, the customer did not collect or refused the delivery     | OWNER       |
+| NO_SHOW | Open online order, positive total, matching version and amount, no NEW lines in mixed mode, owner confirms non-collection or failed delivery     | OWNER       |
 
 Closure stores the final amount/time/reason and clears the encrypted code atomically.
 It also marks remaining unserved READY lines served; delivery is not a prerequisite for closing.
@@ -199,6 +203,7 @@ Restaurant service status, ordering state and subscription status are separate c
 The platform records non-overlapping service periods in calendar months and one full offline collection per period.
 Payment never shifts agreed dates; renewals add periods.
 Paid agreements are immutable. The owner acknowledges billing notices in the app. Administrators can receive consolidated renewal reminders through the administrator PWA.
+The earliest outstanding renewal deadline takes priority over an upcoming deadline.
 Expiry and unpaid reminders warn without automatically suspending service or disabling ordering.
 Owners read only their own subscription; STAFF and guests receive no contact or fee information.
 Permanent deletion requires a suspended restaurant without pending online payments and removes all its tenant data after confirmation.
@@ -207,7 +212,7 @@ Permanent deletion requires a suspended restaurant without pending online paymen
 
 - Backend identity determines tenant and role; browser UI and supplied resource IDs do not grant access.
 - Database constraints and transactions protect tenant relationships, unique visits and unique intents.
-- Each visit starts at bill version 1; new orders and successful cancellations increment it, not readiness, delivery or closure.
+- Each visit starts at bill version 1; new orders, cancellations and changes to the delivery fee increment it. Readiness, handover and closure leave it unchanged.
 - Store/platform cookies last a fixed 30 days; guest tickets last 12 hours, without sliding renewal.
 - Password changes/reset invalidate older account credentials; logout affects the current browser only.
 - Controller writes require identity-scoped CSRF; automatic writes are never retried or queued offline.

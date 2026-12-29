@@ -81,7 +81,7 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
                 await db
                     .Orders.Where(o => o.RestaurantId == s.RestaurantId)
                     .MaxAsync(o => o.CreatedAt),
-                first.LatestCreatedAt
+                first.LatestQueuedAt
             );
         var rows = first.Items.Concat(second.Items).ToArray();
         Assert.Equal(orders.Select(o => o.Id).Order(), rows.Select(o => o.Id));
@@ -337,12 +337,12 @@ public sealed class KitchenTests(PostgreSqlFixture database) : IClassFixture<Pos
             .Orders.Where(o => o.Id == c.Id)
             .Select(o => o.CreatedAt)
             .SingleAsync();
-        Assert.Equal(newest, first.LatestCreatedAt);
+        Assert.Equal(newest, first.LatestQueuedAt);
         await CloseForTest(db, s, host.Clock);
         var empty = await service.ListAsync(s.RestaurantId, "PROCESSED", null, 50, default);
         Assert.Empty(empty.Items);
         Assert.Equal(0, empty.TotalCount);
-        Assert.Equal(newest, empty.LatestCreatedAt);
+        Assert.Equal(newest, empty.LatestQueuedAt);
         Assert.Equal(
             "SESSION_CLOSED",
             (

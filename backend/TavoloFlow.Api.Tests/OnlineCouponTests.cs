@@ -545,10 +545,27 @@ public sealed class OnlineCouponTests(PostgreSqlFixture database) : IClassFixtur
             OnlineTestData.Line(shop.Dish.Id, 1200, 2)
         );
         using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        await using (var db = database.CreateContext())
+        {
+            db.DeliveryTiers.Add(
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 4000,
+                    FeeCents = 300,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
         var accepted = await AcceptAsync(
             owner,
             request.Id,
-            new { estimatedMinutes = 30, deliveryFeeCents = 300 }
+            new
+            {
+                estimatedMinutes = 30,
+                deliveryFeeCents = 300,
+                deliveryTierMaxMeters = 4000,
+            }
         );
         Assert.Equal(
             (240L, 2400L - 240 + 300),

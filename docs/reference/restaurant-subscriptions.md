@@ -55,7 +55,9 @@ optional note. The owner sees these on Home or Manage and confirms them once per
 
 Agreeing the next service dates and receiving payment remain independent. Unpaid periods still count
 after they end. A contiguous paid renewal covers the prior deadline. A contiguous unpaid renewal leaves
-that deadline outstanding and shows that renewal is awaiting payment. A gap remains visible until
+that deadline outstanding and shows that renewal is awaiting payment. The earliest outstanding
+deadline takes priority even when the next period enters its seven-day reminder window.
+Recording payment resolves the covered deadline and exposes the next eligible reminder. A gap remains visible until
 service resumes. No date or payment automatically suspends the restaurant or changes ordering.
 
 The background task checks at startup and every 30 minutes. It records the first matching phase

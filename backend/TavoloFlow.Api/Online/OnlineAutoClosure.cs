@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TavoloFlow.Api.Billing;
+using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
 using TavoloFlow.Api.Entities;
 
@@ -12,6 +13,35 @@ public sealed class OnlineAutoClosure(
     ILogger<OnlineAutoClosure> logger
 )
 {
+    // The caller holds the active session lock. Service switches are blocked until
+    // closure, so a plain read suffices and never reverses the restaurant/session lock order.
+    internal static Task<bool> AppliesAsync(
+        ApplicationDbContext db,
+        Guid restaurantId,
+        CancellationToken ct
+    ) =>
+        db.Restaurants.AnyAsync(
+            r => r.Id == restaurantId && r.OnlineEnabled && !r.DineInEnabled,
+            ct
+        );
+
+    internal static async Task RequireManualWorkflowAsync(
+        ApplicationDbContext db,
+        DiningSession session,
+        CancellationToken ct
+    )
+    {
+        if (
+            session.Channel != SessionChannel.DineIn
+            && await AppliesAsync(db, session.RestaurantId, ct)
+        )
+            throw new ApiException(
+                409,
+                "ONLINE_ORDER_AUTO_CLOSURE",
+                "Online-only orders close automatically."
+            );
+    }
+
     public async Task RunOnceAsync(CancellationToken ct)
     {
         const int batchSize = 50;

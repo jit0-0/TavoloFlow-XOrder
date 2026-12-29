@@ -347,7 +347,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
 
         // It reaches the kitchen now, raises the arrival watermark and is named by its online ticket.
         var kitchen = (await staff.GetFromJsonAsync<KitchenPage>("/api/staff/orders?status=NEW"))!;
-        Assert.Equal(acceptedAt, kitchen.LatestCreatedAt);
+        Assert.Equal(acceptedAt, kitchen.LatestQueuedAt);
         var ticket = Assert.Single(kitchen.Items);
         Assert.Equal(("PICKUP", null), (ticket.Channel, ticket.TableLabel));
         Assert.Equal(
@@ -744,6 +744,18 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             history.Items.Select(s => (s.CloseReason!, s.Online!.Number))
         );
         Assert.All(history.Items, s => Assert.Null(s.TableLabel));
+        // A later mode change does not invalidate a completed checkout.
+        await SetDineInAsync(shop, false);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (
+                await PostAsync(
+                    owner,
+                    $"/api/owner/sessions/{bill.SessionId}/checkout",
+                    new { expectedBillVersion = 1, confirmedTotalCents = 2400 }
+                )
+            ).StatusCode
+        );
         using var customer = host.Browser();
         var status = (
             await customer.GetFromJsonAsync<OnlineOrderStatusResponse>(
@@ -769,12 +781,27 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         request.ItemsTotalCents += 1400;
         await using (var db = database.CreateContext())
         {
+            if (delivery)
+                db.DeliveryTiers.Add(
+                    new DeliveryTier
+                    {
+                        RestaurantId = shop.RestaurantId,
+                        MaxMeters = 4000,
+                        FeeCents = 250,
+                    }
+                );
             db.Add(request);
             await db.SaveChangesAsync();
         }
         using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
         using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
-        var accepted = await AcceptAsync(owner, request.Id, 30, delivery ? 250 : null);
+        var accepted = await AcceptAsync(
+            owner,
+            request.Id,
+            30,
+            delivery ? 250 : null,
+            delivery ? 4000 : null
+        );
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var sessionId = (
             await accepted.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>()
@@ -900,7 +927,47 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
                 "VALIDATION_FAILED"
             );
 
-        var response = await AcceptAsync(staff, delivery.Id, 60, 250);
+        await AssertErrorAsync(
+            await AcceptAsync(staff, delivery.Id, 60, 987),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        await AssertErrorAsync(
+            await AcceptAsync(staff, delivery.Id, 60, 250, 4000),
+            HttpStatusCode.Conflict,
+            "DELIVERY_FEE_CHANGED"
+        );
+        await using (var db = database.CreateContext())
+        {
+            db.DeliveryTiers.AddRange(
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 1000,
+                    FeeCents = 0,
+                },
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 4000,
+                    FeeCents = 250,
+                    MinOrderCents = 3000,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+        await AssertErrorAsync(
+            await AcceptAsync(staff, delivery.Id, 60, 250),
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED"
+        );
+        await AssertErrorAsync(
+            await AcceptAsync(staff, delivery.Id, 60, 987, 4000),
+            HttpStatusCode.Conflict,
+            "DELIVERY_FEE_CHANGED"
+        );
+        // Below the chosen minimum remains a warning for staff.
+        var response = await AcceptAsync(staff, delivery.Id, 60, 250, 4000);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var accepted = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!;
         Assert.Equal(
@@ -943,7 +1010,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
 
         var freeOrder = (
             await (
-                await AcceptAsync(staff, free.Id, 90, 0)
+                await AcceptAsync(staff, free.Id, 90, 0, 1000)
             ).Content.ReadFromJsonAsync<OnlineActiveOrderResponse>()
         )!;
         Assert.Equal((0L, 2400L), (freeOrder.DeliveryFeeCents, freeOrder.TotalAmountCents));
@@ -987,7 +1054,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
                 .DeliveryTiers.Where(t => t.RestaurantId == shop.RestaurantId)
                 .ExecuteUpdateAsync(u => u.SetProperty(t => t.FreeDeliveryMinCents, 2160L));
         }
-        foreach (var (fee, band) in new (long, int?)[] { (300, 4000), (300, null), (0, 6000) })
+        foreach (var (fee, band) in new (long, int)[] { (300, 4000), (0, 6000) })
             await AssertErrorAsync(
                 await AcceptAsync(staff, request.Id, 30, fee, band),
                 HttpStatusCode.Conflict,
@@ -1014,6 +1081,14 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         var missed = Delivery(shop, Noon, 3);
         await using (var db = database.CreateContext())
         {
+            db.DeliveryTiers.Add(
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 4000,
+                    FeeCents = 300,
+                }
+            );
             db.AddRange(paid, cancelled, missed);
             await db.SaveChangesAsync();
         }
@@ -1021,7 +1096,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         foreach (var request in new[] { paid, cancelled, missed })
             Assert.Equal(
                 HttpStatusCode.OK,
-                (await AcceptAsync(owner, request.Id, 30, 300)).StatusCode
+                (await AcceptAsync(owner, request.Id, 30, 300, 4000)).StatusCode
             );
         var active = (
             await owner.GetFromJsonAsync<ActiveSessionsPage>("/api/staff/sessions/active")
@@ -1129,6 +1204,14 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         var pickup = OnlineTestData.Request(shop.RestaurantId, Noon, 2, shop.Dish.Id);
         await using (var db = database.CreateContext())
         {
+            db.DeliveryTiers.Add(
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 4000,
+                    FeeCents = 300,
+                }
+            );
             db.AddRange(delivery, pickup);
             await db.SaveChangesAsync();
         }
@@ -1136,7 +1219,7 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
         var session = (
             await (
-                await AcceptAsync(owner, delivery.Id, 30, 300)
+                await AcceptAsync(owner, delivery.Id, 30, 300, 4000)
             ).Content.ReadFromJsonAsync<OnlineActiveOrderResponse>()
         )!.SessionId;
         var pickupSession = (
@@ -1272,6 +1355,40 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         Assert.Equal(
             ("PAID", 150L, 2550L),
             (status.CloseReason, status.DeliveryFeeCents, status.TotalAmountCents)
+        );
+    }
+
+    [Fact]
+    public async Task DeliveryFee_VersionLimit_StillAllowsUnchangedFee()
+    {
+        var shop = await OnlineTestData.SeedShopAsync(database);
+        var request = Delivery(shop, Noon, 1);
+        var session = OnlineTestData.Accept(request, Noon, true);
+        session.Channel = SessionChannel.Delivery;
+        session.DeliveryFeeCents = 300;
+        session.BillVersion = int.MaxValue;
+        await using var db = database.CreateContext();
+        db.AddRange(request, session);
+        await db.SaveChangesAsync();
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
+        var same = await BillAsync(
+            await FeeAsync(
+                owner,
+                session.Id,
+                new { expectedBillVersion = int.MaxValue, deliveryFeeCents = 300 }
+            )
+        );
+        Assert.Equal(int.MaxValue, same.BillVersion);
+        await AssertErrorAsync(
+            await FeeAsync(
+                owner,
+                session.Id,
+                new { expectedBillVersion = int.MaxValue, deliveryFeeCents = 0 }
+            ),
+            HttpStatusCode.Conflict,
+            "BILL_LIMIT_REACHED"
         );
     }
 
@@ -1512,6 +1629,20 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             HttpStatusCode.Forbidden,
             "FORBIDDEN"
         );
+        await AssertErrorAsync(
+            await PostAsync(
+                owner,
+                $"/api/owner/sessions/{id}/checkout",
+                new { expectedBillVersion = 1, confirmedTotalCents = 2400 }
+            ),
+            HttpStatusCode.Conflict,
+            "ONLINE_ORDER_AUTO_CLOSURE"
+        );
+        await AssertErrorAsync(
+            await PostAsync(staff, $"/api/staff/sessions/{id}/handover", new { }),
+            HttpStatusCode.Conflict,
+            "ONLINE_ORDER_AUTO_CLOSURE"
+        );
         host.Clock.Advance(TimeSpan.FromMinutes(75) - TimeSpan.FromSeconds(1));
         await ScanAsync(host);
         Assert.Single((await ActiveAsync(staff)).Items);
@@ -1657,6 +1788,18 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
             var body = new { reason = "SOLD_OUT" };
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(staff, path, body)).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(staff, path, body)).StatusCode);
+            await SetDineInAsync(shop, true);
+            Assert.Equal(
+                HttpStatusCode.NoContent,
+                (await PostAsync(staff, path, new { reason = "CUSTOMER_REQUEST" })).StatusCode
+            );
+            await using (var db = database.CreateContext())
+                Assert.Equal(
+                    ReservationCancelReason.SoldOut,
+                    (
+                        await db.DiningSessions.SingleAsync(s => s.Id == session.Id)
+                    ).ReservationCancelReason
+                );
             var cancelled = await HistoryAsync(staff, session.Id);
             Assert.Equal(
                 ("VOIDED", 2, 3),
@@ -1703,22 +1846,37 @@ public sealed class OnlineStaffTests(PostgreSqlFixture database) : IClassFixture
         request.ItemsTotalCents += 600;
         await using (var db = database.CreateContext())
         {
+            db.DeliveryTiers.Add(
+                new DeliveryTier
+                {
+                    RestaurantId = shop.RestaurantId,
+                    MaxMeters = 4000,
+                    FeeCents = 300,
+                }
+            );
             db.Add(request);
             await db.SaveChangesAsync();
         }
         using var staff = await OnlineTestData.LoginAsync(host, shop.Staff);
         using var owner = await OnlineTestData.LoginAsync(host, shop.Owner);
-        var response = await AcceptAsync(staff, request.Id, 15, 300);
+        var response = await AcceptAsync(staff, request.Id, 15, 300, 4000);
         var id = (await response.Content.ReadFromJsonAsync<OnlineActiveOrderResponse>())!.SessionId;
         var page = await staff.GetFromJsonAsync<BillPage>($"/api/staff/sessions/{id}/bill");
         var order = page!.Orders.Single();
         var first = order.Items.First();
-        var ready = await PostAsync(
-            staff,
-            $"/api/staff/orders/{order.Id}/items/{first.Id}/ready",
-            new { }
+        await AssertErrorAsync(
+            await PostAsync(staff, $"/api/staff/orders/{order.Id}/items/{first.Id}/ready", new { }),
+            HttpStatusCode.Conflict,
+            "ONLINE_ORDER_AUTO_CLOSURE"
         );
-        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        // An existing ready line from before automatic closure keeps its timestamp.
+        await using (var db = database.CreateContext())
+            await db
+                .OrderItems.Where(i => i.Id == first.Id)
+                .ExecuteUpdateAsync(u =>
+                    u.SetProperty(i => i.Status, OrderItemStatus.Ready)
+                        .SetProperty(i => i.ReadyAt, Noon)
+                );
         await BillAsync(
             await FeeAsync(owner, id, new { expectedBillVersion = 1, deliveryFeeCents = 200 })
         );

@@ -19,7 +19,6 @@ export type KitchenPage = {
   totalCount: number;
   pendingCount: number;
   latestQueuedAt: string | null;
-  latestCreatedAt?: string | null;
   receivedAt: number;
 };
 export const kitchenKey = (account: AccountScope) => storeKey("kitchen", account);

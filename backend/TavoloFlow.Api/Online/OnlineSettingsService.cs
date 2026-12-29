@@ -262,7 +262,7 @@ public sealed class OnlineSettingsService(
 
     private static string? DeliveryNote(string? value, string field)
     {
-        var note = InputRules.TrimToNull(value);
+        var note = InputRules.TrimText(value, field);
         return note?.Length > InputRules.MaxDeliveryNoteLength
             ? throw ApiException.Validation(
                 "Each delivery note takes at most 500 characters.",

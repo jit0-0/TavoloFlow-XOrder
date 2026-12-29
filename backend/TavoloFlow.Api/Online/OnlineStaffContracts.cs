@@ -213,18 +213,7 @@ public sealed record OnlineTicketResponse(
     string? CustomerName,
     DateTime EstimatedAt,
     DateTime? RequestedPickupAt = null
-)
-{
-    public static OnlineTicketResponse? For(DiningSession session) =>
-        session.OnlineRequest is { } request
-            ? new(
-                request.Number,
-                request.CustomerName,
-                request.EstimatedAt!.Value,
-                request.RequestedPickupAt
-            )
-            : null;
-}
+);
 
 // The bill adds the phone, so the owner can call a customer who has not come, and for delivery the
 // address and doorbell notes. Coupon is the one used at submission, with its discount on the dishes

@@ -137,11 +137,11 @@ reading totals/counts/orders, but multiple page requests are not one frozen data
 
 | Reason  | Preconditions                                                                                                                                              | Actor       |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| PAID    | Standard checkout with positive amount, matching version and total, no NEW lines, confirmed handover and any offline collection | OWNER |
+| PAID    | Standard checkout with dine-in enabled, positive amount, matching version and total, no NEW lines, confirmed handover and any offline collection | OWNER |
 | AUTO_CLOSED | Active online-only pickup or delivery with a positive bill at or past its target time | Server |
 | EMPTY   | No orders of any status, zero amount, matching version and guests-left confirmation                                                                        | STAFF/OWNER |
 | VOIDED  | At least one order and every line CANCELLED, zero amount, matching version and guests-left confirmation                                                    | STAFF/OWNER |
-| NO_SHOW | Online sessions only (`SESSION_NOT_ONLINE` otherwise); PAID's conditions and the customer-did-not-collect confirmation; records the uncollected receivable (a prepaid bill keeps it and refunds only cancelled dishes) | OWNER       |
+| NO_SHOW | Online sessions only (`SESSION_NOT_ONLINE` otherwise); positive amount, matching version and total, no NEW lines in mixed mode, and the customer-did-not-collect confirmation; records the uncollected receivable (a prepaid bill keeps it and refunds only cancelled dishes) | OWNER       |
 
 A zero amount alone is insufficient for VOIDED. A visit that ever received an order cannot use EMPTY,
 so an online session, which always has its order, never closes as EMPTY, and a zero online bill closes
@@ -170,7 +170,10 @@ require a staff browser. No grace period applies.
 The last dish cancellation in this mode voids the whole bill in the same transaction. The worker
 also picks up fully cancelled legacy bills before their target. Closing freezes any difference
 between card capture and the discounted total for Stripe settlement. Further corrections take
-place outside the app. OWNER checkout keeps its existing kitchen and permission checks.
+place outside the app. Online-only orders reject manual PAID checkout with
+`ONLINE_ORDER_AUTO_CLOSURE` (409). OWNER can confirm NO_SHOW while the order remains open,
+including before its target time. An identical completed checkout can still be replayed after
+a service change.
 
 Automatic and manual paths share the final write in `BillingService.StoreClosedAsync`.
 

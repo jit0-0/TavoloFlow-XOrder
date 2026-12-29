@@ -51,6 +51,7 @@ const zhErrors = {
   ONLINE_HANDOVER_REQUIRED: "线上单需要整单交出，请重新加载传菜页面。",
   ONLINE_NOT_OFFERED: "本餐厅未开通线上点单。",
   ONLINE_ORDER_NOT_READY: "还有菜在做，全部出餐后才能交出这笔线上单。",
+  ONLINE_ORDER_AUTO_CLOSURE: "纯线上订单会自动关单，无需出餐、交付或结账。",
   PUSH_NOT_CONFIGURED: "这台服务器没有开启锁屏通知。",
   PLATFORM_PUSH_DEVICE_LIMIT: "本账号的通知设备已达 20 台。请先在不用的设备上关闭通知。",
   PUSH_DEVICE_LIMIT: "本餐厅开启锁屏通知的设备已达 20 台，请先在不用的设备上关闭。",
@@ -95,6 +96,7 @@ const zhErrors = {
   SESSION_NOT_PAYABLE: "零账单应按空桌或全部取消关闭，不记录为收款或未取。",
   SESSION_NOT_VOIDABLE: "只有本轮已有订单且所有菜品均已取消时，才能按零账单关闭。",
   SLUG_CONFLICT: "这个线上链接已被其他餐厅使用，请换一个。",
+  SLUG_CHANGE_PAYMENT_PENDING: "有顾客正在付款，请等付款完成或超时后再改链接。",
   STRIPE_KEY_REJECTED: "Stripe 拒绝了这个私密密钥，请确认完整复制，且密钥没有被删除。",
   STRIPE_NOT_CONNECTED: "需要先由平台连接 Stripe，才能开启在线付款。",
   STRIPE_PERMISSIONS_MISSING: "这个私密密钥缺少需要的写权限，请在 Stripe 后台补上后重新粘贴。",
@@ -142,6 +144,8 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     ONLINE_HANDOVER_REQUIRED: "Ricarica la pagina Pass per consegnare l’intero ordine online.",
     ONLINE_NOT_OFFERED: "Questo ristorante non offre ordini online.",
     ONLINE_ORDER_NOT_READY: "Attendi che tutti i piatti siano pronti prima di consegnare l’ordine.",
+    ONLINE_ORDER_AUTO_CLOSURE:
+      "Gli ordini dei ristoranti solo online si chiudono automaticamente, senza confermare preparazione, consegna o incasso.",
     PUSH_NOT_CONFIGURED: "Questo server non invia notifiche a schermo bloccato.",
     PLATFORM_PUSH_DEVICE_LIMIT:
       "Hai già attivato le notifiche su 20 dispositivi. Disattivale su un dispositivo che non usi.",
@@ -199,6 +203,8 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     SESSION_NOT_VOIDABLE:
       "Si chiude a zero solo se ci sono ordini e tutti i piatti sono annullati.",
     SLUG_CONFLICT: "Questo link online è già usato da un altro ristorante. Scegline un altro.",
+    SLUG_CHANGE_PAYMENT_PENDING:
+      "Attendi che i pagamenti in corso siano completati o scadano prima di cambiare il link.",
     STRIPE_KEY_REJECTED:
       "Stripe ha rifiutato la chiave privata: controlla di averla copiata per intero e che non sia stata eliminata.",
     STRIPE_NOT_CONNECTED:
@@ -248,6 +254,8 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     ONLINE_HANDOVER_REQUIRED: "Reload the Pass page to hand over the whole online order.",
     ONLINE_NOT_OFFERED: "This restaurant doesn’t offer online ordering.",
     ONLINE_ORDER_NOT_READY: "Wait until all dishes are ready before handing over the order.",
+    ONLINE_ORDER_AUTO_CLOSURE:
+      "Orders at online-only restaurants close automatically. No manual preparation, handover or checkout is needed.",
     PUSH_NOT_CONFIGURED: "This server doesn’t send lock-screen notifications.",
     PLATFORM_PUSH_DEVICE_LIMIT:
       "Notifications are already on for 20 devices. Turn them off on a device you don’t use.",
@@ -304,6 +312,8 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     SESSION_NOT_VOIDABLE:
       "A bill closes at zero only if it has orders and every dish is cancelled.",
     SLUG_CONFLICT: "Another restaurant already uses this online link. Choose another one.",
+    SLUG_CHANGE_PAYMENT_PENDING:
+      "Wait for pending payments to finish or expire before changing the link.",
     STRIPE_KEY_REJECTED:
       "Stripe refused the secret key: check that it was copied whole and hasn’t been deleted.",
     STRIPE_NOT_CONNECTED:

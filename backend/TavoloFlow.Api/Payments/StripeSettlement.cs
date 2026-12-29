@@ -140,7 +140,7 @@ public sealed class StripeSettlement(
                     return;
                 }
             }
-            await MarkSettledAsync(id, now, ct);
+            await MarkSettledAsync(request, now, ct);
             return;
         }
 
@@ -191,15 +191,20 @@ public sealed class StripeSettlement(
                 Postpone(restaurant.Id, "hold check", intent.Status);
                 return;
         }
-        await MarkSettledAsync(id, now, ct);
+        await MarkSettledAsync(request, now, ct);
     }
 
-    // Only while the request is still ended and unaccepted at this time: a hold recorded meanwhile moves
-    // the expiry of a request that was never paid, and the next round decides again.
-    private Task MarkSettledAsync(Guid id, DateTime now, CancellationToken ct) =>
+    // A page or hold can appear after we release the lock, even on an already expired
+    // request. Leave the new payment state for the next round to reconcile with Stripe.
+    private Task MarkSettledAsync(OnlineRequest request, DateTime now, CancellationToken ct) =>
         db
             .OnlineRequests.Unsettled(now)
-            .Where(r => r.Id == id)
+            .Where(r =>
+                r.Id == request.Id
+                && r.CheckoutSessionId == request.CheckoutSessionId
+                && r.PaymentIntentId == request.PaymentIntentId
+                && r.AuthorizedAt == request.AuthorizedAt
+            )
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.PaymentSettledAt, now), ct);
 
     private async Task RefundSessionAsync(RestaurantRound restaurant, Guid id, CancellationToken ct)

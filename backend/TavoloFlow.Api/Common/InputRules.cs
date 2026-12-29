@@ -44,6 +44,20 @@ public static class InputRules
     // Each language of a restaurant's delivery note (area and fee rules shown at checkout).
     public const int MaxDeliveryNoteLength = 500;
 
+    // PostgreSQL text and JSONB cannot store U+0000. Reject it before persistence
+    // or parameter binding, keeping all other characters intact.
+    public static void ValidateText(string? value, string field)
+    {
+        if (value?.Contains('\0') == true)
+            throw ApiException.Validation("Invalid text.", field, "Remove the null character.");
+    }
+
+    public static string? TrimText(string? value, string field)
+    {
+        ValidateText(value, field);
+        return TrimToNull(value);
+    }
+
     // Optional text fields store blank input as NULL.
     public static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

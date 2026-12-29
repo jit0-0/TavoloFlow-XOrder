@@ -34,6 +34,7 @@ public sealed class RestaurantAdministration(
         CancellationToken ct
     )
     {
+        InputRules.ValidateText(search, "search");
         RestaurantServiceStatus? state = null;
         if (ApiEnum.TryParse(status, out RestaurantServiceStatus parsed))
             state = parsed;
@@ -128,6 +129,9 @@ public sealed class RestaurantAdministration(
         CancellationToken ct
     )
     {
+        InputRules.ValidateText(input.Name, "name");
+        InputRules.ValidateText(input.OwnerUsername, "ownerUsername");
+        InputRules.ValidateText(input.StaffUsername, "staffUsername");
         var owner = AccountInput.NormalizeUsername(input.OwnerUsername);
         var staff = AccountInput.NormalizeUsername(input.StaffUsername);
         if (
@@ -371,7 +375,30 @@ public sealed class RestaurantAdministration(
         Restaurant restaurant;
         try
         {
-            restaurant = await UpdateSettingAsync(id, u => u.SetProperty(r => r.Slug, value), ct);
+            // Checkout retries must keep the original cancellation URL even if Stripe's
+            // first response was lost. Submission holds SHARE until its request commits.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            restaurant =
+                await RowLocks.RestaurantAsync(db, id, RowLock.Update, ct)
+                ?? throw AdministrationErrors.RestaurantNotFound();
+            if (restaurant.Slug != value)
+            {
+                if (
+                    await db
+                        .OnlineRequests.AwaitingPayment(id, clock.GetUtcNow().UtcDateTime)
+                        .AnyAsync(ct)
+                )
+                    throw new ApiException(
+                        409,
+                        "SLUG_CHANGE_PAYMENT_PENDING",
+                        "Wait for pending online payments before changing the link."
+                    );
+                await db
+                    .Restaurants.Where(r => r.Id == id)
+                    .ExecuteUpdateAsync(u => u.SetProperty(r => r.Slug, value), ct);
+                restaurant.Slug = value;
+            }
+            await tx.CommitAsync(ct);
         }
         catch (Exception error) when (IsSlugConflict(error))
         {
@@ -724,7 +751,7 @@ public sealed class RestaurantAdministration(
 
     private static string? MapsUrl(string? input)
     {
-        var value = InputRules.TrimToNull(input);
+        var value = InputRules.TrimText(input, "googleMapsUrl");
         if (value is not null && !InputRules.IsGoogleMapsUrl(value))
             throw ApiException.Validation("Enter a Google Maps link starting with https://.");
         return value;

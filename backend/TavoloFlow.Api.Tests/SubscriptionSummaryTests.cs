@@ -32,6 +32,27 @@ public sealed class SubscriptionSummaryTests
         };
 
     [Fact]
+    public void Summarize_OverdueRenewal_TakesPriorityUntilPaid()
+    {
+        var november = Period(new(2026, 11, 1), new(2026, 12, 1), paid: true);
+        var december = Period(november.EndsOn, new(2027, 1, 1));
+        SubscriptionSummary Summary(DateOnly day) =>
+            SubscriptionService.Summarize(Restaurant(), [december, november], day);
+        var today = new DateOnly(2026, 12, 25);
+        foreach (var day in new[] { today.AddDays(-1), today, december.EndsOn })
+        {
+            var summary = Summary(day);
+            Assert.True(summary.RenewalExpired);
+            Assert.True(summary.Renewal!.AwaitingPayment);
+            Assert.Equal(november.EndsOn, summary.Renewal.Deadline);
+            Assert.Equal(1, summary.UnpaidPeriodCount);
+        }
+        december.PaidOn = today;
+        Assert.True(Summary(today).DueSoon);
+        Assert.Equal(december.EndsOn, Summary(today).Renewal!.Deadline);
+    }
+
+    [Fact]
     public void Summarize_NoPeriods_IsUnconfiguredWithoutFabricatedDebtOrExpiry()
     {
         var today = new DateOnly(2026, 11, 1);

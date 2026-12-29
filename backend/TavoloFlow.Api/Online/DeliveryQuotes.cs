@@ -320,6 +320,7 @@ public sealed class DeliveryQuoteService(
     {
         if (!InputRules.IsSlug(slug))
             throw OnlineErrors.LinkNotFound();
+        InputRules.ValidateText(input.Address, "address");
         var address = OnlineDelivery.NormalizeAddress(input.Address);
         if (address is null || address.Length > OnlineRequestConfiguration.MaxDeliveryAddressLength)
             throw ApiException.Validation(

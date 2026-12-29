@@ -446,6 +446,9 @@ shows. Checkout, order status, privacy, staff and platform pages are never decor
 
 ## Errors and verification
 
+Menu names, descriptions, option labels, item codes and table labels reject U+0000 with
+`VALIDATION_FAILED` (400) and identify the affected field. PostgreSQL cannot store this character.
+
 Common errors include `VALIDATION_FAILED` (400), `MENU_RESOURCE_NOT_FOUND`, `TABLE_NOT_FOUND` and
 `QR_NOT_FOUND` (404), plus conflicts `ITEM_CODE_CONFLICT`, `CATEGORY_NOT_EMPTY`,
 `ALLERGEN_REVIEW_REQUIRED`, `CATEGORIES_CHANGED`, `CATEGORY_ITEMS_CHANGED`, `OPTION_GROUPS_CHANGED`, `TABLE_LABEL_CONFLICT` and

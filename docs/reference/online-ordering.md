@@ -145,7 +145,10 @@ Until kitchen release (mixed) or the agreed pickup time (online-only), STAFF or 
 `SOLD_OUT`, `CANNOT_PREPARE_ON_TIME` and `CUSTOMER_REQUEST`. An empty body, `{}` and a null reason
 all mean that no reason was supplied. The write cancels the lines, closes the bill as `VOIDED` at
 zero and stores the reason under the same session lock and transaction. The first successful
-cancellation fixes the reason, and a repeat returns 204. Online-only orders may already have cancelled lines if all remaining lines are NEW. At or after the cutoff a new cancellation returns
+cancellation fixes the reason, and a repeat returns 204. Replays use the stored kitchen start
+when present and otherwise the agreed pickup time, even after a change of service mode.
+Online-only orders may already have cancelled lines if all remaining lines are NEW.
+At or after the cutoff a new cancellation returns
 `ONLINE_RESERVATION_CHANGED` (409). If the result is uncertain or refused, the confirmation stays
 open with feedback and the staff list refreshes. Work released to the kitchen follows the standard
 kitchen and bill operations.
@@ -407,13 +410,17 @@ Recovery by client request ID returns the same fields without `paymentUrl`. A pa
 created (Stripe unreachable, the key refused, the connection gone) is `ONLINE_PAYMENT_UNAVAILABLE` (503)
 with the request kept; the browser treats it as an unknown result.
 
-**Payment page.** Every parameter comes from the request row, because Stripe refuses an idempotency
-key reused with other parameters: key `checkout:{requestId}`, `client_reference_id` the request ID (so
+**Payment page.** Retries use the same parameters because Stripe rejects an idempotency key
+reused with different parameters. The restaurant link stays fixed while payment is pending.
+The request uses key `checkout:{requestId}`, `client_reference_id` the request ID (so
 a webhook finds the request even when the page's ID was never stored), `mode=payment` with one inline
 line "Ordine #12" in the row's language and its amount, `payment_intent_data[capture_method]=manual`,
 `allowed_payment_method_types[]=card`, `wallet_options[link][display]=never` (no Link), `locale` the
 row's language, `expires_at` the row's, success `{Stripe:PublicOrigin}/o/{token}` and cancel
 `{Stripe:PublicOrigin}/r/{slug}`. The page's ID is stored by a conditional update; its URL never is.
+After creating or retrieving a page, the server checks the stored page ID, request state and
+current payment deadline again before returning the URL. A page saved after the deadline
+remains available to settlement only.
 The update runs under the restaurant's SHARE lock and only while the key that created the page is
 still the restaurant's connection (`StripeAccess.IsCurrentAsync`): a stored page is a
 [pending payment](accounts-platform.md#pending-payments), so the platform's key replacement,
@@ -534,6 +541,10 @@ and an accepted request is left alone. Then:
 | hold `requires_capture`                 | cancelled (`POST /v1/payment_intents/{id}/cancel`, key `cancel:{requestId}`), settled once Stripe answers `canceled` |
 | hold `succeeded` (captured, no order)   | `captured_at` written, the whole payment refunded (`refund:{requestId}:{amount}`), settled                   |
 | hold `canceled`                         | settled                                                                                                       |
+
+The final settlement update checks that the request still qualifies and that the page ID,
+payment intent ID and authorization time match the values inspected in this round. A concurrent
+change leaves the new state for the next round.
 
 **Closed sessions with a refund due** (`refund_due_cents > 0`, `refunded_at` NULL,
 `ix_dining_sessions_refund_due`). The settlement reads the payment intent with its charge, requires
@@ -1196,7 +1207,8 @@ transaction-scoped and release on commit or rollback.
 | `POST /api/staff/online/requests/{id}/reject` | STAFF/OWNER | `{ reason }`: null, `SOLD_OUT`, `BUSY`, `CLOSING` (`OUT_OF_RANGE`, `BELOW_MIN_ORDER` delivery) → 204 |
 | `POST /api/staff/online/sessions/{id}/cancel-reservation` | STAFF/OWNER | `{ reason? }` → 204 before the applicable cancellation cutoff |
 
-The pending list reads `OnlineRequestState.Waiting` with the time from `TimeProvider`. It has no
+The pending list reads requests, service mode, opening hours and delivery settings in one
+repeatable-read snapshot. It uses `OnlineRequestState.Waiting` with the time from `TimeProvider`. It has no
 paging or limit and returns `now` for the page's countdown. It is ordered by `expires_at`, then ID,
 because the time of card authorization and the pickup time can change which order expires first.
 Each item carries `paid` (the hold is placed), shown as a
@@ -1242,9 +1254,10 @@ preparation and travel from acceptance to arrival. A quoted delivery keeps its s
 Pickup and quoted delivery take neither delivery field. For manual delivery, the staff member
 sends the chosen current band's `deliveryTierMaxMeters` and the
 final `deliveryFeeCents` shown in the card. The server recomputes the fee under the same restaurant
-lock from the current band and the request's submitted subtotal and coupon. A changed fee or missing
-band returns `DELIVERY_FEE_CHANGED` (409) so staff can review the refreshed choices. Older clients may
-omit the selected band only for restaurants without thresholds. The fee is a non-negative
+lock from the current band and the request's submitted subtotal and coupon. A changed fee or a band
+that no longer exists returns `DELIVERY_FEE_CHANGED` (409) so staff can review the refreshed choices. Omitting either field returns
+`VALIDATION_FAILED` (400), including when no band has a free-delivery threshold. The selected
+band’s minimum remains a warning for staff at acceptance. The fee is a non-negative
 whole-cent amount within the safe range for the undiscounted items plus the final fee. Acceptance
 returns `409 DELIVERY_TOTAL_TOO_LARGE` for an oversized quote stored by an older release. Staff can
 still reject that request. When accepting, the server checks inside the same transaction
@@ -1328,7 +1341,8 @@ their existing push notifications. The settings link shows restrictions and paus
 The URL selects the request or session. A phone opens a sheet and wide screens a detail column.
 Staff see contacts, notes, amounts, options and any fee or coupon. A scheduled pickup requires
 one acceptance tap for offline payment. Capturing a card hold still requires confirmation.
-There is no preparation timer, release reminder or manual completion action.
+There is no preparation timer, release reminder or manual completion action. Manual READY,
+whole-order handover and PAID checkout return `ONLINE_ORDER_AUTO_CLOSURE` (409).
 
 Until [automatic closure](billing-history.md#closure-conditions-and-transaction), More offers dish
 cancellation with a recalculated preview, eligible reservation cancellation, OWNER delivery fee

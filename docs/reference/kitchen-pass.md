@@ -80,7 +80,7 @@ remain unfiltered.
 
 | Method and path                                     | Input                                                                      | Success                                                            |
 | --------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `GET /api/staff/orders`                             | `status=NEW` or `status=PROCESSED` (default NEW), cursor, limit 50/max 100 | `{ items, nextCursor, totalCount, pendingCount, latestQueuedAt, latestCreatedAt }` |
+| `GET /api/staff/orders`                             | `status=NEW` or `status=PROCESSED` (default NEW), cursor, limit 50/max 100 | `{ items, nextCursor, totalCount, pendingCount, latestQueuedAt }` |
 | `GET /api/staff/orders/{id}`                        | Original order ID                                                          | Complete current kitchen order                                     |
 | `POST /api/staff/orders/{id}/items/{itemId}/ready`  | No business fields                                                         | Complete order after NEW → READY                                   |
 | `POST /api/staff/orders/{id}/items/{itemId}/cancel` | No business fields                                                         | Complete order after NEW → CANCELLED                               |
@@ -105,8 +105,11 @@ Lists contain only ACTIVE visits. Rows/counts come from one Repeatable Read snap
 counts released orders in the chosen status; `pendingCount` counts active NEW orders released to the kitchen. Cursors bind tenant,
 status and position. `latestQueuedAt` is the maximum kitchen entry timestamp across both statuses and
 closed visits, read through an index maximum for each status, not a count of historical orders.
-Processing and closure do not move that maximum. `latestCreatedAt` is an alias for the same value
-for older staff tabs.
+Processing and closure do not move that maximum.
+
+For active online orders at online-only restaurants, the API rejects manual READY and
+whole-order handover with `ONLINE_ORDER_AUTO_CLOSURE` (409). Staff can still cancel NEW lines
+and read the result. Automatic closure preserves any existing ready and served timestamps.
 
 Single-order reads hold session SHARE and reject a closed visit. Until release, the reservation's
 single-order read and item writes return `409 KITCHEN_ORDER_NOT_RELEASED`. Writes first resolve restaurant/

@@ -19,6 +19,76 @@ namespace TavoloFlow.Api.Tests;
 public sealed class OnlinePaymentTests(PostgreSqlFixture database)
     : IClassFixture<PostgreSqlFixture>
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Slug_LostCheckoutResponse_BlockedOnlyUntilAuthorizationOrExpiry(bool pay)
+    {
+        using var host = new AccountTestHost(database);
+        host.Clock.Set(MondayNoon);
+        var shop = await SeedShopAsync(database);
+        await ConnectAsync(database, host, shop.RestaurantId, PaymentMode.Either);
+        using var admin = host.Browser();
+        await PlatformAccountTests.LoginAsync(
+            admin,
+            await PlatformAccountTests.SeedAsync(database)
+        );
+        var newSlug = $"new-{Guid.NewGuid():N}";
+        Task<HttpResponseMessage> Change(string slug) =>
+            PlatformAccountTests.WriteAsync(
+                admin,
+                $"/api/platform/restaurants/{shop.RestaurantId}/slug",
+                new { slug },
+                HttpMethod.Patch
+            );
+        using var customer = host.Browser();
+        var id = Guid.NewGuid();
+        host.StripeService.LoseResponse = c => c.Path == "/v1/checkout/sessions";
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await SubmitAsync(customer, shop, Body(id, shop))).StatusCode
+        );
+        host.StripeService.LoseResponse = null;
+        await AssertErrorAsync(
+            await Change(newSlug),
+            HttpStatusCode.Conflict,
+            "SLUG_CHANGE_PAYMENT_PENDING"
+        );
+        Assert.Equal(HttpStatusCode.OK, (await Change(shop.Slug)).StatusCode);
+        var retry = await SubmittedAsync(
+            await SubmitAsync(customer, shop, Body(id, shop)),
+            HttpStatusCode.OK
+        );
+        var checkout = Assert.Single(host.StripeService.AllCheckouts());
+        Assert.Equal(checkout.Url, retry.PaymentUrl);
+        await AssertErrorAsync(
+            await Change(newSlug),
+            HttpStatusCode.Conflict,
+            "SLUG_CHANGE_PAYMENT_PENDING"
+        );
+        if (pay)
+        {
+            host.StripeService.Complete(checkout.Id, MondayNoon);
+            Assert.Equal(
+                HttpStatusCode.OK,
+                (await PaymentCheckAsync(customer, retry.StatusToken)).StatusCode
+            );
+        }
+        else
+        {
+            host.StripeService.During = _ =>
+            {
+                host.Clock.Advance(OnlinePayments.PaymentWindow);
+                return Task.CompletedTask;
+            };
+            var check = await PaymentCheckAsync(customer, retry.StatusToken);
+            Assert.Null(
+                (await check.Content.ReadFromJsonAsync<OnlinePaymentCheckResponse>())!.PaymentUrl
+            );
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Change(newSlug)).StatusCode);
+    }
+
     [Fact]
     public async Task Submit_PaymentMethods_FollowModeScheduleAndQuote()
     {

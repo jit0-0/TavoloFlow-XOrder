@@ -28,6 +28,26 @@ public sealed class MenuTests(PostgreSqlFixture database) : IClassFixture<Postgr
         $"/api/platform/restaurants/{restaurantId}/default-language";
 
     [Fact]
+    public async Task Categories_NullCharacter_IdentifiesFieldWithoutSaving()
+    {
+        using var host = new AccountTestHost(database);
+        using var client = await LoginAsync(host, await SeedAsync());
+        var response = await SendAsync(
+            client,
+            HttpMethod.Post,
+            Categories,
+            new CategoryInput(null, "Pasta\0fresca", null)
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<Common.ApiError>();
+        Assert.Equal("VALIDATION_FAILED", error!.Code);
+        Assert.Contains("nameIt", error.Errors!.Keys);
+        Assert.Empty((await ReadAsync(client)).Categories);
+        var category = await CreateCategoryAsync(client, new("面食", "Pasta\nfresca", null));
+        Assert.Equal("Pasta\nfresca", category.NameIt);
+    }
+
+    [Fact]
     public async Task Categories_SuspendedRestaurant_NormalizesEditsAndDeletes()
     {
         using var host = new AccountTestHost(database);

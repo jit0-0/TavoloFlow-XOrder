@@ -21,9 +21,9 @@ public static class MenuValidation
     {
         var value = input with
         {
-            NameZh = TrimToNull(input.NameZh),
-            NameIt = TrimToNull(input.NameIt),
-            NameEn = TrimToNull(input.NameEn),
+            NameZh = TrimText(input.NameZh, "nameZh"),
+            NameIt = TrimText(input.NameIt, "nameIt"),
+            NameEn = TrimText(input.NameEn, "nameEn"),
         };
         var errors = new Dictionary<string, string[]>();
         Names(value.NameZh, value.NameIt, value.NameEn, MaxCategoryNameLength, errors);
@@ -35,13 +35,13 @@ public static class MenuValidation
     {
         var value = input with
         {
-            ItemCode = TrimToNull(input.ItemCode),
-            NameZh = TrimToNull(input.NameZh),
-            NameIt = TrimToNull(input.NameIt),
-            NameEn = TrimToNull(input.NameEn),
-            DescriptionZh = TrimToNull(input.DescriptionZh),
-            DescriptionIt = TrimToNull(input.DescriptionIt),
-            DescriptionEn = TrimToNull(input.DescriptionEn),
+            ItemCode = TrimText(input.ItemCode, "itemCode"),
+            NameZh = TrimText(input.NameZh, "nameZh"),
+            NameIt = TrimText(input.NameIt, "nameIt"),
+            NameEn = TrimText(input.NameEn, "nameEn"),
+            DescriptionZh = TrimText(input.DescriptionZh, "descriptionZh"),
+            DescriptionIt = TrimText(input.DescriptionIt, "descriptionIt"),
+            DescriptionEn = TrimText(input.DescriptionEn, "descriptionEn"),
         };
         var errors = new Dictionary<string, string[]>();
         Names(value.NameZh, value.NameIt, value.NameEn, MaxItemNameLength, errors);
@@ -96,19 +96,20 @@ public static class MenuValidation
         var options = input.Options ?? [];
         var value = input with
         {
-            NameZh = TrimToNull(input.NameZh),
-            NameIt = TrimToNull(input.NameIt),
-            NameEn = TrimToNull(input.NameEn),
+            NameZh = TrimText(input.NameZh, "nameZh"),
+            NameIt = TrimText(input.NameIt, "nameIt"),
+            NameEn = TrimText(input.NameEn, "nameEn"),
             Options = options
-                .Select(option =>
-                    option is null
-                        ? null
-                        : option with
-                        {
-                            NameZh = TrimToNull(option.NameZh),
-                            NameIt = TrimToNull(option.NameIt),
-                            NameEn = TrimToNull(option.NameEn),
-                        }
+                .Select(
+                    (option, index) =>
+                        option is null
+                            ? null
+                            : option with
+                            {
+                                NameZh = TrimText(option.NameZh, $"options[{index}].nameZh"),
+                                NameIt = TrimText(option.NameIt, $"options[{index}].nameIt"),
+                                NameEn = TrimText(option.NameEn, $"options[{index}].nameEn"),
+                            }
                 )
                 .ToArray(),
         };

@@ -25,6 +25,104 @@ public sealed class StripeSettlementTests(PostgreSqlFixture database)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task Settle_PageStoredAtExpiry_NeverOffersAnExpiredOrUntrackedPage(bool pageFirst)
+    {
+        var gate = new PaymentWriteGate();
+        using var host = new AccountTestHost(database, interceptor: gate);
+        host.Clock.Set(MondayNoon);
+        var shop = await SeedShopAsync(database);
+        await ConnectAsync(database, host, shop.RestaurantId, PaymentMode.Either);
+        using var customer = host.Browser();
+        var id = Guid.NewGuid();
+        host.StripeService.LoseResponse = c => c.Path == "/v1/checkout/sessions";
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (await SubmitAsync(customer, shop, Body(id, shop))).StatusCode
+        );
+        host.StripeService.LoseResponse = null;
+        gate.RequestId = (await RequestAsync(database, id)).Id;
+
+        var retry = SubmitAsync(customer, shop, Body(id, shop));
+        await gate.PageReached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        host.Clock.Advance(OnlinePayments.PaymentWindow);
+        var round = host.SettleAsync();
+        await gate.SettlementReached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        if (pageFirst)
+        {
+            gate.StorePage.SetResult();
+            await retry;
+            gate.Settle.SetResult();
+        }
+        else
+        {
+            gate.Settle.SetResult();
+            await round;
+            gate.StorePage.SetResult();
+        }
+        await round;
+        var response = await SubmittedAsync(await retry, HttpStatusCode.OK);
+        Assert.Null(response.PaymentUrl);
+        Assert.Equal(OnlineSubmissionResponse.Lapsed, response.PaymentStatus);
+        var request = await RequestAsync(database, id);
+        Assert.Equal(pageFirst, request.CheckoutSessionId != null);
+        Assert.Equal(!pageFirst, request.PaymentSettledAt != null);
+        await using var db = database.CreateContext();
+        Assert.Equal(
+            pageFirst,
+            await PendingPayments.FirstAsync(db, shop.RestaurantId, default) != null
+        );
+        if (pageFirst)
+        {
+            await host.SettleAsync();
+            Assert.Null((await RequestAsync(database, id)).PaymentSettledAt);
+            host.StripeService.Expire(request.CheckoutSessionId!);
+            await host.SettleAsync();
+            Assert.NotNull((await RequestAsync(database, id)).PaymentSettledAt);
+        }
+    }
+
+    private sealed class PaymentWriteGate : DbCommandInterceptor
+    {
+        public Guid RequestId { get; set; }
+        public TaskCompletionSource PageReached { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource SettlementReached { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource StorePage { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Settle { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData data,
+            InterceptionResult<int> result,
+            CancellationToken ct = default
+        )
+        {
+            if (
+                RequestId != Guid.Empty
+                && command.Parameters.Cast<DbParameter>().Any(p => Equals(p.Value, RequestId))
+            )
+            {
+                if (
+                    command.CommandText.Contains("SET checkout_session_id")
+                    && PageReached.TrySetResult()
+                )
+                    await StorePage.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+                if (
+                    command.CommandText.Contains("SET payment_settled_at")
+                    && SettlementReached.TrySetResult()
+                )
+                    await Settle.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            }
+            return result;
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Settle_LostAuthorizationAtShutdown_OnlyAnEnabledShopCanReceiveTheOrder(
         bool closeFirst
     )

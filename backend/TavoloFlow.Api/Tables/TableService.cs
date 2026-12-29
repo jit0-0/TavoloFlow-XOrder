@@ -133,7 +133,7 @@ public sealed class TableService(ApplicationDbContext context, CatalogDeletionSe
 
     private static string NormalizeLabel(string? value)
     {
-        var label = value?.Trim();
+        var label = InputRules.TrimText(value, "tableLabel");
         if (string.IsNullOrEmpty(label) || label.Length > 50)
             throw ApiException.Validation(
                 "Check the table label.",

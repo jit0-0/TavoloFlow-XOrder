@@ -21,6 +21,7 @@ internal static class OrderLines
         var lines = items.Select(x => x!).ToArray();
         foreach (var (line, index) in lines.Select((line, index) => (line, index)))
         {
+            InputRules.ValidateText(line.Remark, $"items[{index}].remark");
             if (
                 line.MenuItemId == Guid.Empty
                 || line.Quantity is < 1 or > 20

@@ -532,7 +532,7 @@ public sealed class OnlineRequestService(
                 "requestedPickupAt",
                 "Pickup only."
             );
-        var name = InputRules.TrimToNull(input.CustomerName);
+        var name = InputRules.TrimText(input.CustomerName, "customerName");
         if (name is null || name.Length > OnlineRequestConfiguration.MaxCustomerNameLength)
             throw ApiException.Validation(
                 "Enter a name of at most 30 characters.",
@@ -546,8 +546,8 @@ public sealed class OnlineRequestService(
                 "customerPhone",
                 "Invalid phone."
             );
-        var address = InputRules.TrimToNull(input.DeliveryAddress);
-        var notes = InputRules.TrimToNull(input.DeliveryNotes);
+        var address = InputRules.TrimText(input.DeliveryAddress, "deliveryAddress");
+        var notes = InputRules.TrimText(input.DeliveryNotes, "deliveryNotes");
         if (fulfillment == OnlineFulfillment.Pickup && (address is not null || notes is not null))
             throw ApiException.Validation(
                 "Pickup orders take no address.",

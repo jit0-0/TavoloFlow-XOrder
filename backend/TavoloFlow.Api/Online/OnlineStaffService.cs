@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
@@ -26,6 +27,10 @@ public sealed class OnlineStaffService(
     // so limiting this list to the cap could hide a request until it expires.
     public async Task<OnlinePendingPage> PendingAsync(Guid restaurantId, CancellationToken ct)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead,
+            ct
+        );
         var now = clock.GetUtcNow().UtcDateTime;
         var rows = await db
             .OnlineRequests.AsNoTracking()
@@ -35,33 +40,35 @@ public sealed class OnlineStaffService(
             .ToArrayAsync(ct);
         // The banner polls this on every staff page, so the bands are read only when someone needs them.
         OnlinePendingDelivery? delivery = null;
-        if (rows.Any(r => r.Fulfillment == OnlineFulfillment.Delivery))
-        {
-            var origin = await db
-                .Restaurants.AsNoTracking()
-                .Where(r => r.Id == restaurantId)
-                .Select(r => new { r.DeliveryOriginLat, r.DeliveryOriginLng })
-                .SingleAsync(ct);
-            delivery = new(
-                origin.DeliveryOriginLat,
-                origin.DeliveryOriginLng,
-                await OnlineDelivery.TiersAsync(db, restaurantId, ct)
-            );
-        }
         OnlineSlot[] hours = [];
         TimeZoneInfo? zone = null;
-        if (rows.Any(r => r.RequestedPickupAt is not null))
+        var hasDelivery = rows.Any(r => r.Fulfillment == OnlineFulfillment.Delivery);
+        var hasReservation = rows.Any(r => r.RequestedPickupAt is not null);
+        if (hasDelivery || hasReservation)
         {
             var service = await db
                 .Restaurants.Where(r => r.Id == restaurantId)
-                .Select(r => new { r.DineInEnabled, r.TimeZone })
+                .Select(r => new
+                {
+                    r.DeliveryOriginLat,
+                    r.DeliveryOriginLng,
+                    r.DineInEnabled,
+                    r.TimeZone,
+                })
                 .SingleAsync(ct);
-            if (service.DineInEnabled)
+            if (hasDelivery)
+                delivery = new(
+                    service.DeliveryOriginLat,
+                    service.DeliveryOriginLng,
+                    await OnlineDelivery.TiersAsync(db, restaurantId, ct)
+                );
+            if (hasReservation && service.DineInEnabled)
             {
                 zone = TimeZoneInfo.FindSystemTimeZoneById(service.TimeZone);
                 hours = await OnlineAvailability.HoursAsync(db, restaurantId, ct);
             }
         }
+        await tx.CommitAsync(ct);
         var items = rows.Select(r =>
                 OnlinePendingRequestResponse.From(
                     r,
@@ -345,9 +352,13 @@ public sealed class OnlineStaffService(
                 "deliveryFeeCents",
                 "Invalid fee."
             );
+        if (maxMeters is null or <= 0 or > OnlineDelivery.MaxMeters)
+            throw ApiException.Validation(
+                "Choose a delivery band.",
+                "deliveryTierMaxMeters",
+                "Invalid band."
+            );
         var tiers = await OnlineDelivery.TiersAsync(db, request.RestaurantId, ct);
-        if (maxMeters is null && tiers.All(tier => tier.FreeDeliveryMinCents is null))
-            return cents;
         var tier =
             tiers.SingleOrDefault(tier => tier.MaxMeters == maxMeters)
             ?? throw OnlineErrors.DeliveryFeeChanged();

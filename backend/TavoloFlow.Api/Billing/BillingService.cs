@@ -160,6 +160,7 @@ public sealed class BillingService(
             await tx.CommitAsync(ct);
             return bill;
         }
+        EnsureVersionCanAdvance(bill);
         // Like acceptance: every ordered item plus the fee stays a safe integer.
         var items = await db
             .OrderItems.Where(i => i.RestaurantId == restaurantId && i.Order.DiningSessionId == id)
@@ -233,21 +234,30 @@ public sealed class BillingService(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // A service change must serialize with the decision to finish the dishes here.
         // Lock the restaurant BEFORE the session. Generic checkout never bypasses the kitchen.
-        var finishDishes = false;
+        var onlineOnly = false;
         if (cancelReservation || reason == SessionCloseReason.NoShow)
         {
             var restaurant =
                 await RowLocks.RestaurantAsync(db, restaurantId, RowLock.Share, ct)
                 ?? throw DiningErrors.RestaurantNotFound();
-            finishDishes = restaurant.OnlineEnabled && !restaurant.DineInEnabled;
+            onlineOnly = restaurant.OnlineEnabled && !restaurant.DineInEnabled;
         }
         // Never lock an entrance (restaurant or table) row after this one.
         var session =
             await RowLocks.SessionAsync(db, restaurantId, id, RowLock.Update, ct)
             ?? throw DiningErrors.SessionNotFound();
         var bill = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
+        if (session.Status == DiningSessionStatus.Closed)
+        {
+            ValidateReplay(session, bill, reason, version, amount.Value, cancelReservation);
+            await tx.CommitAsync(ct);
+            return bill;
+        }
+
+        if (reason == SessionCloseReason.Paid)
+            await OnlineAutoClosure.RequireManualWorkflowAsync(db, session, ct);
         if (
-            finishDishes
+            onlineOnly
             && (
                 session.Channel == SessionChannel.DineIn
                 || bill.Online is null
@@ -255,55 +265,18 @@ public sealed class BillingService(
             )
         )
             throw DiningErrors.SessionNotFound();
+
         DateTime? reservationCancelledAt = null;
         if (cancelReservation)
         {
-            var starts = finishDishes
-                ? bill.Online?.RequestedPickupAt
-                : bill.Online?.KitchenStartsAt;
-            if (starts is null)
-                throw OnlineErrors.ReservationChanged();
-            if (session.Status == DiningSessionStatus.Active)
-            {
-                var cancelledAt = clock.GetUtcNow().UtcDateTime;
-                if (cancelledAt < session.OpenedAt)
-                    cancelledAt = session.OpenedAt;
-                if (
-                    cancelledAt >= starts
-                    || bill.OrderCount != 1
-                    || bill.NewItemCount == 0
-                    || bill.NewItemCount + (finishDishes ? bill.CancelledItemCount : 0)
-                        != bill.ItemCount
-                )
-                    throw OnlineErrors.ReservationChanged();
-                if (session.BillVersion == int.MaxValue)
-                    throw BillingErrors.Conflict(
-                        "BILL_LIMIT_REACHED",
-                        "The bill version has reached the supported limit.",
-                        bill
-                    );
-                reservationCancelledAt = cancelledAt;
-                await CancelUnstartedOrderAsync(restaurantId, id, cancelledAt, ct);
-                bill = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
-            }
-            else if (session.ClosedAt >= starts)
-                throw OnlineErrors.ReservationChanged();
+            reservationCancelledAt = ReservationCancellationTime(bill, onlineOnly);
+            await CancelUnstartedOrderAsync(restaurantId, id, reservationCancelledAt.Value, ct);
+            bill = await SessionSummaries.ReadAsync(db, restaurantId, id, ct);
             version = bill.BillVersion;
         }
-        if (session.Status == DiningSessionStatus.Closed)
-        {
-            // Repeating the identical closure returns the stored result; nothing can rewrite it.
-            if (
-                session.CloseReason != reason
-                || session.BillVersion != version
-                || session.ClosedTotalCents != amount
-            )
-                throw DiningErrors.SessionClosed();
-            await tx.CommitAsync(ct);
-            return bill;
-        }
+        var finishDishes = onlineOnly && reason == SessionCloseReason.NoShow;
         ValidateClosure(bill, session.Channel, reason, version, amount.Value, finishDishes);
-        if (finishDishes && !cancelReservation)
+        if (finishDishes)
         {
             var at = clock.GetUtcNow().UtcDateTime;
             if (bill.Online!.KitchenStartsAt > at)
@@ -330,6 +303,59 @@ public sealed class BillingService(
         if (session.OnlinePaidCents > bill.TotalAmountCents)
             settlement.Wake();
         return result;
+    }
+
+    // A closed order keeps its original cutoff even if the restaurant switched modes.
+    private static DateTime ReservationCutoff(BillSummaryResponse bill)
+    {
+        if (bill.Online?.RequestedPickupAt is not { } pickup)
+            throw OnlineErrors.ReservationChanged();
+        return bill.Online.KitchenStartsAt ?? pickup;
+    }
+
+    private static void ValidateReplay(
+        DiningSession session,
+        BillSummaryResponse bill,
+        SessionCloseReason reason,
+        int? version,
+        long amount,
+        bool cancelReservation
+    )
+    {
+        if (cancelReservation && session.ClosedAt >= ReservationCutoff(bill))
+            throw OnlineErrors.ReservationChanged();
+        if (
+            session.CloseReason != reason
+            || (!cancelReservation && session.BillVersion != version)
+            || session.ClosedTotalCents != amount
+        )
+            throw DiningErrors.SessionClosed();
+    }
+
+    private DateTime ReservationCancellationTime(BillSummaryResponse bill, bool onlineOnly)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (now < bill.OpenedAt)
+            now = bill.OpenedAt;
+        if (
+            now >= ReservationCutoff(bill)
+            || bill.OrderCount != 1
+            || bill.NewItemCount == 0
+            || bill.NewItemCount + (onlineOnly ? bill.CancelledItemCount : 0) != bill.ItemCount
+        )
+            throw OnlineErrors.ReservationChanged();
+        EnsureVersionCanAdvance(bill);
+        return now;
+    }
+
+    private static void EnsureVersionCanAdvance(BillSummaryResponse bill)
+    {
+        if (bill.BillVersion == int.MaxValue)
+            throw BillingErrors.Conflict(
+                "BILL_LIMIT_REACHED",
+                "The bill version has reached the supported limit.",
+                bill
+            );
     }
 
     // Caller owns the session UPDATE lock and wakes settlement only after commit.
