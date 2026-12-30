@@ -107,15 +107,15 @@ function KitchenContent({ account }: { account: CurrentAccount }) {
           />
         }
       />
+      {model.stalled && (
+        <QueueStaleNotice
+          receivedAt={model.summary?.receivedAt}
+          active={model.active}
+          pending={model.query.isPending}
+          messages={m}
+        />
+      )}
       <div className="mb-5 space-y-3 empty:hidden">
-        {model.stalled && (
-          <QueueStaleNotice
-            receivedAt={model.summary?.receivedAt}
-            active={model.active}
-            pending={model.query.isPending}
-            messages={m}
-          />
-        )}
         {model.notice && <Notice>{model.notice}</Notice>}
         {(model.error || model.query.isError) && (
           <Notice tone="error">{model.error || m.readError}</Notice>

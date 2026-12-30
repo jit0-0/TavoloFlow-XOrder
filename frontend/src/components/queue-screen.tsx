@@ -106,7 +106,10 @@ export function QueueStaleNotice({
   const language = useStaffLanguage();
   const c = staffMessages[language];
   return (
-    <Notice tone="error">
+    <Notice
+      tone="error"
+      className="sticky top-[var(--staff-banner-height,0px)] z-10 mb-4 shadow-xs short:static"
+    >
       {!active ? c.disconnected : pending ? messages.syncing : messages.maybeStale}{" "}
       {messages.writesPaused}
       {receivedAt !== undefined && (

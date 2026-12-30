@@ -14,7 +14,7 @@ import { searchDishes } from "@/features/menu/dish-search";
 import { AddButton } from "@/features/orders/AddButton";
 import { DishSheet } from "@/features/orders/DishSheet";
 import { CartLines } from "@/features/orders/OrderViews";
-import { dishPriceCents, itemGroups } from "@/features/orders/options";
+import { dishPriceCents, itemGroups, unavailableReason } from "@/features/orders/options";
 import { portionCounts, totalCents } from "@/features/orders/state";
 import { formatMoney } from "@/lib/format";
 import { displayName } from "@/lib/language";
@@ -152,7 +152,7 @@ export function StaffOrderPanel({
           <ul className="divide-y border-y">
             {dishes?.map((item) => {
               const name = displayName(item, defaultLanguage, language);
-              const unavailable = !item.isAvailable || !item.allergenReviewed;
+              const reason = unavailableReason(item, menu.optionGroups);
               return (
                 <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
@@ -171,16 +171,16 @@ export function StaffOrderPanel({
                     >
                       {formatMoney(dishPriceCents(item), language)}
                     </DishPrice>
-                    {unavailable && (
+                    {reason && (
                       <p className="text-sm text-muted-foreground">
-                        {item.isAvailable ? m.needsReview : m.soldOut}
+                        {reason === "SOLD_OUT" ? m.soldOut : m.needsReview}
                       </p>
                     )}
                   </div>
                   <AddButton
                     label={m.add(name.text)}
                     count={counts.get(item.id) ?? 0}
-                    disabled={frozen || unavailable || query.isError}
+                    disabled={frozen || reason !== null || query.isError}
                     add={() => {
                       if (itemGroups(item, menu.optionGroups).length) {
                         setOptionItemId(item.id);

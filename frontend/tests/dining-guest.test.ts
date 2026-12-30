@@ -4,6 +4,7 @@ import {
   parsePendingAction,
   pendingDiningKey,
   recoveredOpen,
+  tableSessionStatus,
 } from "../src/features/dining/state.ts";
 import { readVisit, reconcileVisit, accessOutcome } from "../src/features/guests/state.ts";
 
@@ -52,4 +53,23 @@ test("expired or replaced credentials require verification without falsely closi
   assert.equal(accessOutcome("GUEST_SESSION_MISMATCH"), "unverified");
   assert.equal(accessOutcome("SESSION_CLOSED"), "ended");
   assert.equal(accessOutcome("INTERNAL_ERROR"), null);
+});
+
+test("occupied floor tiles distinguish waiting kitchen items, empty visits, payable bills and cancelled visits", () => {
+  assert.equal(
+    tableSessionStatus({ orderCount: 1, newItemCount: 2, totalAmountCents: 2400 }),
+    "waiting",
+  );
+  assert.equal(
+    tableSessionStatus({ orderCount: 0, newItemCount: 0, totalAmountCents: 0 }),
+    "empty",
+  );
+  assert.equal(
+    tableSessionStatus({ orderCount: 2, newItemCount: 0, totalAmountCents: 3800 }),
+    "ready",
+  );
+  assert.equal(
+    tableSessionStatus({ orderCount: 1, newItemCount: 0, totalAmountCents: 0 }),
+    "cancelled",
+  );
 });

@@ -55,7 +55,6 @@ const en = {
   // Read by screen readers before the struck-through price of a dish on sale.
   regularPrice: "Regular price",
   extra: (price: string) => `+${price}`,
-  choices: "Choose options",
   limits: "Use up to 30 lines, 1–20 per line and 100 items total. Item notes: 200 characters.",
   amount: "The amount exceeds the supported range. Please ask the staff.",
   storage:
@@ -140,7 +139,6 @@ export const orderMessages: Record<Language, typeof en> = {
     fromPrice: (price) => `${price} 起`,
     regularPrice: "原价",
     extra: (price) => `+${price}`,
-    choices: "选择规格",
     limits: "每单最多 30 行，每行 1–20 份，总计最多 100 份；备注最多 200 字符。",
     amount: "金额超过支持范围，请联系工作人员。",
     storage: "浏览器无法安全保存本次订单。请启用标签页存储并刷新后下单；仍可浏览和编辑。",
@@ -224,7 +222,6 @@ export const orderMessages: Record<Language, typeof en> = {
     fromPrice: (price) => `da ${price}`,
     regularPrice: "Prezzo pieno",
     extra: (price) => `+${price}`,
-    choices: "Scegli le opzioni",
     limits:
       "Massimo 30 righe, 1–20 porzioni per riga e 100 in totale. Note: 200 caratteri per piatto.",
     amount: "L’importo supera il limite supportato. Rivolgiti al personale.",

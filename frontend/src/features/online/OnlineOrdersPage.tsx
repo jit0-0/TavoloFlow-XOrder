@@ -28,6 +28,7 @@ import { OnlineWorkspace } from "./OnlineWorkspace";
 import { PendingRequestCard } from "./PendingRequestCard";
 import { canCancelPickup } from "./state";
 import { useOnlineOrders } from "./useOnlineOrders";
+import { inProgress } from "./workspace";
 
 function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
   const language = useStaffLanguage();
@@ -88,11 +89,7 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
         {dialogs}
       </>
     );
-  const active = [...orders].sort((a, b) => {
-    if (!a.awaitingPreparation || !b.awaitingPreparation)
-      return Number(!!a.awaitingPreparation) - Number(!!b.awaitingPreparation);
-    return Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt);
-  });
+  const active = inProgress(orders);
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader

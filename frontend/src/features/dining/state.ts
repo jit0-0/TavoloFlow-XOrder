@@ -24,3 +24,15 @@ export function recoveredOpen(activeSessionId: string | null | undefined) {
     ? { kind: "active" as const, sessionId: activeSessionId }
     : { kind: "confirm-again" as const };
 }
+
+export type TableSessionStatus = "waiting" | "empty" | "ready" | "cancelled";
+
+export function tableSessionStatus(session: {
+  orderCount: number;
+  newItemCount: number;
+  totalAmountCents: number;
+}): TableSessionStatus {
+  if (session.newItemCount > 0) return "waiting";
+  if (session.orderCount === 0) return "empty";
+  return session.totalAmountCents > 0 ? "ready" : "cancelled";
+}

@@ -249,11 +249,11 @@ export function OnlineDetail({
           ))}
         </div>
       )}
-      <div className="sticky bottom-0 space-y-2 border-t bg-card py-2 short:static lg:pb-4">
+      <div className="sticky bottom-0 space-y-2 border-t bg-card py-2 empty:hidden short:static lg:pb-4">
         {fees.notice && <Notice tone={fees.notice.tone}>{fees.notice.text}</Notice>}
         {stale && <Notice tone="warning">{b.stalled}</Notice>}
-        <div className="flex items-center gap-2">
-          {hasMore && (
+        {hasMore && (
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               ref={trigger}
@@ -277,8 +277,8 @@ export function OnlineDetail({
               {m.more}
               <ChevronDown className={more ? "rotate-180" : ""} />
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       <ClosureDialog
         confirmation={noShowBill}

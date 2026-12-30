@@ -74,8 +74,25 @@ test("immediate estimates change only for online-only pickup, reservation leads 
 test("active orders stay visible until the server closes them, including scheduled pickup", () => {
   const past = { ...order, estimatedAt: at(-5) };
   const later = { ...order, estimatedAt: at(10), paidCents: 3600, newItemCount: 1 };
-  const future = { ...later, requestedPickupAt: at(120), estimatedAt: at(120) };
-  assert.deepEqual(inProgress([later, order, past, future]), [past, order, later, future]);
+  const future = {
+    ...later,
+    requestedPickupAt: at(120),
+    awaitingPreparation: true,
+    estimatedAt: at(120),
+  };
+  const earlierScheduled = {
+    ...later,
+    requestedPickupAt: at(5),
+    awaitingPreparation: true,
+    estimatedAt: at(5),
+  };
+  assert.deepEqual(inProgress([future, later, earlierScheduled, order, past]), [
+    past,
+    order,
+    later,
+    earlierScheduled,
+    future,
+  ]);
   assert.equal(canCancelPickup(future, now, true), true);
   assert.equal(canCancelPickup(future, now), false);
   assert.equal(canCancelPickup(future, now + 120 * 60000, true), false);

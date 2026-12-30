@@ -50,41 +50,43 @@ export function DeliveryBandsTable({
     );
   const cell = "py-1.5 pl-3 text-right whitespace-nowrap tabular-nums first:pl-0 first:text-left";
   return (
-    <table className={cn("w-full text-sm", className)}>
-      <thead>
-        <tr className="border-b text-xs text-muted-foreground">
-          <th scope="col" className={cn(cell, "font-medium")}>
-            {labels.distance}
-          </th>
-          <th scope="col" className={cn(cell, "font-medium")}>
-            {labels.fee}
-          </th>
-          {showMinimum && (
+    <div className={cn("overflow-x-auto", className)}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-xs text-muted-foreground">
             <th scope="col" className={cn(cell, "font-medium")}>
-              {labels.minOrder}
+              {labels.distance}
             </th>
-          )}
-          {showFreeFrom && (
             <th scope="col" className={cn(cell, "font-medium")}>
-              {labels.freeFrom}
+              {labels.fee}
             </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {tiers.map((tier) => (
-          <tr key={tier.maxMeters} className="border-b last:border-b-0">
-            <th scope="row" className={cn(cell, "font-normal")}>
-              {labels.within(formatKm(tier.maxMeters, language))}
-            </th>
-            <td className={cell}>
-              {tier.feeCents === 0 ? labels.free : formatMoney(tier.feeCents, language)}
-            </td>
-            {showMinimum && <td className={cell}>{amount(tier.minOrderCents)}</td>}
-            {showFreeFrom && <td className={cell}>{amount(freeFrom(tier))}</td>}
+            {showMinimum && (
+              <th scope="col" className={cn(cell, "font-medium")}>
+                {labels.minOrder}
+              </th>
+            )}
+            {showFreeFrom && (
+              <th scope="col" className={cn(cell, "font-medium")}>
+                {labels.freeFrom}
+              </th>
+            )}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {tiers.map((tier) => (
+            <tr key={tier.maxMeters} className="border-b last:border-b-0">
+              <th scope="row" className={cn(cell, "font-normal")}>
+                {labels.within(formatKm(tier.maxMeters, language))}
+              </th>
+              <td className={cell}>
+                {tier.feeCents === 0 ? labels.free : formatMoney(tier.feeCents, language)}
+              </td>
+              {showMinimum && <td className={cell}>{amount(tier.minOrderCents)}</td>}
+              {showFreeFrom && <td className={cell}>{amount(freeFrom(tier))}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

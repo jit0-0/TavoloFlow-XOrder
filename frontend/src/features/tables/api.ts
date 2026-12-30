@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { AccountScope } from "@/features/accounts/api";
-import { request, write } from "@/lib/api";
+import { request, withTimeout, write } from "@/lib/api";
 import { storeKey } from "@/lib/store-views";
 
 export type RestaurantTable = {
@@ -20,9 +20,10 @@ export const tablesQuery = (account: AccountScope) =>
 
 // Renaming and enabling each change only their own field; the QR token never changes.
 export const createTable = (tableLabel: string) =>
-  write<RestaurantTable>("/api/owner/tables", "POST", { tableLabel });
+  write<RestaurantTable>("/api/owner/tables", "POST", { tableLabel }, withTimeout());
 export const renameTable = (id: string, tableLabel: string) =>
-  write<RestaurantTable>(`/api/owner/tables/${id}/label`, "PATCH", { tableLabel });
+  write<RestaurantTable>(`/api/owner/tables/${id}/label`, "PATCH", { tableLabel }, withTimeout());
 export const setTableEnabled = (id: string, isEnabled: boolean) =>
-  write<RestaurantTable>(`/api/owner/tables/${id}/enabled`, "PATCH", { isEnabled });
-export const deleteTable = (id: string) => write<void>(`/api/owner/tables/${id}`, "DELETE");
+  write<RestaurantTable>(`/api/owner/tables/${id}/enabled`, "PATCH", { isEnabled }, withTimeout());
+export const deleteTable = (id: string) =>
+  write<void>(`/api/owner/tables/${id}`, "DELETE", undefined, withTimeout());

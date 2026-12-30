@@ -3,11 +3,14 @@ import { OpenedAt } from "@/components/order-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { billingMessages } from "@/features/billing/messages";
 import { formatMoney } from "@/lib/format";
+import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import type { CodeResult, FloorTable } from "./api";
 import { diningMessages } from "./messages";
+import { tableSessionStatus } from "./state";
 
 // A dining table is a white card with its waiting dishes and amount; a free one is only an outline,
 // which opens on tap. Keep suffixes visible: "Terrazza 1" and "Terrazza 2" must be distinguishable
@@ -27,7 +30,10 @@ export function TableTile({
 }) {
   const language = useStaffLanguage();
   const m = diningMessages[language];
+  const b = billingMessages[language];
+  const c = staffMessages[language];
   const session = table.session;
+  const status = session ? tableSessionStatus(session) : null;
   return (
     <button
       type="button"
@@ -52,12 +58,21 @@ export function TableTile({
         >
           {table.tableLabel}
         </span>
-        {!!session?.newItemCount && (
+        {session && status && (
           <Badge
-            variant="warning"
-            className="h-auto min-h-6 max-w-full px-1.5 font-semibold whitespace-normal tabular-nums @md:px-2.5"
+            variant={status === "waiting" ? "warning" : status === "ready" ? "success" : "outline"}
+            className={cn(
+              "h-auto min-h-6 max-w-full px-1.5 whitespace-normal tabular-nums @md:px-2.5",
+              (status === "waiting" || status === "ready") && "font-semibold",
+            )}
           >
-            {m.waiting} {session.newItemCount}
+            {status === "waiting"
+              ? `${m.waiting} ${session.newItemCount}`
+              : status === "ready"
+                ? c.readyBills
+                : status === "empty"
+                  ? b.empty
+                  : b.cancelled}
           </Badge>
         )}
       </span>

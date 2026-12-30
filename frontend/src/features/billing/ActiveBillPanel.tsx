@@ -26,8 +26,8 @@ import { useBill } from "./useBill";
 import { useClosure } from "./useClosure";
 import { useDeliveryFee } from "./useDeliveryFee";
 
-// What stays on screen once the open bill has closed: how it ended, and for the owner the way to it.
-function ClosedSummary({ session, owner }: { session: BillSummary; owner: boolean }) {
+// What stays on screen once the open bill has closed: how it ended, and the way to its history record.
+function ClosedSummary({ session }: { session: BillSummary }) {
   const language = useStaffLanguage();
   const m = billingMessages[language];
   return (
@@ -44,15 +44,13 @@ function ClosedSummary({ session, owner }: { session: BillSummary; owner: boolea
       <p className="text-sm text-muted-foreground">
         {session.online ? m.online.closedHint : m.closedHint}
       </p>
-      {owner && (
-        <Link
-          to="/staff/history"
-          search={{ sessionId: session.sessionId }}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {m.toHistory}
-        </Link>
-      )}
+      <Link
+        to="/staff/history"
+        search={{ sessionId: session.sessionId }}
+        className={buttonVariants({ variant: "outline" })}
+      >
+        {m.toHistory}
+      </Link>
     </div>
   );
 }
@@ -178,7 +176,7 @@ export function ActiveBillPanel({
         <Notice tone="error">{errorMessage(model.session.error, undefined, language)}</Notice>
       )}
       {model.closed && model.session.data ? (
-        <ClosedSummary session={model.session.data} owner={account.role === "OWNER"} />
+        <ClosedSummary session={model.session.data} />
       ) : (
         <>
           {model.stalled && <Notice tone="warning">{m.stalled}</Notice>}

@@ -146,11 +146,11 @@ export function useKitchenActions(
       setFeedbackSessionId(action.sessionId);
       if (e instanceof ApiError && (e.code === "SESSION_CLOSED" || e.code === "ORDER_NOT_FOUND")) {
         markers.remove(action.orderId);
-        if (source === "online") setError("");
+        setError("");
         setNotice(m.recoveryClosed);
         void refresh();
       } else {
-        if (source === "online") setNotice("");
+        setNotice("");
         setError(errorMessage(e, m.recoveryUnknown, language));
       }
     } finally {

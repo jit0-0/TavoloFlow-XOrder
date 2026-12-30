@@ -115,7 +115,9 @@ function MenuContent({ account }: { account: CurrentAccount }) {
         (!(error instanceof ApiError) ||
           error.status >= 500 ||
           error.code === "CATEGORIES_CHANGED" ||
-          error.code === "CATEGORY_ITEMS_CHANGED") && (
+          error.code === "CATEGORY_ITEMS_CHANGED" ||
+          error.code === "OPTION_GROUPS_CHANGED" ||
+          error.code === "MENU_RESOURCE_NOT_FOUND") && (
           <Button
             variant="outline"
             disabled={query.isFetching}

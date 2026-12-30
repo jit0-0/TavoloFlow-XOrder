@@ -55,10 +55,15 @@ export const menuQuery = (account: CurrentAccount) =>
 
 // OWNER writes replace the whole category/item (last write wins); availability is a separate STAFF field.
 export const saveCategory = (id: string | undefined, body: unknown) =>
-  write<Category>(`/api/owner/menu/categories${id ? `/${id}` : ""}`, id ? "PUT" : "POST", body);
+  write<Category>(
+    `/api/owner/menu/categories${id ? `/${id}` : ""}`,
+    id ? "PUT" : "POST",
+    body,
+    withTimeout(),
+  );
 
 export const reorderCategories = (categoryIds: string[]) =>
-  write<void>("/api/owner/menu/categories/order", "PUT", { categoryIds });
+  write<void>("/api/owner/menu/categories/order", "PUT", { categoryIds }, withTimeout());
 
 export const reorderItems = (categoryId: string, itemIds: string[]) =>
   write<void>(
@@ -69,23 +74,33 @@ export const reorderItems = (categoryId: string, itemIds: string[]) =>
   );
 
 export const saveItem = (id: string | undefined, body: unknown) =>
-  write<MenuItem>(`/api/owner/menu/items${id ? `/${id}` : ""}`, id ? "PUT" : "POST", body);
+  write<MenuItem>(
+    `/api/owner/menu/items${id ? `/${id}` : ""}`,
+    id ? "PUT" : "POST",
+    body,
+    withTimeout(),
+  );
 
 export const deleteMenuEntry = (resource: "categories" | "items", id: string) =>
-  write<void>(`/api/owner/menu/${resource}/${id}`, "DELETE");
+  write<void>(`/api/owner/menu/${resource}/${id}`, "DELETE", undefined, withTimeout());
 
 // Photos are written apart from the content form; each upload gets a new immutable URL.
 export const uploadItemImage = (id: string, file: File) =>
   write<MenuItem>(`/api/owner/menu/items/${id}/image`, "PUT", file);
 
 export const deleteItemImage = (id: string) =>
-  write<MenuItem>(`/api/owner/menu/items/${id}/image`, "DELETE");
+  write<MenuItem>(`/api/owner/menu/items/${id}/image`, "DELETE", undefined, withTimeout());
 
 // Anonymous and cached by the browser for a year; the same URL serves staff and guest pages.
 export const menuImageUrl = (imageId: string) => `/api/public/menu-images/${imageId}`;
 
 export const setItemAvailability = (id: string, isAvailable: boolean) =>
-  write<MenuItem>(`/api/staff/menu-items/${id}/availability`, "PATCH", { isAvailable });
+  write<MenuItem>(
+    `/api/staff/menu-items/${id}/availability`,
+    "PATCH",
+    { isAvailable },
+    withTimeout(),
+  );
 
 // The whole group is replaced: options keep their id (and sold-out state) when sent back with it.
 export const saveOptionGroup = (id: string | undefined, body: unknown) =>
@@ -93,14 +108,20 @@ export const saveOptionGroup = (id: string | undefined, body: unknown) =>
     `/api/owner/menu/option-groups${id ? `/${id}` : ""}`,
     id ? "PUT" : "POST",
     body,
+    withTimeout(),
   );
 
 export const deleteOptionGroup = (id: string) =>
-  write<void>(`/api/owner/menu/option-groups/${id}`, "DELETE");
+  write<void>(`/api/owner/menu/option-groups/${id}`, "DELETE", undefined, withTimeout());
 
 // Lists every group in its new order; a list built from an outdated menu is rejected.
 export const reorderOptionGroups = (groupIds: string[]) =>
-  write<void>("/api/owner/menu/option-groups/order", "PUT", { groupIds });
+  write<void>("/api/owner/menu/option-groups/order", "PUT", { groupIds }, withTimeout());
 
 export const setOptionAvailability = (id: string, isAvailable: boolean) =>
-  write<MenuOption>(`/api/staff/menu-options/${id}/availability`, "PATCH", { isAvailable });
+  write<MenuOption>(
+    `/api/staff/menu-options/${id}/availability`,
+    "PATCH",
+    { isAvailable },
+    withTimeout(),
+  );

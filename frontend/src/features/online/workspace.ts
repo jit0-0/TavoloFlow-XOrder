@@ -45,9 +45,14 @@ export function needsReview(order: OnlineActiveOrder) {
   );
 }
 
-// Only the server removes closed orders. An elapsed target can still be active between polls.
+// Only the server removes closed orders. An elapsed target can still be active between polls;
+// reservations not yet released to the kitchen stay after active orders.
 export function inProgress(orders: readonly OnlineActiveOrder[]) {
-  return [...orders].sort((a, b) => Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt));
+  return [...orders].sort((a, b) => {
+    if (a.awaitingPreparation !== b.awaitingPreparation)
+      return Number(a.awaitingPreparation) - Number(b.awaitingPreparation);
+    return Date.parse(a.estimatedAt) - Date.parse(b.estimatedAt);
+  });
 }
 
 // Preview only. The server recomputes the discounted subtotal and drops the last delivery fee.

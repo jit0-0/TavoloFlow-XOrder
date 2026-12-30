@@ -119,7 +119,7 @@ export function useClosure(account: CurrentAccount) {
     } catch (e) {
       if (!current()) return;
       setFeedbackSessionId(action.sessionId);
-      if (onlineOnly(account)) setNotice("");
+      setNotice("");
       if (e instanceof ApiError && e.status === 404) {
         markers.remove(action.sessionId);
         setError(recovery.recoveredMissing);
@@ -153,7 +153,7 @@ export function useClosure(account: CurrentAccount) {
       if (!current()) return false;
       markers.remove(id);
       setFeedbackSessionId(id);
-      if (onlineOnly(account)) setError("");
+      setError("");
       setNotice(
         m.closedNotice(
           sessionTitle(summary, language),
@@ -165,7 +165,7 @@ export function useClosure(account: CurrentAccount) {
     } catch (e) {
       if (!current()) return false;
       setFeedbackSessionId(id);
-      if (onlineOnly(account)) setNotice("");
+      setNotice("");
       if (e instanceof ApiError && e.status < 500) {
         // A rejection is a definite answer: nothing was written, so nothing is left to recover.
         markers.remove(id);

@@ -23,7 +23,6 @@ const zh = {
   error: "暂时无法读取菜单，请检查网络后重试。",
   stale: "更新失败，显示的菜单和接单状态可能不是最新的。",
   retry: "重试",
-  call: "致电餐厅",
   callNumber: (phone: string) => `拨打 ${phone}`,
   open: "餐厅确认后会显示预计时间。",
   busy: "餐厅现在待处理的订单太多，暂时无法线上下单。请稍后再试，或致电餐厅。",
@@ -317,7 +316,6 @@ export const onlineOrderMessages: Record<Language, typeof zh> = {
     stale:
       "Aggiornamento non riuscito: menu e stato degli ordini potrebbero non essere aggiornati.",
     retry: "Riprova",
-    call: "Chiama il ristorante",
     callNumber: (phone) => `Chiama ${phone}`,
     open: "Dopo la conferma del ristorante vedrai l’orario previsto.",
     busy: "Il ristorante ha troppi ordini in attesa: per ora non si può ordinare online. Riprova tra poco o chiama il ristorante.",
@@ -634,7 +632,6 @@ export const onlineOrderMessages: Record<Language, typeof zh> = {
     error: "The menu couldn’t be loaded. Check your connection and try again.",
     stale: "Update failed: the menu and ordering status may be out of date.",
     retry: "Try again",
-    call: "Call the restaurant",
     callNumber: (phone) => `Call ${phone}`,
     open: "You’ll see the expected time once the restaurant confirms.",
     busy: "The restaurant has too many orders waiting, so online ordering is closed for now. Try again shortly or call the restaurant.",
