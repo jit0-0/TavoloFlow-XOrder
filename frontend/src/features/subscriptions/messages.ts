@@ -128,7 +128,7 @@ export const subscriptionMessages: Record<Language, typeof zh> = {
     noPeriods: "No periods registered.",
     ownerOnly: "Only the owner can see the subscription.",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 subscriptionMessages.ne = subscriptionMessages.en;
@@ -378,3 +378,5 @@ export const noticeMessages = {
     saveError: "Can’t mark the reminders as read. Try again.",
   },
 };
+
+noticeMessages.ne = noticeMessages.en;
