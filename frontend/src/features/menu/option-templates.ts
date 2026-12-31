@@ -1,6 +1,6 @@
 import type { Names } from "@/lib/language";
 
-// Starting points for a new option group, with the names already written in all three menu languages.
+// Starting points for a new option group, with the names already written in the supported menu languages.
 // A template only fills the form: once saved, the group is the restaurant's own and nothing refers back
 // here. Prices start at zero and allergens unchecked, because only the owner knows the recipe.
 export type OptionTemplate = {
