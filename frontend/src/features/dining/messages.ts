@@ -180,4 +180,7 @@ export const diningMessages: Record<Language, typeof zh> = {
     codeLabel: "Table code · only for this table’s guests",
     showCode: "Show code",
   },
+  ne: {} as zh,
 };
+
+diningMessages.ne = diningMessages.en;
