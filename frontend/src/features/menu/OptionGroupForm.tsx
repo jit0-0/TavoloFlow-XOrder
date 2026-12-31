@@ -341,6 +341,7 @@ export function OptionGroupForm({
                         zh: !!row.nameZh.trim(),
                         it: !!row.nameIt.trim(),
                         en: !!row.nameEn.trim(),
+                        ne: !!row.nameNe.trim(),
                       }}
                       open={row.languagesOpen}
                       controls={`${row.key}-languages`}
