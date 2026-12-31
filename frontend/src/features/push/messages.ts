@@ -62,7 +62,10 @@ export const pushMessages: Record<Language, typeof zh> = {
       "Notification sync failed. This device is not confirmed to receive notifications. Try again.",
     note: "Only the order number, never customer details. Enable each device separately. Signing out stops sending; notifications already sent may still arrive. They resume at the next sign-in. Retry a failed sync, or return to the app or reconnect to check again.",
   },
+  ne: {} as zh,
 };
+
+pushMessages.ne = pushMessages.en;
 
 export const platformPwaMessages = {
   zh: {
