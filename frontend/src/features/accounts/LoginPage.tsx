@@ -37,7 +37,7 @@ function LoginForm() {
       } else if (result.kind === "select-restaurant") {
         setRestaurants(result.restaurants);
       } else {
-        await navigate({ to: "/register", search: { setup: "1" } as never });
+        await navigate({ to: "/register" });
       }
     },
   });
