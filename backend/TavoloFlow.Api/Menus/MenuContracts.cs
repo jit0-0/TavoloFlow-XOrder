@@ -47,7 +47,8 @@ public sealed record OptionGroupInput(
     int MaxSelect,
     OptionInput?[]? Options,
     Guid[]? MenuItemIds,
-    bool AllergenReviewed
+    bool AllergenReviewed,
+    string? NameNe = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -57,7 +58,8 @@ public sealed record OptionInput(
     string? NameIt,
     string? NameEn,
     [property: JsonRequired] long PriceDeltaCents,
-    string[]? AllergenCodes
+    string[]? AllergenCodes,
+    string? NameNe = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -126,7 +128,8 @@ public sealed record OptionResponse(
     string? NameEn,
     long PriceDeltaCents,
     string[] AllergenCodes,
-    bool IsAvailable
+    bool IsAvailable,
+    string? NameNe
 )
 {
     public static OptionResponse From(MenuOption option) =>
@@ -138,7 +141,8 @@ public sealed record OptionResponse(
             option.NameEn,
             option.PriceDeltaCents,
             option.AllergenCodes,
-            option.IsAvailable
+            option.IsAvailable,
+            option.NameNe
         );
 }
 
@@ -150,7 +154,8 @@ public sealed record OptionGroupResponse(
     string? NameEn,
     int MinSelect,
     int MaxSelect,
-    OptionResponse[] Options
+    OptionResponse[] Options,
+    string? NameNe
 )
 {
     public static OptionGroupResponse From(
@@ -164,7 +169,8 @@ public sealed record OptionGroupResponse(
             group.NameEn,
             group.MinSelect,
             group.MaxSelect,
-            options.OrderBy(x => x.Position).ThenBy(x => x.Id).Select(OptionResponse.From).ToArray()
+            options.OrderBy(x => x.Position).ThenBy(x => x.Id).Select(OptionResponse.From).ToArray(),
+            group.NameNe
         );
 }
 
