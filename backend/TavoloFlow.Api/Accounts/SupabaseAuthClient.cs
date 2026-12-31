@@ -163,10 +163,10 @@ public sealed class SupabaseAuthClient(HttpClient http, IOptions<SupabaseAuthOpt
                 "This account or restaurant URL is already registered."
             );
         if (code == "22023")
-            throw ApiException.Validation(
-                "Check the restaurant details.",
-                "restaurant",
-                "The restaurant details are not valid."
+            throw new ApiException(
+                StatusCodes.Status409Conflict,
+                "IDEMPOTENCY_KEY_REUSED",
+                "This setup request was already used with different restaurant details. Retry with the original details."
             );
         throw Unavailable();
     }
