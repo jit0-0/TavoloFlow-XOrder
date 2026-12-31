@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TavoloFlow.Api.Common;
 using TavoloFlow.Api.Data;
 using TavoloFlow.Api.Entities;
@@ -194,7 +195,10 @@ public sealed class RestaurantProvisioningService(
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException error)
+            when (error.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation }
+            )
         {
             await transaction.RollbackAsync(cancellationToken);
             throw ProvisioningConflict();
