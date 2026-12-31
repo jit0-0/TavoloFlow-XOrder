@@ -1,7 +1,7 @@
 import { allergenNames } from "@/features/public-menu/messages";
 import type { Language } from "@/lib/language";
 
-// Menu content is written in all three guest languages, whatever the staff page's own language.
+// Menu content can be written in each supported guest language, whatever the staff page's own language.
 export const languages = [
   { code: "zh", suffix: "Zh" },
   { code: "it", suffix: "It" },
@@ -56,7 +56,7 @@ const zh = {
   staffEmpty: "暂无菜品，请联系老板维护菜单。",
   category: "所属分类",
   itemCode: "菜品编号（可选）",
-  price: "价格（欧元）",
+  price: "价格",
   priceHint: "例如 12.50；最多两位小数，也可使用逗号作为小数点。",
   priceInvalid: "请输入大于零、最多两位小数且在安全范围内的价格。",
   salePrice: "折后价（可选）",
