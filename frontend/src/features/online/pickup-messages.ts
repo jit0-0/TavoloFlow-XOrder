@@ -255,7 +255,7 @@ export const pickupMessages: Record<Language, typeof zh> = {
     copied: "Order link copied.",
     copyFailed: "Copy the link from the address bar.",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 pickupMessages.ne = pickupMessages.en;
