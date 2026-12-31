@@ -15,7 +15,7 @@ public sealed class SupabaseAuthOptions
 public sealed record SupabaseAuthUser(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("email")] string? Email,
-    [property: JsonPropertyName("email_confirmed_at")] DateTimeOffset? EmailConfirmedAt
+    [property: JsonPropertyName("email_confirmed_at")] DateTimeOffset? EmailConfirmedAt = null
 );
 
 public sealed record SupabaseProvisioningResult(
