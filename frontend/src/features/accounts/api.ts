@@ -55,17 +55,9 @@ export async function selectRestaurant(restaurantId: string): Promise<CurrentAcc
   if (!pendingSupabaseAccessToken) {
     throw new Error("Your sign-in session expired. Please sign in again.");
   }
-  const token = pendingSupabaseAccessToken;
-  try {
-    const account = await exchangeSupabaseToken(token, restaurantId);
-    pendingSupabaseAccessToken = null;
-    return account;
-  } catch (error) {
-    if (!(error instanceof ApiError && error.code === "RESTAURANT_SELECTION_REQUIRED")) {
-      pendingSupabaseAccessToken = null;
-    }
-    throw error;
-  }
+  const account = await exchangeSupabaseToken(pendingSupabaseAccessToken, restaurantId);
+  pendingSupabaseAccessToken = null;
+  return account;
 }
 
 export async function login(email: string, password: string): Promise<LoginResult> {
