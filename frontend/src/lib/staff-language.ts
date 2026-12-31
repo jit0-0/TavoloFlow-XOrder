@@ -1,7 +1,6 @@
 import { browserLanguage, isLanguage, type Language } from "./language.ts";
 
-// Store pages (OWNER and STAFF) and platform pages share one interface language, in Chinese, Italian
-// or English. The choice is a device preference, like the kitchen sound: shared tablets keep it for
+// Store pages (OWNER and STAFF) and platform pages share one interface language, in Chinese, Italian, English or Nepali. The choice is a device preference, like the kitchen sound: shared tablets keep it for
 // everyone. Without a stored choice, pages follow the browser's languages, and English otherwise.
 export const staffLanguageKey = "tavoloflow:staff-language";
 
