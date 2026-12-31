@@ -103,6 +103,7 @@ public static class MenuValidation
             NameZh = TrimText(input.NameZh, "nameZh"),
             NameIt = TrimText(input.NameIt, "nameIt"),
             NameEn = TrimText(input.NameEn, "nameEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
             Options = options
                 .Select(
                     (option, index) =>
@@ -113,12 +114,13 @@ public static class MenuValidation
                                 NameZh = TrimText(option.NameZh, $"options[{index}].nameZh"),
                                 NameIt = TrimText(option.NameIt, $"options[{index}].nameIt"),
                                 NameEn = TrimText(option.NameEn, $"options[{index}].nameEn"),
+                                NameNe = TrimText(option.NameNe, $"options[{index}].nameNe"),
                             }
                 )
                 .ToArray(),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxOptionNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxOptionNameLength, errors);
         if (options.Length is < 1 or > MaxOptionsPerGroup || options.Any(x => x is null))
             errors["options"] = [$"A group needs 1–{MaxOptionsPerGroup} options."];
         else
@@ -127,7 +129,7 @@ public static class MenuValidation
             {
                 var field = $"options[{index}]";
                 var names = new Dictionary<string, string[]>();
-                Names(option.NameZh, option.NameIt, option.NameEn, MaxOptionNameLength, names);
+                Names(option.NameZh, option.NameIt, option.NameEn, option.NameNe, MaxOptionNameLength, names);
                 foreach (var (key, messages) in names)
                     errors[key == "names" ? $"{field}.names" : $"{field}.{key}"] = messages;
                 if (option.Id == Guid.Empty)
