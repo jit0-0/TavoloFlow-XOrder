@@ -40,6 +40,7 @@ export function displayName(names: Names, defaultLanguage: Language, selectedLan
     "it",
     "zh",
     "en",
+    "ne",
   ]);
   const language = [...priority].find((key) => values[key]?.trim()) ?? defaultLanguage;
   return { text: values[language]?.trim() ?? "", language };
