@@ -155,4 +155,7 @@ export const allergenNames: Record<Language, Record<string, string>> = {
     LUPIN: "Lupin",
     MOLLUSCS: "Molluscs",
   },
+  ne: {} as Record<string, string>,
 };
+
+allergenNames.ne = allergenNames.en;
