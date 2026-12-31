@@ -7,6 +7,8 @@ release=${1:-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)}
 [[ "$release" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$ ]] || { echo 'Invalid release ID' >&2; exit 1; }
 # The public origin is baked into the frontend (QR code links). The server's .env DOMAIN must match it.
 public_origin=${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to your public HTTPS origin, for example PUBLIC_ORIGIN=https://app.example.com}
+supabase_url=${SUPABASE_URL:?Set SUPABASE_URL to your Supabase project URL}
+supabase_publishable_key=${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY for the frontend build}
 [[ "$public_origin" =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || {
   echo 'PUBLIC_ORIGIN must look like https://app.example.com (lowercase, no port, path or trailing slash).' >&2; exit 1;
 }
@@ -21,7 +23,9 @@ mkdir -p "$stage/frontend" "$stage/ops"
 
 docker build --platform linux/amd64 --pull --load -f deploy/Dockerfile.api -t "tavoloflow-api:$release" .
 docker build --platform linux/amd64 --pull -f deploy/Dockerfile.frontend \
-  --build-arg PUBLIC_ORIGIN="$public_origin" --output "type=local,dest=$stage/frontend" .
+  --build-arg PUBLIC_ORIGIN="$public_origin" \\
+  --build-arg SUPABASE_URL="$supabase_url" \\
+  --build-arg SUPABASE_PUBLISHABLE_KEY="$supabase_publishable_key" --output "type=local,dest=$stage/frontend" .
 
 docker save "tavoloflow-api:$release" | gzip > "$stage/api-image.tar.gz"
 docker image inspect --format '{{.Id}}' "tavoloflow-api:$release" > "$stage/image.id"
