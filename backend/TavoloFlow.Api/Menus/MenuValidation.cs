@@ -53,7 +53,7 @@ public static class MenuValidation
         if (value.PriceCents < 1 || value.PriceCents > MaxSafeCents)
             errors["priceCents"] =
             [
-                "The price must be positive whole euro cents within the safe integer range.",
+                "The price must be positive minor currency units within the safe integer range.",
             ];
         if (value.SalePriceCents is { } sale && (sale < 1 || sale >= value.PriceCents))
             errors["salePriceCents"] =
