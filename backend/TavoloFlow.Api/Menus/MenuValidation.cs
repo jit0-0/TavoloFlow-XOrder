@@ -24,9 +24,10 @@ public static class MenuValidation
             NameZh = TrimText(input.NameZh, "nameZh"),
             NameIt = TrimText(input.NameIt, "nameIt"),
             NameEn = TrimText(input.NameEn, "nameEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxCategoryNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxCategoryNameLength, errors);
         Reject(errors);
         return value;
     }
@@ -42,9 +43,11 @@ public static class MenuValidation
             DescriptionZh = TrimText(input.DescriptionZh, "descriptionZh"),
             DescriptionIt = TrimText(input.DescriptionIt, "descriptionIt"),
             DescriptionEn = TrimText(input.DescriptionEn, "descriptionEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
+            DescriptionNe = TrimText(input.DescriptionNe, "descriptionNe"),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxItemNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxItemNameLength, errors);
         if (value.ItemCode?.Length > MaxItemCodeLength)
             errors["itemCode"] = [$"The item code can be at most {MaxItemCodeLength} characters."];
         if (value.PriceCents < 1 || value.PriceCents > MaxSafeCents)
@@ -63,6 +66,7 @@ public static class MenuValidation
                 (value.NameZh, value.DescriptionZh, "descriptionZh"),
                 (value.NameIt, value.DescriptionIt, "descriptionIt"),
                 (value.NameEn, value.DescriptionEn, "descriptionEn"),
+                (value.NameNe, value.DescriptionNe, "descriptionNe"),
             }
         )
             if (description is not null && name is null)
@@ -187,13 +191,14 @@ public static class MenuValidation
         string? zh,
         string? it,
         string? en,
+        string? ne,
         int max,
         Dictionary<string, string[]> errors
     )
     {
-        if (zh is null && it is null && en is null)
+        if (zh is null && it is null && en is null && ne is null)
             errors["names"] = ["Enter a name in at least one language."];
-        foreach (var (name, field) in new[] { (zh, "nameZh"), (it, "nameIt"), (en, "nameEn") })
+        foreach (var (name, field) in new[] { (zh, "nameZh"), (it, "nameIt"), (en, "nameEn"), (ne, "nameNe") })
             if (name?.Length > max)
                 errors[field] = [$"The name can be at most {max} characters."];
     }
