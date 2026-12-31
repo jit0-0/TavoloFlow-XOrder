@@ -10,6 +10,7 @@ namespace TavoloFlow.Api.Controllers;
 public sealed class RestaurantOnboardingController(
     SupabaseAuthClient supabase,
     RestaurantProvisioningService provisioning,
+    AccountRateLimiter rateLimiter,
     TimeProvider timeProvider
 ) : ControllerBase
 {
