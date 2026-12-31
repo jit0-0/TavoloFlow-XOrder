@@ -938,7 +938,7 @@ export const onlineOrderMessages: Record<Language, typeof zh> = {
       },
     ],
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 onlineOrderMessages.ne = onlineOrderMessages.en;
