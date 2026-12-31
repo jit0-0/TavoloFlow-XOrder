@@ -12,15 +12,13 @@
 @custom-variant short (@media (max-height: 30rem));
 
 @theme inline {
-  /* Geist has no CJK glyphs: Chinese text falls back to the platform's own sans-serif font. */
+  /* Geist has no CJK or Devanagari glyphs: Chinese and Nepali use platform/system fonts. */
   --font-sans:
     "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
-    "Noto Sans CJK SC", system-ui, sans-serif;
+    "Noto Sans CJK SC", "Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  /* Only for the brand wordmark, the guest and online pages' restaurant and category names, headings
-     and order numbers. Fraunces has no CJK glyphs: Chinese falls back to a system serif where the
-     device has one (iOS and macOS), otherwise to the sans stack. Never SimSun or the generic serif,
-     which Windows draws poorly. Printed table cards draw their own fonts (features/tables). */
+  /* Display font for the brand wordmark and guest headings. Fraunces lacks CJK/Devanagari glyphs,
+     so those scripts fall back to the system sans stack. Printed table cards draw their own fonts. */
   --font-display:
     "Fraunces Variable", "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC",
     var(--font-sans);
