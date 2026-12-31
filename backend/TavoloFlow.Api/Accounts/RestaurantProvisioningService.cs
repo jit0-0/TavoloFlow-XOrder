@@ -139,6 +139,7 @@ public sealed class RestaurantProvisioningService(
                 || existing.Restaurant.Slug != slug
                 || existing.Restaurant.PublicPhone != phone
                 || existing.Restaurant.DefaultLanguage != language
+                || existing.Restaurant.OwnerContact != identity.Email
             )
                 throw ProvisioningConflict();
             await transaction.CommitAsync(cancellationToken);
@@ -161,6 +162,7 @@ public sealed class RestaurantProvisioningService(
             CurrencyCode = "NPR",
             Slug = slug,
             PublicPhone = phone,
+            OwnerContact = identity.Email,
             ServiceStatus = RestaurantServiceStatus.Active,
             DineInEnabled = true,
             OnlineEnabled = false,
