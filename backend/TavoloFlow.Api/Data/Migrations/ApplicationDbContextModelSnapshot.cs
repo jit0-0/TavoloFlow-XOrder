@@ -209,6 +209,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
 
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
+
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -236,7 +241,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_categories", null, t =>
                         {
-                            t.HasCheckConstraint("ck_category_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_category_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_category_position", "position >= 0");
                         });
@@ -268,6 +273,10 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description_en");
 
+                    b.Property<string>("DescriptionNe")
+                        .HasColumnType("text")
+                        .HasColumnName("description_ne");
+
                     b.Property<string>("DescriptionIt")
                         .HasColumnType("text")
                         .HasColumnName("description_it");
@@ -294,6 +303,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name_en");
+
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name_ne");
 
                     b.Property<string>("NameIt")
                         .HasMaxLength(150)
