@@ -378,5 +378,3 @@ export const noticeMessages = {
     saveError: "Can’t mark the reminders as read. Try again.",
   },
 };
-
-noticeMessages.ne = noticeMessages.en;
