@@ -8,6 +8,9 @@ const zh = {
   password: "密码",
   login: "登录",
   loggingIn: "正在登录…",
+  chooseRestaurant: "选择餐厅",
+  chooseRestaurantDescription: "你的账号可以访问多个餐厅。请选择要打开的工作区。",
+  cancel: "取消",
   loginFootnote: "请使用注册餐厅时的邮箱和密码。",
   sessionNote: "登录保留 30 天。使用共用设备后请退出账号。",
   // The home page's live numbers; three tiles share a 360px row, so each label takes two short lines at most.
@@ -101,6 +104,9 @@ export const accountMessages: Record<Language, typeof zh> = {
     password: "Password",
     login: "Accedi",
     loggingIn: "Accesso in corso…",
+    chooseRestaurant: "Scegli il locale",
+    chooseRestaurantDescription: "Il tuo account può accedere a più locali. Scegli quale aprire.",
+    cancel: "Annulla",
     loginFootnote: "Usa l’email e la password registrate per il ristorante.",
     sessionNote: "L’accesso dura 30 giorni. Su un dispositivo condiviso, esci a fine turno.",
     now: {
@@ -201,6 +207,9 @@ export const accountMessages: Record<Language, typeof zh> = {
     password: "Password",
     login: "Sign in",
     loggingIn: "Signing in…",
+    chooseRestaurant: "Choose a restaurant",
+    chooseRestaurantDescription: "Your account can access more than one restaurant. Choose the workspace to open.",
+    cancel: "Cancel",
     loginFootnote: "Use the email and password registered for your restaurant.",
     sessionNote: "You stay signed in for 30 days. Sign out after your shift on shared devices.",
     now: {
