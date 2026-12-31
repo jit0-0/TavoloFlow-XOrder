@@ -175,7 +175,8 @@ public sealed class RestaurantProvisioningService(
             PasswordHash = "",
             Role = RestaurantUserRole.Owner,
             IsActive = true,
-            // Supabase has already verified the owner's password and email; no local password change is needed.\n            MustChangePassword = false,
+            // Supabase has already verified the owner's password and email; no local password change is needed.
+            MustChangePassword = false,
             CredentialVersion = 1,
             Restaurant = restaurant,
         };
