@@ -1,5 +1,5 @@
 export type Language = "zh" | "it" | "en" | "ne";
-export type Names = { nameZh: string | null; nameIt: string | null; nameEn: string | null };
+export type Names = { nameZh: string | null; nameIt: string | null; nameEn: string | null; nameNe?: string | null };
 
 export const LANGUAGES: readonly Language[] = ["zh", "it", "en", "ne"];
 
@@ -33,7 +33,7 @@ export function htmlLang(language: Language) {
 
 // An explicit viewer choice takes precedence over the restaurant's persistent preference.
 export function displayName(names: Names, defaultLanguage: Language, selectedLanguage?: Language) {
-  const values = { zh: names.nameZh, it: names.nameIt, en: names.nameEn, ne: null };
+  const values = { zh: names.nameZh, it: names.nameIt, en: names.nameEn, ne: names.nameNe ?? null };
   const priority = new Set<Language>([
     ...(selectedLanguage ? [selectedLanguage] : []),
     defaultLanguage,
@@ -45,8 +45,8 @@ export function displayName(names: Names, defaultLanguage: Language, selectedLan
   return { text: values[language]?.trim() ?? "", language };
 }
 
-type Descriptions = Record<"descriptionZh" | "descriptionIt" | "descriptionEn", string | null>;
+type Descriptions = Record<"descriptionZh" | "descriptionIt" | "descriptionEn", string | null> & { descriptionNe?: string | null };
 
 // A description follows the language its dish's name resolved to, so the two never mix languages.
 export const descriptionIn = (item: Descriptions, language: Language) =>
-  ({ zh: item.descriptionZh, it: item.descriptionIt, en: item.descriptionEn })[language];
+  ({ zh: item.descriptionZh, it: item.descriptionIt, en: item.descriptionEn, ne: item.descriptionNe ?? null })[language];
