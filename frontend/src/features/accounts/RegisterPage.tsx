@@ -148,7 +148,7 @@ export function RegisterPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center gap-5 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-10">
       <header className="flex flex-col items-center gap-3">
-        <BrandMark caption="Restaurant workspace" />
+        <BrandMark caption={language === "ne" ? "रेस्टुरेन्ट कार्यक्षेत्र" : "Restaurant workspace"} />
         <LanguageSwitch />
       </header>
       <AccountCard>
