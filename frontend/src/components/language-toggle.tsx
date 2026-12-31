@@ -3,7 +3,7 @@ import { isLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "@/lib/lang
 import { cn } from "@/lib/utils";
 
 // Guest headers have little room beside the restaurant's name.
-const shortNames: Record<Language, string> = { zh: "中文", it: "IT", en: "EN" };
+const shortNames: Record<Language, string> = { zh: "中文", it: "IT", en: "EN", ne: "ने" };
 
 // The language switch of every page. On a restaurant's banner it takes the banner's colours.
 export function LanguageToggle({
