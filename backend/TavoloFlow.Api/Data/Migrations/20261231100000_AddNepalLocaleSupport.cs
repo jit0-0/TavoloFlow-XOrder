@@ -13,6 +13,42 @@ public sealed class AddNepalLocaleSupport : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<string>(
+            name: "name_ne",
+            table: "menu_categories",
+            type: "character varying(100)",
+            maxLength: 100,
+            nullable: true);
+
+        migrationBuilder.AddColumn<string>(
+            name: "name_ne",
+            table: "menu_items",
+            type: "character varying(150)",
+            maxLength: 150,
+            nullable: true);
+
+        migrationBuilder.AddColumn<string>(
+            name: "description_ne",
+            table: "menu_items",
+            type: "text",
+            nullable: true);
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_category_has_name",
+            table: "menu_categories");
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_category_has_name",
+            table: "menu_categories",
+            sql: "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_item_has_name",
+            table: "menu_items");
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_item_has_name",
+            table: "menu_items",
+            sql: "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
+
         migrationBuilder.DropCheckConstraint(
             name: "ck_restaurant_default_language",
             table: "restaurants");
@@ -32,6 +68,26 @@ public sealed class AddNepalLocaleSupport : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropColumn(name: "name_ne", table: "menu_categories");
+        migrationBuilder.DropColumn(name: "name_ne", table: "menu_items");
+        migrationBuilder.DropColumn(name: "description_ne", table: "menu_items");
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_category_has_name",
+            table: "menu_categories");
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_category_has_name",
+            table: "menu_categories",
+            sql: "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_item_has_name",
+            table: "menu_items");
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_item_has_name",
+            table: "menu_items",
+            sql: "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+
         migrationBuilder.DropCheckConstraint(
             name: "ck_restaurant_currency",
             table: "restaurants");
