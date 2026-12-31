@@ -256,6 +256,7 @@ export const orderMessages: Record<Language, typeof en> = {
     menuTab: "Menu",
     close: "Chiudi",
   },
+  ne: en,
 };
 // The notices a cart can show: every plain-text message, not the formatting functions.
 export type OrderMessage = {
