@@ -85,8 +85,8 @@ public sealed class RestaurantProvisioningService(
 
         // Derive stable local identifiers from the idempotency key. A retry therefore targets
         // the same local records even if Supabase succeeded before the API/database timed out.
-        var localRestaurantId = DeriveGuid(input.IdempotencyKey, "restaurant");
-        var localUserId = DeriveGuid(input.IdempotencyKey, "owner");
+        var localRestaurantId = DeriveGuid(input.IdempotencyKey, "restaurant:" + language);
+        var localUserId = DeriveGuid(input.IdempotencyKey, "owner:" + language);
 
         if (await database.Restaurants.AnyAsync(
             restaurant => restaurant.Slug == slug && restaurant.Id != localRestaurantId,
