@@ -101,7 +101,10 @@ export const messages: Record<Language, Messages> = {
       "Tell the staff about any food allergies. Allergen information does not exclude the risk of cross-contact.",
     scanToOrder: "Scan to order",
   },
+  ne: {} as Messages,
 };
+
+messages.ne = messages.en;
 
 export const allergenNames: Record<Language, Record<string, string>> = {
   zh: {
