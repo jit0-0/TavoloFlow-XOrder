@@ -132,4 +132,7 @@ export const managementMessages: Record<Language, typeof zh> = {
     accountChanged: "The account has changed: cancel and check again.",
     ownerOnly: "Only the owner can manage the staff password.",
   },
+  ne: {} as zh,
 };
+
+managementMessages.ne = managementMessages.en;
