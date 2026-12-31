@@ -164,7 +164,7 @@ export const tableMessages: Record<Language, typeof zh> = {
     cardHint:
       "The table card shows the restaurant name, table, QR code and an invitation to order in Chinese, Italian and English. Print it in A6 (10.5 × 14.8 cm).",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 tableMessages.ne = tableMessages.en;
