@@ -12,6 +12,7 @@ const punctuation: Record<Language, { label: string; list: string }> = {
   zh: { label: "：", list: "、" },
   it: { label: ": ", list: ", " },
   en: { label: ": ", list: ", " },
+  ne: { label: ": ", list: ", " },
 };
 
 // "杯型：大杯 · 小料：珍珠、椰果": options arrive in display order, so each group's options are adjacent.
