@@ -23,8 +23,8 @@ mkdir -p "$stage/frontend" "$stage/ops"
 
 docker build --platform linux/amd64 --pull --load -f deploy/Dockerfile.api -t "tavoloflow-api:$release" .
 docker build --platform linux/amd64 --pull -f deploy/Dockerfile.frontend \
-  --build-arg PUBLIC_ORIGIN="$public_origin" \\
-  --build-arg SUPABASE_URL="$supabase_url" \\
+  --build-arg PUBLIC_ORIGIN="$public_origin" \
+  --build-arg SUPABASE_URL="$supabase_url" \
   --build-arg SUPABASE_PUBLISHABLE_KEY="$supabase_publishable_key" --output "type=local,dest=$stage/frontend" .
 
 docker save "tavoloflow-api:$release" | gzip > "$stage/api-image.tar.gz"
