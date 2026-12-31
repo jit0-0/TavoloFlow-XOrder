@@ -199,9 +199,24 @@ export async function registerOwner(
     );
   }
   if (result.access_token) {
-    pendingRegistrationAccessToken = result.access_token;
-    getProvisioningKey();
-    return "business-setup";
+    const userResponse = await fetch(url.replace(/\/$/, "") + "/auth/v1/user", {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      signal: withTimeout(),
+      headers: {
+        apikey: publishableKey,
+        Authorization: "Bearer " + result.access_token,
+      },
+    });
+    const user = (await userResponse.json().catch(() => ({}))) as {
+      email_confirmed_at?: string | null;
+    };
+    if (userResponse.ok && user.email_confirmed_at) {
+      pendingRegistrationAccessToken = result.access_token;
+      getProvisioningKey();
+      return "business-setup";
+    }
   }
   return "email-confirmation";
 }
