@@ -28,6 +28,11 @@ public sealed class RestaurantOnboardingController(
                 "Sign in again to continue restaurant setup."
             );
 
+        rateLimiter.EnsureLoginAllowed(
+            HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            identity.Id.ToString("N")
+        );
+
         var result = await provisioning.ProvisionAsync(
             identity,
             new RestaurantProvisioningInput(
