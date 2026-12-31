@@ -229,7 +229,7 @@ public sealed class BillingService(
             || amount is null or < 0 or > InputRules.MaxSafeCents
         )
             throw ApiException.Validation(
-                "Provide a valid bill version and an amount in whole euro cents."
+                "Provide a valid bill version and an amount in minor currency units."
             );
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // A service change must serialize with the decision to finish the dishes here.
