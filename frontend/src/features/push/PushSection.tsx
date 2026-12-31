@@ -12,7 +12,7 @@ import { usePushSubscription } from "./usePushSubscription";
 export function PushSection({ platform = false }: { platform?: boolean }) {
   const language = useStaffLanguage();
   const m = pushMessages[language];
-  const copy = platform ? platformPwaMessages[language] : m;
+  const copy = platform ? (platformPwaMessages[language as keyof typeof platformPwaMessages] ?? platformPwaMessages.en) : m;
   const push = usePushSubscription();
   if (!push.configured) return null;
   const { status, busy } = push;
