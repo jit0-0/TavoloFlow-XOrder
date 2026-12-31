@@ -118,7 +118,7 @@ export const passMessages: Record<Language, typeof zh> = {
     handoverUnknown: (label) =>
       `${label}: result not confirmed. After the update, if the order is still listed, tap again.`,
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 passMessages.ne = passMessages.en;
