@@ -956,4 +956,7 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     tapForSound: "Tap the page to turn on the ringing",
     soundUnsupported: "This browser can’t play the ringing",
   },
+  ne: {} as typeof ordersZh,
 };
+
+onlineOrdersMessages.ne = onlineOrdersMessages.en;
