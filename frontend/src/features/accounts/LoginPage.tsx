@@ -8,7 +8,12 @@ import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, errorMessage } from "@/lib/api";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
-import { cancelRestaurantSelection, login, selectRestaurant, type SupabaseRestaurantOption } from "./api";
+import {
+  cancelRestaurantSelection,
+  login,
+  selectRestaurant,
+  type SupabaseRestaurantOption,
+} from "./api";
 import { replaceAccount } from "./queries";
 import { accountMessages } from "./messages";
 import { VerifyIdentityButton } from "./AccountFeedback";
@@ -22,7 +27,8 @@ function LoginForm() {
   const emailId = useId();
   const [restaurants, setRestaurants] = useState<SupabaseRestaurantOption[]>([]);
   const mutation = useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      login(email, password),
     onSuccess: async (result) => {
       if (result.kind === "account") {
         await replaceAccount(result.account);
@@ -51,8 +57,15 @@ function LoginForm() {
   return (
     <>
       <AccountCardHeader title={m.loginTitle} description={m.loginFootnote} />
-      <form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending || selectionMutation.isPending}>
-        <FieldSet disabled={mutation.isPending || selectionMutation.isPending || restaurants.length > 0} className="gap-5">
+      <form
+        onSubmit={submit}
+        className="space-y-4"
+        aria-busy={mutation.isPending || selectionMutation.isPending}
+      >
+        <FieldSet
+          disabled={mutation.isPending || selectionMutation.isPending || restaurants.length > 0}
+          className="gap-5"
+        >
           <Field data-disabled={mutation.isPending}>
             <FieldLabel htmlFor={emailId}>{m.email}</FieldLabel>
             <Input
@@ -73,8 +86,8 @@ function LoginForm() {
             autoComplete="current-password"
             disabled={mutation.isPending}
           />
-          {(mutation.isError || selectionMutation.isError) && (
-            <Notice tone="error">{errorMessage(mutation.error ?? selectionMutation.error, m.loginUnknown, language)}</Notice>
+          {mutation.isError && (
+            <Notice tone="error">{errorMessage(mutation.error, m.loginUnknown, language)}</Notice>
           )}
           <Button type="submit" size="lg" disabled={mutation.isPending} className="w-full">
             {mutation.isPending ? <Spinner /> : <ArrowRight aria-hidden="true" />}
