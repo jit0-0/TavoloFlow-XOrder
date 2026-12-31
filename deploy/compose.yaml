@@ -33,6 +33,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       AllowedHosts: ${DOMAIN:?Set DOMAIN};localhost
       ConnectionStrings__Default: Host=db;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      # Server-only Supabase Auth access; never pass this value to the frontend.
+      Supabase__Url: ${SUPABASE_URL:?Set SUPABASE_URL}
+      Supabase__SecretKey: ${SUPABASE_SECRET_KEY:?Set SUPABASE_SECRET_KEY}
       DataProtection__KeyRingPath: /var/tavoloflow/keys
       ReverseProxy__KnownProxies__0: ${CADDY_IP:-172.30.80.2}
       # Lock-screen push for online orders and subscription reminders: the VAPID private key and the contact push services see.
