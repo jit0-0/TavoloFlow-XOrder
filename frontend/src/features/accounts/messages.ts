@@ -301,7 +301,7 @@ export const accountMessages: Record<Language, typeof zh> = {
     },
   },
   ne: {
-    ...en,
+    ...zh,
     brandCaption: "रेस्टुरेन्ट कार्यक्षेत्र",
     loginTitle: "आफ्नो रेस्टुरेन्टमा साइन इन गर्नुहोस्",
     username: "प्रयोगकर्ता नाम", email: "इमेल", password: "पासवर्ड",
