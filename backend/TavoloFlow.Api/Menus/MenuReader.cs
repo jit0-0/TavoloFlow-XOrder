@@ -32,7 +32,7 @@ internal static class MenuReader
         // it never restricts the default language or the guest's language choice.
         string?[][] names =
         [
-            .. categories.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn }),
+            .. categories.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn, x.NameNe }),
             .. items.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn }),
         ];
         var groups = await context
