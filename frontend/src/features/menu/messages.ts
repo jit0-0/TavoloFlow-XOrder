@@ -497,7 +497,10 @@ export const menuMessages: Record<Language, typeof zh> = {
       MOLLUSCS: "For example mussels, oysters, squid, snails and products thereof",
     },
   },
+  ne: {} as typeof zh,
 };
+
+menuMessages.ne = menuMessages.en;
 
 // Store pages reuse the guest menu's allergen names; the server's English label is only a fallback.
 export function allergenLabel(option: { code: string; label: string }, language: Language) {
