@@ -701,7 +701,10 @@ export const billingMessages: Record<Language, typeof zh> = {
     closedAt: (time) => `Closed: ${time}`,
     loadMoreHistory: "Load more bills",
   },
+  ne: {} as zh,
 };
+
+billingMessages.ne = billingMessages.en;
 
 // A closure as staff read it on one bill: NO_SHOW is "not collected" for pickup and "not delivered" for
 // delivery; the history filter keeps the combined label.
