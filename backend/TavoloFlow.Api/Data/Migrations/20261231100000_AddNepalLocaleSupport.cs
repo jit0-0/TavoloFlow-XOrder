@@ -68,10 +68,6 @@ public sealed class AddNepalLocaleSupport : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropColumn(name: "name_ne", table: "menu_categories");
-        migrationBuilder.DropColumn(name: "name_ne", table: "menu_items");
-        migrationBuilder.DropColumn(name: "description_ne", table: "menu_items");
-
         migrationBuilder.DropCheckConstraint(
             name: "ck_category_has_name",
             table: "menu_categories");
@@ -87,6 +83,10 @@ public sealed class AddNepalLocaleSupport : Migration
             name: "ck_item_has_name",
             table: "menu_items",
             sql: "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+
+        migrationBuilder.DropColumn(name: "name_ne", table: "menu_categories");
+        migrationBuilder.DropColumn(name: "name_ne", table: "menu_items");
+        migrationBuilder.DropColumn(name: "description_ne", table: "menu_items");
 
         migrationBuilder.DropCheckConstraint(
             name: "ck_restaurant_currency",
