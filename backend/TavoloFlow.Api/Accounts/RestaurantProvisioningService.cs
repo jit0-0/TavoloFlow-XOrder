@@ -83,6 +83,16 @@ public sealed class RestaurantProvisioningService(
                 "Choose Nepali or English for a Nepal-based restaurant."
             );
 
+        if (await database.Restaurants.AnyAsync(
+            restaurant => restaurant.Slug == slug,
+            cancellationToken
+        ))
+            throw new ApiException(
+                StatusCodes.Status409Conflict,
+                "RESTAURANT_SLUG_UNAVAILABLE",
+                "That restaurant URL is already in use. Choose another URL."
+            );
+
         // Derive stable local identifiers from the idempotency key. A retry therefore targets
         // the same local records even if Supabase succeeded before the API/database timed out.
         var localRestaurantId = DeriveGuid(input.IdempotencyKey, "restaurant");
