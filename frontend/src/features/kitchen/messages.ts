@@ -228,7 +228,7 @@ export const kitchenMessages: Record<Language, typeof zh> = {
     done: (label, kind) => `${label}: ${kind === "ready" ? "dish ready." : "dish cancelled."}`,
     writeUnknown: "Result to check: check the original order. Nothing is resent automatically.",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 kitchenMessages.ne = kitchenMessages.en;
