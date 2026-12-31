@@ -305,6 +305,10 @@ export const errorTranslations: Record<
     RATE_LIMITED: "Too many attempts. Try again shortly.",
     RESTAURANT_EXISTS: "This creation ID already exists: check the original restaurant.",
     RESTAURANT_NOT_FOUND: "The restaurant doesn’t exist.",
+    EMAIL_NOT_VERIFIED: "Verify your email address before continuing.",
+    RESTAURANT_ALREADY_EXISTS: "This account already has a restaurant or the URL is in use. Sign in or choose another URL.",
+    RESTAURANT_SLUG_UNAVAILABLE: "That restaurant URL is already in use. Choose another URL.",
+    RESTAURANT_SETUP_CONFLICT: "The setup details conflict with an earlier request. Retry with the original details.",
     RESTAURANT_NOT_SUSPENDED: "Suspend the restaurant’s service first, then delete it.",
     SERVICE_HAS_OPEN_WORK:
       "Finish open work first. Before changing dine-in, close all accepted online orders, including scheduled pickups.",
