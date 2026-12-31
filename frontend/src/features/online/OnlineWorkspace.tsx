@@ -1,4 +1,4 @@
-import { HistoryContent } from "@/features/billing/HistoryPage";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Settings, ShoppingBag } from "lucide-react";
@@ -7,12 +7,14 @@ import { LoadingState } from "@/components/loading-state";
 import { MasterDetail } from "@/components/master-detail";
 import { Notice } from "@/components/notice";
 import { PageHeader } from "@/components/page-header";
+import { WakeLockButton, WakeLockNotice, type WakeLock } from "@/components/queue-screen";
 import { RefreshButton } from "@/components/refresh-button";
 import { SyncStatus } from "@/components/sync-status";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CurrentAccount } from "@/features/accounts/api";
 import { accountMessages } from "@/features/accounts/messages";
+import { HistoryContent } from "@/features/billing/HistoryPage";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
 import { onlineSettingsQuery, type OnlineActiveOrder, type OnlinePendingRequest } from "./api";
@@ -32,12 +34,14 @@ import { orderingRestriction, paymentLabel, workspaceMessages } from "./workspac
 const route = getRouteApi("/staff/online");
 export function OnlineWorkspace({
   account,
+  wakeLock,
   model,
   onReject,
   onCapture,
   onCancel,
 }: {
   account: CurrentAccount;
+  wakeLock: WakeLock;
   model: ReturnType<typeof useOnlineOrders>;
   onReject: (request: OnlinePendingRequest) => void;
   onCapture: (value: Capture) => void;
@@ -185,41 +189,66 @@ export function OnlineWorkspace({
       ))}
     </TabsList>
   );
+  // The tabs keep their position while the history query loads or changes filters.
+  function ordersHeader(refresh: ReactNode, historyAt?: number, historyFailed = false) {
+    return (
+      <>
+        <PageHeader
+          title={headerTitle}
+          status={
+            <div className="min-w-0 lg:w-28 lg:[&:lang(it)]:w-40">
+              {historyAt === undefined ? (
+                <SyncStatus
+                  receivedAt={sync.receivedAt}
+                  stalled={sync.stalled}
+                  partial={sync.partial}
+                />
+              ) : (
+                <SyncStatus
+                  receivedAt={historyAt}
+                  stalled={historyFailed}
+                  updatedLabel={w.updated}
+                />
+              )}
+            </div>
+          }
+          tabs={tabs}
+          actions={
+            <>
+              <WakeLockButton wakeLock={wakeLock} />
+              {refresh}
+            </>
+          }
+        />
+        <WakeLockNotice wakeLock={wakeLock} className="mb-4" />
+      </>
+    );
+  }
+  const width = cn("gap-0", !open && "mx-auto max-w-3xl");
   if (tab === "history")
     return (
-      <Tabs value={tab} onValueChange={(value) => changeTab(value as OrdersTab)} className="gap-0">
+      <Tabs value={tab} onValueChange={(value) => changeTab(value as OrdersTab)} className={width}>
         <HistoryContent
           account={account}
           search={search}
           navigate={(next) => void navigate({ search: { ...next, tab: "history" } })}
-          orders={{ tabs, title: headerTitle, sheetNotice }}
+          orders={{ header: ordersHeader, sheetNotice }}
         />
       </Tabs>
     );
   return (
-    <Tabs
-      value={tab}
-      onValueChange={(value) => changeTab(value as OrdersTab)}
-      className={cn("gap-0", !open && "mx-auto max-w-3xl")}
-    >
-      <PageHeader
-        title={headerTitle}
-        status={
-          <SyncStatus receivedAt={sync.receivedAt} stalled={sync.stalled} partial={sync.partial} />
-        }
-        actions={
-          <RefreshButton
-            label={m.refresh}
-            fetching={fetching}
-            disabled={!model.view.active}
-            onClick={() => {
-              model.refresh();
-              void settings.refetch({ cancelRefetch: false });
-            }}
-          />
-        }
-        tabs={tabs}
-      />
+    <Tabs value={tab} onValueChange={(value) => changeTab(value as OrdersTab)} className={width}>
+      {ordersHeader(
+        <RefreshButton
+          label={m.refresh}
+          fetching={fetching}
+          disabled={!model.view.active}
+          onClick={() => {
+            model.refresh();
+            void settings.refetch({ cancelRefetch: false });
+          }}
+        />,
+      )}
       <TabsContent value={tab} className="min-w-0 text-base">
         <MasterDetail
           open={open}

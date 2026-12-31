@@ -123,9 +123,10 @@ orders. The customer pages say the restaurant confirms as soon as someone sees t
 time at the latest: the menu notice (neutral, in place of the usual line), the checkout (no
 fulfillment choice and no "as soon as possible", with one line saying delivery opens with the hours),
 and the status page while it waits, which also asks the customer to come back before pickup and to
-copy the link, since nothing else tells them the result. Staff see the status `只接预约` (Bookings only)
-on the settings page, and the pickup card says bookings arrive outside the hours too and must be
-confirmed within ten minutes of opening.
+copy the link, since nothing else tells them the result. The Orders page says “After hours · Scheduled
+pickup only”. The settings badge says “Bookings only” and the explanation gives the next opening.
+The pickup card explains that bookings can arrive outside the hours and must be confirmed within
+ten minutes of opening.
 
 Both modes preserve the customer's requested time as `estimatedAt`. With QR dine-in, staff
 choose a feasible preparation lead of 10, 20, 30 or 45 minutes. Acceptance checks the start
@@ -1314,8 +1315,9 @@ or `onlineRingTwice` (the same ring twice) while any request has a card hold. It
 3 seconds while requests wait and the shared `syncIsFresh` rule passes (successful read under
 30 seconds old, visible and online, refreshed since resume). A failed, stale or paused view stops the ringing; cached counts remain
 visible without a separate unsynchronized state. There is no mute or device switch: `useAlertSound(null, …)` is always on, and the kitchen's sound switch does not
-touch it. The banner stays mounted at zero, so the first tap anywhere unlocks the browser's audio;
-until then it says "tap the page to turn on the ringing". The kitchen and pass pages show their own
+touch it. The banner stays mounted at zero so the first tap anywhere can unlock audio. On the online
+orders page a blocked or unsupported audio warning appears even before the first order. While orders
+wait the banner itself carries the warning. The kitchen and pass pages show their own
 sound notice when audio is blocked or unsupported (marked `data-sound-prompt`), and the banner hides
 its tap line while such a notice is on the page (`:root:has([data-sound-prompt])`), so a screen asks
 for one tap only once. With the kitchen or pass sound switched off on the device their notice is absent
@@ -1323,6 +1325,10 @@ and the banner's line returns, because the online ringing cannot be muted. On wi
 detail column uses the banner's current height for its sticky top offset and available height.
 
 ### Online orders page
+
+Both layouts offer [Screen on](pwa.md#browser-installation-and-audio) beside Refresh on supported
+devices. It keeps the visible page awake independently of ringing. Opening a detail or switching
+between All, In progress and History keeps the same screen lock and pending order monitor.
 
 #### Online-only restaurants
 
@@ -1335,10 +1341,12 @@ their existing push notifications. The settings link shows restrictions and paus
 - **All** lists waiting requests, accepted orders and the last day’s unaccepted requests.
 - **In progress** sorts every accepted open order by target time, including future reservations.
   The list follows the server even when the target has just passed.
-- **History** shares the full bill list, date ranges, filters and details with Manage. An order
+- **History** shares the full bill list, date ranges, filters and details with Manage. Its header
+  shows the history query's own last successful update and Refresh rereads that query. An order
   leaving the active list refreshes history. A vanished selection links to the closed bill.
 
-The URL selects the request or session. A phone opens a sheet and wide screens a detail column.
+The three tabs share a header and a centered list up to 48rem wide. The URL selects the request or
+session. A phone opens a sheet and wide screens expand to accommodate a detail column.
 Staff see contacts, notes, amounts, options and any fee or coupon. A scheduled pickup requires
 one acceptance tap for offline payment. Capturing a card hold still requires confirmation.
 There is no preparation timer, release reminder or manual completion action. Manual READY,

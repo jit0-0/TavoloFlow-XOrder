@@ -51,7 +51,10 @@ export function HistoryContent({
   orders,
 }: Props & {
   account: CurrentAccount;
-  orders?: { title: string; tabs: ReactNode; sheetNotice: ReactNode };
+  orders?: {
+    header: (refresh: ReactNode, updatedAt: number, failed: boolean) => ReactNode;
+    sheetNotice: ReactNode;
+  };
 }) {
   const language = useStaffLanguage();
   const m = billingMessages[language];
@@ -94,20 +97,24 @@ export function HistoryContent({
     navigate(range === null ? {} : { fromDate: search.fromDate, toDate: search.toDate });
   };
   const selected = rows.find((row) => row.sessionId === search.sessionId);
+  const refresh = (
+    <RefreshButton
+      label={m.refreshHistory}
+      fetching={query.isFetching}
+      onClick={() => void query.refetch()}
+    />
+  );
   return (
     <div>
-      <PageHeader
-        title={orders?.title ?? m.historyTitle}
-        tabs={orders?.tabs}
-        back={orders ? undefined : managementBack(account, language)}
-        actions={
-          <RefreshButton
-            label={m.refreshHistory}
-            fetching={query.isFetching}
-            onClick={() => void query.refetch()}
-          />
-        }
-      />
+      {orders ? (
+        orders.header(refresh, query.dataUpdatedAt, query.isError)
+      ) : (
+        <PageHeader
+          title={m.historyTitle}
+          back={managementBack(account, language)}
+          actions={refresh}
+        />
+      )}
       <div className="mb-4 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <FilterChips

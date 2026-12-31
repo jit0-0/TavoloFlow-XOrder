@@ -121,8 +121,12 @@ two rising tones; Pass plays three high beeps. First load/resume establishes a s
 Locking the device or backgrounding the app pauses foreground polling and ringing; only the online
 order push above reaches a locked device.
 
-For a counter tablet, enable keep-screen-on and set system volume. Wake lock needs browser support,
-a secure context and a visible page; the operating system may release it. Use iPad Guided Access or
+For a counter tablet, set the system volume and turn on **Screen on** beside Refresh. Online orders,
+Kitchen and Pass share this device preference (`tavoloflow:keep-screen-on`, off by default). The
+button appears where the Screen Wake Lock API is available and highlights only while the lock is held.
+The page releases it when hidden or closed and requests it again on return. A refusal or unexpected
+release in the foreground clears the highlight and prompts staff to tap again. Staff can still lock
+the device manually. Use iPad Guided Access or
 Android screen pinning if staff want to restrict navigation. See [Kitchen and Pass](kitchen-pass.md).
 
 ## Deployment and icons

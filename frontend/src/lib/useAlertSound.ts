@@ -23,12 +23,15 @@ export function useAlertSound(preferenceKey: string | null, chime: Chime) {
     // so a start the browser allows, or a phone's suspension in the background, never flashes the notice.
     const settle = () => {
       window.clearTimeout(timer);
+      timer = window.setTimeout(
+        () => setAudible(player.running || document.visibilityState !== "visible"),
+        1500,
+      );
+    };
+    // Removing a prompt on pointerdown can move the tapped button before its click lands.
+    // Wait for that click, with the same grace period above for gestures that produce no click.
+    const confirmSound = () => {
       if (player.running) setAudible(true);
-      else
-        timer = window.setTimeout(
-          () => setAudible(player.running || document.visibilityState !== "visible"),
-          1500,
-        );
     };
     // Retried on every tap and on returning to the foreground until the browser lets audio run.
     const wake = () => {
@@ -44,10 +47,12 @@ export function useAlertSound(preferenceKey: string | null, chime: Chime) {
     player.onChange = settle;
     wake();
     for (const type of gestures) window.addEventListener(type, wake, true);
+    window.addEventListener("click", confirmSound, true);
     const stopListening = onLifecycleChange(wake);
     return () => {
       window.clearTimeout(timer);
       for (const type of gestures) window.removeEventListener(type, wake, true);
+      window.removeEventListener("click", confirmSound, true);
       stopListening();
       player.onChange = null;
       player.close();

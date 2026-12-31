@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { BellRing } from "lucide-react";
+import { Notice } from "@/components/notice";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { onlineOnly } from "@/features/accounts/state";
 import type { CurrentAccount } from "@/features/accounts/api";
@@ -81,7 +82,14 @@ export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
   // The online-only list can be filtered or showing a detail. Keep a direct way to the
   // incoming requests even on that page.
   const onOrdersPage = !!useMatchRoute()({ to: "/staff/online" });
-  if (!banner) return null;
+  const soundHint = soundUnsupported ? m.soundUnsupported : soundBlocked ? m.tapForSound : null;
+  // Warn before the first order, even when a remembered screen preference needed no tap.
+  if (!banner)
+    return onOrdersPage && soundHint ? (
+      <Notice tone="warning" className="mx-auto mb-4 max-w-3xl">
+        {soundHint}
+      </Notice>
+    ) : null;
   return (
     <div
       ref={measureBanner}
@@ -112,9 +120,9 @@ export function OnlinePendingBanner({ account }: { account: CurrentAccount }) {
         )}
         {/* Hidden while the page itself asks for the same tap (kitchen and pass, QueueDeviceNotices):
           one tap unlocks both. With that page's own sound off it asks nothing, so this line stays. */}
-        {(soundBlocked || soundUnsupported) && (
+        {soundHint && (
           <p className="mx-auto max-w-6xl pb-2 text-sm [:root:has([data-sound-prompt])_&]:hidden">
-            {soundUnsupported ? m.soundUnsupported : m.tapForSound}
+            {soundHint}
           </p>
         )}
       </div>

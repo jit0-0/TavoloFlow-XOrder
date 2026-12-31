@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 // A device preference rather than account data: a kitchen tablet keeps it across reloads and sign-ins.
 const preferenceKey = "tavoloflow:keep-screen-on";
@@ -20,48 +20,73 @@ function savePreference(on: boolean) {
   }
 }
 
-// Keeps the screen on while the page is visible (Screen Wake Lock API). Browsers release the lock
-// whenever the page is hidden, so it is requested again on each return to the foreground. A refused
-// request (no user gesture yet, battery saver) turns the switch off so the cook can tap it again.
+// Remember the choice across screens, but only show the button as pressed while we hold a lock.
+// A foreground refusal or release leaves the saved preference intact for the next visit.
 export function useWakeLock() {
   const supported = "wakeLock" in navigator;
-  const [enabled, setEnabled] = useState(() => supported && readPreference());
-  const [failed, setFailed] = useState(false);
-  const sentinel = useRef<WakeLockSentinel | null>(null);
+  const [requested, setRequested] = useState(() => supported && readPreference());
+  const [status, setStatus] = useState<"off" | "held" | "failed">("off");
+
   useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
+    if (!requested) return;
+    let current: WakeLockSentinel | null = null;
+    let generation = 0;
+
+    function release() {
+      // Ignore pending requests and release events from a previous visit to the foreground.
+      generation++;
+      const lock = current;
+      current = null;
+      void lock?.release();
+    }
+
+    function fail() {
+      setStatus("failed");
+      setRequested(false);
+    }
+
     async function acquire() {
-      if (document.visibilityState !== "visible" || sentinel.current) return;
+      if (document.visibilityState !== "visible" || current) return;
+      const attempt = ++generation;
       try {
         const lock = await navigator.wakeLock.request("screen");
-        if (cancelled) {
+        if (attempt !== generation || document.visibilityState !== "visible") {
           void lock.release();
           return;
         }
-        sentinel.current = lock;
+        if (lock.released) return fail();
+        current = lock;
+        setStatus("held");
         lock.addEventListener("release", () => {
-          if (sentinel.current === lock) sentinel.current = null;
+          if (current !== lock) return;
+          current = null;
+          if (document.visibilityState === "visible") fail();
+          else setStatus("off");
         });
       } catch {
-        if (cancelled) return;
-        setFailed(true);
-        setEnabled(false);
+        if (attempt === generation && document.visibilityState === "visible") fail();
+      }
+    }
+
+    function visibilityChanged() {
+      if (document.visibilityState === "visible") void acquire();
+      else {
+        release();
+        setStatus("off");
       }
     }
     void acquire();
-    document.addEventListener("visibilitychange", acquire);
+    document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", acquire);
-      void sentinel.current?.release();
-      sentinel.current = null;
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      release();
     };
-  }, [enabled]);
+  }, [requested]);
+
   const toggle = useCallback(() => {
-    savePreference(!enabled);
-    setEnabled(!enabled);
-    setFailed(false);
-  }, [enabled]);
-  return { supported, enabled, failed, toggle };
+    savePreference(!requested);
+    setRequested(!requested);
+    setStatus("off");
+  }, [requested]);
+  return { supported, enabled: status === "held", failed: status === "failed", toggle };
 }

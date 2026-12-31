@@ -9,10 +9,12 @@ export function SyncStatus({
   receivedAt,
   stalled,
   partial = false,
+  updatedLabel,
 }: {
   receivedAt?: number;
   stalled: boolean;
   partial?: boolean;
+  updatedLabel?: (time: string) => string;
 }) {
   const language = useStaffLanguage();
   const c = staffMessages[language];
@@ -48,7 +50,7 @@ export function SyncStatus({
           : time
             ? stalled
               ? c.lastSync(time)
-              : c.synced(time)
+              : (updatedLabel ?? c.synced)(time)
             : c.notSynced}
       </span>
     </p>

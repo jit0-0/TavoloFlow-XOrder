@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LoadingState } from "@/components/loading-state";
 import { Notice } from "@/components/notice";
 import { PageHeader } from "@/components/page-header";
+import { WakeLockButton, WakeLockNotice } from "@/components/queue-screen";
 import { RefreshButton } from "@/components/refresh-button";
 import { SyncStatus } from "@/components/sync-status";
 import { AuthBoundary } from "@/features/accounts/AuthBoundary";
@@ -13,6 +14,7 @@ import type { CurrentAccount } from "@/features/accounts/api";
 import { ServiceNotOffered } from "@/features/accounts/ServiceNotOffered";
 import { closeOrderNotifications } from "@/features/push/device";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
+import { useWakeLock } from "@/lib/useWakeLock";
 import { ActiveOrderCard } from "./ActiveOrderCard";
 import { onlineOrdersMessages } from "./messages";
 import { NotAcceptedRequests } from "./NotAcceptedRequests";
@@ -34,6 +36,7 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
   const language = useStaffLanguage();
   const m = onlineOrdersMessages[language];
   const simple = onlineOnly(account);
+  const wakeLock = useWakeLock();
   const navigate = getRouteApi("/staff/online").useNavigate();
   const model = useOnlineOrders(
     account,
@@ -80,6 +83,7 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
     return (
       <>
         <OnlineWorkspace
+          wakeLock={wakeLock}
           account={account}
           model={model}
           onReject={(request) => setRejecting({ request, reason: null })}
@@ -98,14 +102,18 @@ function OnlineOrdersContent({ account }: { account: CurrentAccount }) {
           <SyncStatus receivedAt={sync.receivedAt} stalled={sync.stalled} partial={sync.partial} />
         }
         actions={
-          <RefreshButton
-            label={m.refresh}
-            fetching={fetching}
-            disabled={!model.view.active}
-            onClick={model.refresh}
-          />
+          <>
+            <WakeLockButton wakeLock={wakeLock} />
+            <RefreshButton
+              label={m.refresh}
+              fetching={fetching}
+              disabled={!model.view.active}
+              onClick={model.refresh}
+            />
+          </>
         }
       />
+      <WakeLockNotice wakeLock={wakeLock} className="mb-4" />
       <div className="sticky top-[var(--staff-banner-height,0px)] z-10 space-y-3 empty:hidden">
         {model.notice && !model.notice.requestId && (
           <Notice tone={model.notice.tone}>{model.notice.text}</Notice>

@@ -14,7 +14,7 @@ type QueueSound = Pick<
   ReturnType<typeof useAlertSound>,
   "sound" | "toggleSound" | "soundBlocked" | "soundUnsupported" | "unlockSound"
 >;
-type WakeLock = ReturnType<typeof useWakeLock>;
+export type WakeLock = ReturnType<typeof useWakeLock>;
 
 // A switch of this device in the header: an icon, with its name beside it where the row has room.
 function DeviceToggle({
@@ -35,7 +35,7 @@ function DeviceToggle({
       variant="ghost"
       className={cn(
         "min-w-11 px-3 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground",
-        showLabel && "max-sm:max-w-20 max-sm:px-1 max-sm:text-xs",
+        showLabel && "max-sm:px-1 max-sm:text-xs",
       )}
       aria-pressed={pressed}
       aria-label={label}
@@ -46,6 +46,35 @@ function DeviceToggle({
       <span className={showLabel ? undefined : "hidden xl:inline"}>{label}</span>
     </Button>
   );
+}
+
+export function WakeLockButton({ wakeLock }: { wakeLock: WakeLock }) {
+  const c = staffMessages[useStaffLanguage()];
+  if (!wakeLock.supported) return null;
+  return (
+    <DeviceToggle
+      label={c.wakeLock}
+      icon={<Sun className="max-sm:hidden" />}
+      showLabel
+      pressed={wakeLock.enabled}
+      onClick={wakeLock.toggle}
+    />
+  );
+}
+
+export function WakeLockNotice({
+  wakeLock,
+  className,
+}: {
+  wakeLock: WakeLock;
+  className?: string;
+}) {
+  const c = staffMessages[useStaffLanguage()];
+  return wakeLock.failed ? (
+    <Notice tone="warning" className={className}>
+      {c.wakeLockFailed}
+    </Notice>
+  ) : null;
 }
 
 export function QueueScreenActions({
@@ -72,15 +101,7 @@ export function QueueScreenActions({
         pressed={audio.sound}
         onClick={audio.toggleSound}
       />
-      {wakeLock.supported && (
-        <DeviceToggle
-          label={c.wakeLock}
-          icon={<Sun className="max-sm:hidden" />}
-          showLabel
-          pressed={wakeLock.enabled}
-          onClick={wakeLock.toggle}
-        />
-      )}
+      <WakeLockButton wakeLock={wakeLock} />
       <RefreshButton
         label={refreshLabel}
         fetching={fetching}
@@ -145,7 +166,7 @@ export function QueueDeviceNotices({ audio, wakeLock }: { audio: QueueSound; wak
           <Notice tone="warning">{c.soundUnsupported}</Notice>
         </div>
       )}
-      {wakeLock.failed && <Notice tone="warning">{c.wakeLockFailed}</Notice>}
+      <WakeLockNotice wakeLock={wakeLock} />
     </>
   );
 }

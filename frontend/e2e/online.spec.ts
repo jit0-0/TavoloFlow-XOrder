@@ -4,7 +4,10 @@ const id = (n: number) => "aaaaaaaa-bbbb-4ccc-a111-" + String(n).padStart(12, "0
 const sessionId = id(4);
 const token = "z".repeat(43);
 
-async function setup(page: Page, { mixed = false, paid = false, closed = false } = {}) {
+async function setup(
+  page: Page,
+  { mixed = false, paid = false, closed = false, afterHours = false } = {},
+) {
   const now = Date.now();
   const time = (min: number) => new Date(now + min * 60000).toISOString();
   const item = {
@@ -138,14 +141,22 @@ async function setup(page: Page, { mixed = false, paid = false, closed = false }
       "/staff/online/active": { items: writes.length && !closed ? [active] : [] },
       "/staff/online/not-accepted": { items: [], now: time(0) },
       "/staff/online/settings": {
-        status: "OPEN",
+        status: afterHours ? "SCHEDULED_ONLY" : "OPEN",
         publicPhone: "+390000000000",
         hours: [],
         pausedUntil: null,
-        nextOpensAt: null,
+        nextOpensAt: afterHours ? time(30) : null,
       },
       ["/staff/sessions/" + sessionId]: summary,
       ["/staff/sessions/" + sessionId + "/bill"]: detail,
+      "/staff/orders": {
+        items: [],
+        nextCursor: null,
+        totalCount: 0,
+        pendingCount: 0,
+        latestQueuedAt: null,
+      },
+      "/staff/pass": { items: [], nextCursor: null, totalCount: 0, latestReadyAt: null },
       "/staff/history": {
         items: closed ? [summary] : [],
         totalCount: closed ? 1 : 0,
@@ -258,4 +269,185 @@ test("automatic closure never claims collection or preparation on the status pag
   await expect(page.getByText("Order accepted", { exact: true })).toBeVisible();
   await expect(page.getByText(/Collected|Ready to collect|Preparing your order/)).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Order progress" })).toHaveCount(0);
+});
+
+async function mockScreen(page: Page) {
+  await page.addInitScript(() => {
+    class Lock extends EventTarget {
+      released = false;
+      release() {
+        this.released = true;
+        this.dispatchEvent(new Event("release"));
+      }
+    }
+    const screen = {
+      requests: 0,
+      current: new Lock(),
+      async request() {
+        this.requests++;
+        if (this.requests === 1 && location.search.includes("refuse")) throw new Error("Denied");
+        return (this.current = new Lock());
+      },
+    };
+    Object.defineProperty(navigator, "wakeLock", { value: screen });
+    document.addEventListener("releaseLock", () => screen.current.release());
+  });
+}
+
+test("screen preference survives rejection, foreground release and a visit to other queues", async ({
+  page,
+}) => {
+  await setup(page, { mixed: true, closed: true });
+  await mockScreen(page);
+  await page.goto("/staff/online?refuse");
+  const button = page.getByRole("button", { name: "Screen on" });
+  const warning = page.getByText(/Couldn’t keep the screen on/);
+  await button.click();
+  await expect(warning).toBeVisible();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => document.dispatchEvent(new Event("releaseLock")));
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await expect(warning).toBeVisible();
+  await button.click();
+  await expect(warning).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  for (const visibility of ["hidden", "visible"]) {
+    await page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, visibility);
+    await expect(button).toHaveAttribute("aria-pressed", String(visibility === "visible"));
+    await expect(warning).toHaveCount(0);
+  }
+  for (const view of ["kitchen", "pass", "online"]) {
+    await page.goto("/staff/" + view);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  await button.click();
+  await page.reload();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+test("unsupported devices still show orders and explain unavailable audio", async ({ page }) => {
+  await setup(page, { closed: true });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Navigator.prototype, "wakeLock");
+    Reflect.deleteProperty(window, "AudioContext");
+  });
+  await page.goto("/staff/online");
+  await expect(page.getByText("This browser can’t play the ringing")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Screen on" })).toHaveCount(0);
+});
+
+for (const language of ["zh", "it", "en"]) {
+  test("order tabs keep their position and screen lock in " + language, async ({ page }) => {
+    await setup(page, { afterHours: true });
+    await mockScreen(page);
+    await page.addInitScript(
+      (lang) => localStorage.setItem("tavoloflow:staff-language", lang),
+      language,
+    );
+    await page.goto("/staff/online");
+    const header = page.locator("main header").first();
+    const button = header.locator("button[aria-pressed]");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('a[href="/staff/online-settings"]')).toBeVisible();
+    await page.getByText("Elena Rossi").click();
+    await page.keyboard.press("Escape");
+    const tabs = page.getByRole("tab");
+    for (const width of [360, 820, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => document.fonts.ready);
+      // The label and padding transition at the phone breakpoint.
+      await button.evaluate((element) =>
+        Promise.all(element.getAnimations().map((a) => a.finished)),
+      );
+      const positions = () =>
+        header
+          .locator("h1, [role=tablist], button[data-slot=button]")
+          .evaluateAll((elements) =>
+            elements.map((el) => Math.round(el.getBoundingClientRect().left)),
+          );
+      const start = await positions();
+      expect(start).toHaveLength(4);
+      for (const i of [1, 2, 0]) {
+        await tabs.nth(i).click();
+        await expect(tabs.nth(i)).toHaveAttribute("aria-selected", "true");
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        expect(await positions()).toEqual(start);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      }
+    }
+    expect(await page.evaluate(() => Reflect.get(navigator.wakeLock, "requests"))).toBe(1);
+  });
+}
+
+for (const paid of [false, true]) {
+  test(`history keeps ringing until the next read clears a ${paid ? "held" : "regular"} order`, async ({
+    page,
+  }) => {
+    const shop = await setup(page, { paid });
+    await page.clock.install();
+    await page.addInitScript(() => {
+      // Count the tones scheduled on the browser's real Web Audio context.
+      let tones = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (at) {
+        document.documentElement.dataset.tones = String(++tones);
+        start.call(this, at);
+      };
+    });
+    await page.goto("/staff/online");
+    await page.getByRole("tab", { name: "History" }).click();
+    await expect(page.getByText("1 to accept")).toBeVisible();
+    const tones = () => page.evaluate(() => Number(document.documentElement.dataset.tones ?? 0));
+    const initial = await tones();
+    await page.clock.fastForward(3100);
+    expect(await tones()).toBe(initial + (paid ? 8 : 4));
+    shop.close();
+    await page.clock.fastForward(10000);
+    await expect(page.getByText("1 to accept")).toHaveCount(0);
+    const stopped = await tones();
+    await page.clock.fastForward(3100);
+    expect(await tones()).toBe(stopped);
+  });
+}
+
+test("tapping Screen on can also unlock sound before an order arrives", async ({ page }) => {
+  await setup(page, { closed: true });
+  await mockScreen(page);
+  await page.addInitScript(() => {
+    let touched = false;
+    window.addEventListener(
+      "pointerdown",
+      () => {
+        touched = true;
+      },
+      true,
+    );
+    class BlockedAudio {
+      state = "suspended";
+      onstatechange?: () => void;
+      async resume() {
+        if (touched) {
+          this.state = "running";
+          this.onstatechange?.();
+        }
+      }
+      close() {}
+    }
+    Object.defineProperty(window, "AudioContext", { value: BlockedAudio });
+  });
+  await page.goto("/staff/online");
+  const hint = page.getByText("Tap the page to turn on the ringing");
+  await expect(hint).toBeVisible();
+  const button = page.getByRole("button", { name: "Screen on" });
+  await button.tap();
+  await expect(hint).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-pressed", "true");
 });

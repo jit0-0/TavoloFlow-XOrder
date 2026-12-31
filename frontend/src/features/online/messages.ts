@@ -23,7 +23,7 @@ const zh = {
   busy: "待接单已满",
   paused: "已暂停",
   closedHours: "营业时间外",
-  scheduledOnly: "只接预约",
+  scheduledOnly: "当前仅接预约",
   notOffered: "不接单",
   suspended: "服务已暂停",
   openHint: (time: string) => `本时段接单至 ${time}。`,

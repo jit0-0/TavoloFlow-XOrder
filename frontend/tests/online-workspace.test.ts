@@ -168,10 +168,13 @@ test("normal ordering is quiet, restrictions follow server status and restaurant
     /电话.*营业时间/,
   );
   assert.equal(orderingRestriction({ ...missing, status: "SUSPENDED" }, "zh", now), "服务已暂停");
+  const scheduled = { ...settings, status: "SCHEDULED_ONLY" as const, nextOpensAt: at(60) };
   assert.equal(
-    orderingRestriction({ ...settings, status: "SCHEDULED_ONLY" }, "it", now),
-    "Solo prenotazioni",
+    orderingRestriction(scheduled, "it", now),
+    "Fuori orario · Solo ritiri su prenotazione",
   );
+  assert.equal(orderingRestriction(scheduled, "zh", now), "营业时间外 · 仅可预约自取");
+  assert.equal(orderingRestriction(scheduled, "en", now), "After hours · Scheduled pickup only");
 });
 
 test("auto-closure only confirms receipt of captured payments", () => {

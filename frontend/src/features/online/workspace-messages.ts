@@ -8,6 +8,7 @@ import { onlineMessages, onlineOrdersMessages } from "./messages.ts";
 import { requestAmount } from "./state.ts";
 
 const zh = {
+  updated: (time: string) => `已更新 ${time}`,
   tabs: { all: "全部", progress: "进行中", history: "历史" },
   accept: "接单",
   voidLast: "最后一道菜取消后，订单会立即作废。",
@@ -19,6 +20,7 @@ const zh = {
   gone: "该订单已处理或不再可用，请查看最新列表。",
   feePending: "另计配送费",
   statusUnknown: "暂时无法确认接单状态",
+  scheduledOnly: "营业时间外 · 仅可预约自取",
   resume: (time: string) => `已暂停 · ${time} 恢复`,
   opens: (time: string) => `营业时间外 · ${time} 开始接单`,
 };
@@ -26,6 +28,7 @@ const zh = {
 export const workspaceMessages: Record<Language, typeof zh> = {
   zh,
   it: {
+    updated: staffMessages.it.synced,
     tabs: { all: "Tutti", progress: "In corso", history: "Storico" },
     accept: "Accetta",
     voidLast: "Annullando l’ultimo piatto si annulla subito l’ordine.",
@@ -37,10 +40,12 @@ export const workspaceMessages: Record<Language, typeof zh> = {
     gone: "Ordine già gestito o non più disponibile. Controlla l’elenco aggiornato.",
     feePending: "Consegna da aggiungere",
     statusUnknown: "Stato degli ordini online non disponibile",
+    scheduledOnly: "Fuori orario · Solo ritiri su prenotazione",
     resume: (time) => `In pausa · Ripresa ${time}`,
     opens: (time) => `Fuori orario · Riapertura ${time}`,
   },
   en: {
+    updated: staffMessages.en.synced,
     tabs: { all: "All", progress: "In progress", history: "History" },
     accept: "Accept",
     voidLast: "Cancelling the last dish immediately voids this order.",
@@ -52,6 +57,7 @@ export const workspaceMessages: Record<Language, typeof zh> = {
     gone: "Order already handled or no longer available. Check the latest list.",
     feePending: "Delivery fee to add",
     statusUnknown: "Online ordering status unavailable",
+    scheduledOnly: "After hours · Scheduled pickup only",
     resume: (time) => `Paused · Resumes ${time}`,
     opens: (time) => `Closed · Opens ${time}`,
   },
@@ -97,7 +103,7 @@ export function orderingRestriction(
     case "SUSPENDED":
       return m.suspended;
     case "SCHEDULED_ONLY":
-      return m.scheduledOnly;
+      return w.scheduledOnly;
     case "PAUSED":
       return settings.pausedUntil
         ? w.resume(formatWeekdayClosingTime(settings.pausedUntil, language))
