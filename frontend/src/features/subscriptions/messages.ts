@@ -317,7 +317,10 @@ export const platformSubscriptionMessages: Record<Language, typeof platformZh> =
     amount: "Total amount for the period (EUR)",
     paidFull: "Full payment received for the period",
   },
+  ne: {} as typeof platformZh,
 };
+
+platformSubscriptionMessages.ne = platformSubscriptionMessages.en;
 
 export const noticeMessages = {
   zh: {
