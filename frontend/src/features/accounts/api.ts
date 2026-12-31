@@ -35,7 +35,7 @@ export async function login(email: string, password: string) {
   // Do not persist the Supabase token in browser storage. Exchange it for the HttpOnly
   // OORDERING cookie, then let the short-lived token fall out of memory.
   const response = await fetch(
-    \`${url.replace(/\/$/, "")}/auth/v1/token?grant_type=password\`,
+    url.replace(/\/$/, "") + "/auth/v1/token?grant_type=password",
     {
       method: "POST",
       credentials: "omit",
