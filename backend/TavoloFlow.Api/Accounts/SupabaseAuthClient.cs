@@ -165,7 +165,7 @@ public sealed class SupabaseAuthClient(HttpClient http, IOptions<SupabaseAuthOpt
         if (code == "22023")
             throw new ApiException(
                 StatusCodes.Status409Conflict,
-                "IDEMPOTENCY_KEY_REUSED",
+                "RESTAURANT_SETUP_CONFLICT",
                 "This setup request was already used with different restaurant details. Retry with the original details."
             );
         throw Unavailable();
