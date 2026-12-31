@@ -221,7 +221,7 @@ export const stripeMessages: Record<Language, typeof zh> = {
     paymentHint: (mode, prepay) =>
       `It becomes “${enPaymentValue(mode, prepay)}”. It applies only to orders placed afterwards; orders already placed don’t change.`,
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 stripeMessages.ne = stripeMessages.en;
