@@ -114,8 +114,6 @@ public sealed class AddNepalLocaleSupport : Migration
             table: "menu_items",
             sql: "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
 
-        migrationBuilder.DropColumn(name: "name_ne", table: "menu_categories");
-        migrationBuilder.DropColumn(name: "name_ne", table: "menu_items");
         migrationBuilder.DropCheckConstraint(
             name: "ck_option_group_has_name",
             table: "menu_option_groups");
