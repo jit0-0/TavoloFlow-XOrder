@@ -58,7 +58,7 @@ public static class MenuValidation
         if (value.SalePriceCents is { } sale && (sale < 1 || sale >= value.PriceCents))
             errors["salePriceCents"] =
             [
-                "The sale price must be positive whole euro cents below the price; send null for none.",
+                "The sale price must be positive minor currency units below the price; send null for none.",
             ];
         foreach (
             var (name, description, field) in new[]
@@ -137,7 +137,7 @@ public static class MenuValidation
                 if (option.PriceDeltaCents < 0 || option.PriceDeltaCents > MaxSafeCents)
                     errors[$"{field}.priceDeltaCents"] =
                     [
-                        "The extra price must be zero or positive whole euro cents within the safe integer range.",
+                        "The extra price must be zero or positive minor currency units within the safe integer range.",
                     ];
                 if (!ValidAllergens(option.AllergenCodes))
                     errors[$"{field}.allergenCodes"] =
