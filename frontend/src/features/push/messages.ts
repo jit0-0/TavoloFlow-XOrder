@@ -86,5 +86,3 @@ export const platformPwaMessages = {
     note: "Lock-screen notifications arrive while signed in. You can also see reminders in the admin area.",
   },
 };
-
-platformPwaMessages.ne = platformPwaMessages.en;
