@@ -122,7 +122,14 @@ public sealed class RestaurantProvisioningService(
             );
         if (existing is not null)
         {
-            if (existing.Role != RestaurantUserRole.Owner || !existing.IsActive)
+            if (
+                existing.Role != RestaurantUserRole.Owner
+                || !existing.IsActive
+                || existing.Restaurant.Name != name
+                || existing.Restaurant.Slug != slug
+                || existing.Restaurant.PublicPhone != phone
+                || existing.Restaurant.DefaultLanguage != language
+            )
                 throw ProvisioningConflict();
             await transaction.CommitAsync(cancellationToken);
             return new(existing, remote.SupabaseRestaurantId, true);
@@ -158,7 +165,7 @@ public sealed class RestaurantProvisioningService(
             PasswordHash = "",
             Role = RestaurantUserRole.Owner,
             IsActive = true,
-            MustChangePassword = true,
+            // Supabase has already verified the owner's password and email; no local password change is needed.\n            MustChangePassword = false,
             CredentialVersion = 1,
             Restaurant = restaurant,
         };
