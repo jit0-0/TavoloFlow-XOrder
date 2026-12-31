@@ -13,7 +13,12 @@ import { BrandMark } from "@/components/brand";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { AccountCard, AccountCardHeader } from "./AccountLayout";
 import { PasswordInput } from "./PasswordInput";
-import { createRestaurant, recoverRegistrationFromUrl, registerOwner } from "./api";
+import {
+  createRestaurant,
+  hasPendingRegistration,
+  recoverRegistrationFromUrl,
+  registerOwner,
+} from "./api";
 import { replaceAccount } from "./queries";
 
 type Stage = "signup" | "email" | "business";
@@ -99,7 +104,7 @@ export function RegisterPage() {
   const [urlError, setUrlError] = useState("");
 
   useEffect(() => {
-    if (recoverRegistrationFromUrl()) setStage("business");
+    if (recoverRegistrationFromUrl() || hasPendingRegistration()) setStage("business");
     const params = new URLSearchParams(window.location.search);
     if (params.get("error")) setUrlError("The email confirmation link is invalid or has expired. Request a new link or sign in.");
   }, []);
