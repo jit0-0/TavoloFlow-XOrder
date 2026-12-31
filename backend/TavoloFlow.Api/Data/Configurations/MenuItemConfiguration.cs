@@ -15,7 +15,7 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             {
                 table.HasCheckConstraint(
                     "ck_item_has_name",
-                    "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'"
+                    "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'"
                 );
                 table.HasCheckConstraint("ck_item_positive_price", "price_cents > 0");
                 table.HasCheckConstraint(
@@ -58,6 +58,11 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             .HasMaxLength(MenuValidation.MaxItemNameLength);
 
         builder
+            .Property(item => item.NameNe)
+            .HasColumnName("name_ne")
+            .HasMaxLength(MenuValidation.MaxItemNameLength);
+
+        builder
             .Property(item => item.DescriptionZh)
             .HasColumnName("description_zh")
             .HasColumnType("text");
@@ -68,6 +73,11 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder
             .Property(item => item.DescriptionEn)
             .HasColumnName("description_en")
+            .HasColumnType("text");
+
+        builder
+            .Property(item => item.DescriptionNe)
+            .HasColumnName("description_ne")
             .HasColumnType("text");
 
         builder.Property(item => item.PriceCents).HasColumnName("price_cents");
