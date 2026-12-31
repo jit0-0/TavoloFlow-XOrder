@@ -701,7 +701,7 @@ export const billingMessages: Record<Language, typeof zh> = {
     closedAt: (time) => `Closed: ${time}`,
     loadMoreHistory: "Load more bills",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 billingMessages.ne = billingMessages.en;
