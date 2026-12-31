@@ -121,10 +121,7 @@ const zhErrors = {
   VALIDATION_FAILED: "请检查输入内容。",
 };
 
-export const errorTranslations: Record<
-  Language,
-  Partial<Record<keyof typeof zhErrors, string>>
-> = {
+export const errorTranslations: Record<Language, Partial<Record<string, string>>> = {
   zh: zhErrors,
   it: {
     ACCOUNT_CHANGED: "L’account è cambiato. Ricarica e verifica di nuovo.",
