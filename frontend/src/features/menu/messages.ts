@@ -6,10 +6,11 @@ export const languages = [
   { code: "zh", suffix: "Zh" },
   { code: "it", suffix: "It" },
   { code: "en", suffix: "En" },
+  { code: "ne", suffix: "Ne" },
 ] as const;
 
 const zh = {
-  languageNames: { zh: "中文", it: "意大利语", en: "英语" } as Record<Language, string>,
+  languageNames: { zh: "中文", it: "意大利语", en: "英语", ne: "नेपाली" } as Record<Language, string>,
   nameIn: (language: string) => `${language}名称`,
   descriptionIn: (language: string) => `${language}描述（可选）`,
   otherLanguages: "其他语言",
