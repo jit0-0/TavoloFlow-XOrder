@@ -33,7 +33,8 @@ export type SupabaseRestaurantOption = {
 
 export type LoginResult =
   | { kind: "account"; account: CurrentAccount }
-  | { kind: "select-restaurant"; restaurants: SupabaseRestaurantOption[] };
+  | { kind: "select-restaurant"; restaurants: SupabaseRestaurantOption[] }
+  | { kind: "onboarding" };
 
 // Kept only in this page's JS memory while the user chooses a workspace. Never persisted.
 let pendingSupabaseAccessToken: string | null = null;
@@ -102,6 +103,16 @@ export async function login(email: string, password: string): Promise<LoginResul
   } catch (error) {
     if (
       error instanceof ApiError &&
+      error.status === 403 &&
+      error.code === "NO_ACTIVE_RESTAURANT_MEMBERSHIP"
+    ) {
+      pendingRegistrationAccessToken = result.access_token;
+      getProvisioningKey();
+      pendingSupabaseAccessToken = null;
+      return { kind: "onboarding" };
+    }
+    if (
+      error instanceof ApiError &&
       error.status === 409 &&
       error.code === "RESTAURANT_SELECTION_REQUIRED" &&
       Array.isArray(error.body.restaurants)
@@ -136,6 +147,10 @@ function clearPendingRegistration() {
   pendingRegistrationAccessToken = null;
   window.sessionStorage.removeItem(provisioningKeyStorage);
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+export function hasPendingRegistration(): boolean {
+  return pendingRegistrationAccessToken !== null;
 }
 
 export function recoverRegistrationFromUrl(): boolean {
