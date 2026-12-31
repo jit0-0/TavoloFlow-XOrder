@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -140,6 +141,11 @@ function LoginForm() {
           </Button>
         </section>
       )}
+      <p className="text-center text-sm">
+        <Link to="/register" className="font-medium underline underline-offset-4">
+          {language === "ne" ? "नयाँ रेस्टुरेन्ट दर्ता गर्नुहोस्" : "Create a restaurant account"}
+        </Link>
+      </p>
       <p className="text-center text-xs leading-6 text-muted-foreground">{m.sessionNote}</p>
     </>
   );
