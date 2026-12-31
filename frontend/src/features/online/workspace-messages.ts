@@ -61,7 +61,7 @@ export const workspaceMessages: Record<Language, typeof zh> = {
     resume: (time) => `Paused · Resumes ${time}`,
     opens: (time) => `Closed · Opens ${time}`,
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 workspaceMessages.ne = workspaceMessages.en;
