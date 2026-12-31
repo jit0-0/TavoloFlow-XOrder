@@ -35,7 +35,7 @@ export function formatKm(meters: number, language: Language = "zh"): string {
 }
 
 // Locales for dates and times. English uses the British day/month order of the restaurant's region.
-const locales: Record<Language, string> = { zh: "zh-CN", it: "it-IT", en: "en-GB" };
+const locales: Record<Language, string> = { zh: "zh-CN", it: "it-IT", en: "en-GB", ne: "ne-NP" };
 
 // Live lists redraw on each clock tick. Reuse the formatters across rows and ticks.
 function dateFormatter(options: Intl.DateTimeFormatOptions) {
