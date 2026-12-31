@@ -1498,9 +1498,9 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("restaurants", null, t =>
                         {
-                            t.HasCheckConstraint("ck_restaurant_currency", "currency_code = 'EUR'");
+                            t.HasCheckConstraint("ck_restaurant_currency", "currency_code IN ('EUR', 'NPR')");
 
-                            t.HasCheckConstraint("ck_restaurant_default_language", "default_language IN ('zh', 'it', 'en')");
+                            t.HasCheckConstraint("ck_restaurant_default_language", "default_language IN ('zh', 'it', 'en', 'ne')");
 
                             t.HasCheckConstraint("ck_restaurant_delivery_origin", "(delivery_origin_lat IS NULL AND delivery_origin_lng IS NULL) OR (delivery_origin_lat IS NOT NULL AND delivery_origin_lng IS NOT NULL AND delivery_origin_lat BETWEEN -90 AND 90 AND delivery_origin_lng BETWEEN -180 AND 180)");
 
