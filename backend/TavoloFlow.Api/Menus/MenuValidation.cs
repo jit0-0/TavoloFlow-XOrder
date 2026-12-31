@@ -191,6 +191,14 @@ public static class MenuValidation
         string? zh,
         string? it,
         string? en,
+        int max,
+        Dictionary<string, string[]> errors
+    ) => Names(zh, it, en, null, max, errors);
+
+    private static void Names(
+        string? zh,
+        string? it,
+        string? en,
         string? ne,
         int max,
         Dictionary<string, string[]> errors
