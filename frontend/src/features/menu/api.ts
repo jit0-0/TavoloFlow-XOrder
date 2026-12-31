@@ -11,6 +11,7 @@ export type MenuItem = Names & {
   descriptionZh: string | null;
   descriptionIt: string | null;
   descriptionEn: string | null;
+  descriptionNe: string | null;
   priceCents: number;
   // Charged instead of priceCents while the dish is on sale; always below it.
   salePriceCents: number | null;
