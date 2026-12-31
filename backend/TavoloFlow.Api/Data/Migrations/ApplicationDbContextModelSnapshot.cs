@@ -436,6 +436,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
 
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
+
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -491,6 +496,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
+
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
 
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
