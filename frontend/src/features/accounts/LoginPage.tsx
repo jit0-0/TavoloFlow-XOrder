@@ -19,10 +19,10 @@ import { PasswordInput } from "./PasswordInput";
 function LoginForm() {
   const language = useStaffLanguage();
   const m = accountMessages[language];
-  const usernameId = useId();
+  const emailId = useId();
   const mutation = useMutation({
-    mutationFn: async ({ username, password }: { username: string; password: string }) => {
-      const account = await login(username, password);
+    mutationFn: async ({ email, password }: { email: string; password: string }) => {
+      const account = await login(email, password);
       await replaceAccount(account);
     },
   });
@@ -32,7 +32,7 @@ function LoginForm() {
     const form = event.currentTarget;
     const data = new FormData(form);
     mutation.mutate(
-      { username: String(data.get("username")), password: String(data.get("password")) },
+      { email: String(data.get("email")), password: String(data.get("password")) },
       { onSuccess: () => form.reset() },
     );
   }
@@ -42,15 +42,16 @@ function LoginForm() {
       <form onSubmit={submit} className="space-y-4" aria-busy={mutation.isPending}>
         <FieldSet disabled={mutation.isPending} className="gap-5">
           <Field data-disabled={mutation.isPending}>
-            <FieldLabel htmlFor={usernameId}>{m.username}</FieldLabel>
+            <FieldLabel htmlFor={emailId}>{m.email}</FieldLabel>
             <Input
-              id={usernameId}
-              name="username"
-              autoComplete="username"
+              id={emailId}
+              name="email"
+              type="email"
+              autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
               required
-              maxLength={50}
+              maxLength={254}
               disabled={mutation.isPending}
             />
           </Field>
