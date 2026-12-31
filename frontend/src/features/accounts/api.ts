@@ -174,9 +174,10 @@ export async function registerOwner(
     throw new Error("Restaurant registration is not configured on this frontend.");
   }
 
+  const baseUrl = url.replace(/\/$/, "");
   const redirectTo = window.location.origin + "/register";
   const response = await fetch(
-    url.replace(/\/$/, "") + "/auth/v1/signup?redirect_to=" + encodeURIComponent(redirectTo),
+    baseUrl + "/auth/v1/signup?redirect_to=" + encodeURIComponent(redirectTo),
     {
       method: "POST",
       credentials: "omit",
@@ -194,12 +195,16 @@ export async function registerOwner(
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      { code: "REGISTRATION_FAILED", message: "Unable to create the account. Check your details and try again." },
+      {
+        code: "REGISTRATION_FAILED",
+        message: "Unable to create the account. Check your details and try again.",
+      },
       response.headers.get("Retry-After"),
     );
   }
+
   if (result.access_token) {
-    const userResponse = await fetch(url.replace(/\/$/, "") + "/auth/v1/user", {
+    const userResponse = await fetch(baseUrl + "/auth/v1/user", {
       method: "GET",
       credentials: "omit",
       cache: "no-store",
@@ -212,12 +217,20 @@ export async function registerOwner(
     const user = (await userResponse.json().catch(() => ({}))) as {
       email_confirmed_at?: string | null;
     };
-    if (userResponse.ok && user.email_confirmed_at) {
+    if (!userResponse.ok) {
+      throw new ApiError(
+        userResponse.status,
+        { code: "REGISTRATION_VERIFY_FAILED", message: "Unable to verify the new account yet." },
+        userResponse.headers.get("Retry-After"),
+      );
+    }
+    if (user.email_confirmed_at) {
       pendingRegistrationAccessToken = result.access_token;
       getProvisioningKey();
       return "business-setup";
     }
   }
+
   return "email-confirmation";
 }
 
@@ -231,8 +244,11 @@ export type RestaurantOnboardingInput = {
 
 export async function createRestaurant(input: RestaurantOnboardingInput): Promise<CurrentAccount> {
   if (!pendingRegistrationAccessToken) {
-    throw new Error("Your verified sign-up session is missing. Open the confirmation link again or sign in.");
+    throw new Error(
+      "Your verified sign-up session is missing. Open the confirmation link again or sign in.",
+    );
   }
+
   const result = await write<{ account: CurrentAccount }>(
     "/api/onboarding/restaurant",
     "POST",
