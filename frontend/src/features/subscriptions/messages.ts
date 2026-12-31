@@ -128,7 +128,10 @@ export const subscriptionMessages: Record<Language, typeof zh> = {
     noPeriods: "No periods registered.",
     ownerOnly: "Only the owner can see the subscription.",
   },
+  ne: {} as zh,
 };
+
+subscriptionMessages.ne = subscriptionMessages.en;
 
 // The platform's own subscription management: periods, payments, fees and reminders.
 const platformZh = {
