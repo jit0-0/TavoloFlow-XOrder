@@ -11,6 +11,14 @@ public sealed record LogoutRequest(
     [MaxLength(PushEndpoints.MaxLength)] string? PushEndpoint = null
 );
 
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record SupabaseLoginRequest(
+    [Required, StringLength(8192)] string AccessToken,
+    Guid? RestaurantId = null
+);
+
+public sealed record SupabaseRestaurantOption(Guid RestaurantId, string Name, string Role);
+
 public sealed record LoginRequest(
     [Required, StringLength(AccountInput.MaxUsernameLength)] string Username,
     [Required, StringLength(AccountInput.MaxPasswordLength)] string Password
