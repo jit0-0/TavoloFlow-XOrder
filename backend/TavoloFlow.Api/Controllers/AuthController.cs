@@ -22,7 +22,8 @@ public sealed class AuthController(
     TimeProvider timeProvider,
     PushSubscriptionService push,
     SupabaseAuthClient supabase,
-    ApplicationDbContext database
+    ApplicationDbContext database,
+    IHostEnvironment environment
 ) : ControllerBase
 {
     [AllowAnonymous]
@@ -37,6 +38,15 @@ public sealed class AuthController(
         CancellationToken cancellationToken
     )
     {
+        // Username/password authentication is retained only for local development and tests.
+        // Production restaurant sign-in must pass through Supabase Auth.
+        if (!environment.IsDevelopment())
+            throw new ApiException(
+                StatusCodes.Status410Gone,
+                "LEGACY_LOGIN_DISABLED",
+                "Use your restaurant email and password to sign in."
+            );
+
         rateLimiter.EnsureLoginAllowed(
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             AccountInput.NormalizeUsername(request.Username)
