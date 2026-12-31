@@ -8,6 +8,7 @@ public sealed class MenuOption
     public string? NameZh { get; set; }
     public string? NameIt { get; set; }
     public string? NameEn { get; set; }
+    public string? NameNe { get; set; }
 
     // Added to the dish price for each portion; never negative.
     public long PriceDeltaCents { get; set; }
