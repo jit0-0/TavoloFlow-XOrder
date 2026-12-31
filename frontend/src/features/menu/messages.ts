@@ -165,7 +165,7 @@ const zh = {
 export const menuMessages: Record<Language, typeof zh> = {
   zh,
   it: {
-    languageNames: { zh: "Cinese", it: "Italiano", en: "Inglese" },
+    languageNames: { zh: "Cinese", it: "Italiano", en: "Inglese", ne: "Nepalese" },
     nameIn: (language) => `Nome in ${language.toLowerCase()}`,
     descriptionIn: (language) => `Descrizione in ${language.toLowerCase()} (facoltativa)`,
     otherLanguages: "Altre lingue",
@@ -332,7 +332,7 @@ export const menuMessages: Record<Language, typeof zh> = {
     },
   },
   en: {
-    languageNames: { zh: "Chinese", it: "Italian", en: "English" },
+    languageNames: { zh: "Chinese", it: "Italian", en: "English", ne: "Nepali" },
     nameIn: (language) => `Name in ${language}`,
     descriptionIn: (language) => `Description in ${language} (optional)`,
     otherLanguages: "Other languages",
