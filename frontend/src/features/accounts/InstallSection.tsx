@@ -35,7 +35,7 @@ export function InstallSection({
         <CardContent className="space-y-4">
           <p className="text-sm leading-6">
             {scope === "/platform"
-              ? platformPwaMessages[language].installDescription
+              ? (platformPwaMessages[language] ?? platformPwaMessages.en).installDescription
               : m.installDescription}
           </p>
           {installed ? (
