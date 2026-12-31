@@ -10,9 +10,11 @@ public sealed class MenuItem
     public string? NameZh { get; set; }
     public string? NameIt { get; set; }
     public string? NameEn { get; set; }
+    public string? NameNe { get; set; }
     public string? DescriptionZh { get; set; }
     public string? DescriptionIt { get; set; }
     public string? DescriptionEn { get; set; }
+    public string? DescriptionNe { get; set; }
     public long PriceCents { get; set; }
 
     // The reduced price while the dish is on sale, always below PriceCents; null charges PriceCents.
