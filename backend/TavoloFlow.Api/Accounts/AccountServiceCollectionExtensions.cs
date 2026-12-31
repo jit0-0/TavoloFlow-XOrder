@@ -20,6 +20,20 @@ public static class AccountServiceCollectionExtensions
         // Unknown usernames still run a hash check, so response time does not reveal which accounts exist.
         services.AddSingleton<UnknownAccountPassword>();
 
+        services.Configure<SupabaseAuthOptions>(options =>
+        {
+            options.Url = configuration["Supabase:Url"] ?? configuration["SUPABASE_URL"] ?? "";
+            options.SecretKey =
+                configuration["Supabase:SecretKey"] ?? configuration["SUPABASE_SECRET_KEY"] ?? "";
+        });
+        services
+            .AddHttpClient<SupabaseAuthClient>(client => client.Timeout = TimeSpan.FromSeconds(8))
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+            });
+
         services.AddScoped<AccountService>();
         services.AddScoped<DevelopmentAccountSeeder>();
         services.AddScoped<CurrentAccount>();
