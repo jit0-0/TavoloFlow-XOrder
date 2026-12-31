@@ -181,9 +181,12 @@ export function RegisterPage() {
             <Mail aria-hidden="true" />
           </div>
           <AccountCardHeader title={t.checkEmail} description={t.checkEmailDescription} />
-          <Button asChild variant="outline" className="w-full">
-            <Link to="/staff/login">{t.backToLogin}</Link>
-          </Button>
+          <Link
+            to="/staff/login"
+            className="inline-flex h-10 w-full items-center justify-center rounded-md border border-input text-sm font-medium hover:bg-muted"
+          >
+            {t.backToLogin}
+          </Link>
         </div>
       )}
 
