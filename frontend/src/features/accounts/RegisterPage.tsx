@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { ApiError, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
+import { BrandMark } from "@/components/brand";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { AccountCard, AccountCardHeader } from "./AccountLayout";
 import { PasswordInput } from "./PasswordInput";
 import { createRestaurant, recoverRegistrationFromUrl, registerOwner } from "./api";
@@ -139,7 +141,12 @@ export function RegisterPage() {
   }
 
   return (
-    <AccountCard>
+    <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center gap-5 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-10">
+      <header className="flex flex-col items-center gap-3">
+        <BrandMark caption="Restaurant workspace" />
+        <LanguageSwitch />
+      </header>
+      <AccountCard>
       {stage === "signup" && (
         <>
           <AccountCardHeader title={t.register} description={t.registerDescription} />
@@ -261,6 +268,7 @@ export function RegisterPage() {
           {t.backToLogin}
         </Link>
       </p>
-    </AccountCard>
+      </AccountCard>
+    </main>
   );
 }
