@@ -351,7 +351,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_item_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_item_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_item_position", "position >= 0");
 
@@ -466,7 +466,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_options", null, t =>
                         {
-                            t.HasCheckConstraint("ck_option_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_option_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_option_price_delta", "price_delta_cents >= 0");
                         });
@@ -519,7 +519,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_option_groups", null, t =>
                         {
-                            t.HasCheckConstraint("ck_option_group_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_option_group_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_option_group_selection", "min_select >= 0 AND max_select >= 1 AND min_select <= max_select");
                         });
