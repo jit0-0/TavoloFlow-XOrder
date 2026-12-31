@@ -307,7 +307,7 @@ export function DeliverySettingsCard({
               }}
             />
           ))}
-          {LANGUAGES.map((language) => (
+          {(["zh", "it", "en"] as const).map((language) => (
             <div key={language} className="space-y-2">
               <Label htmlFor={`delivery-note-${language}`}>
                 {m.deliveryNote(m.noteLanguages[language])}
