@@ -667,7 +667,7 @@ export const onlineMessages: Record<Language, typeof zh> = {
       "Customers can no longer use it. Orders and bills that already used it keep their discount.",
     deleteCouponConfirm: "Delete",
   },
-  ne: {} as zh,
+  ne: {} as typeof zh,
 };
 
 onlineMessages.ne = onlineMessages.en;
