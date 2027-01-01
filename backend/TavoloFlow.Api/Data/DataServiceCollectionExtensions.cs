@@ -18,7 +18,15 @@ public static class DataServiceCollectionExtensions
             );
         }
 
-        services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<ApplicationDbContext>(options =>
+            options.UseNpgsql(
+                connectionString,
+                npgsql => npgsql.MigrationsHistoryTable(
+                    "__EFMigrationsHistory",
+                    "oordering_app"
+                )
+            )
+        );
         services.AddScoped<CatalogDeletionService>();
         return services;
     }
