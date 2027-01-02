@@ -24,9 +24,10 @@ public static class MenuValidation
             NameZh = TrimText(input.NameZh, "nameZh"),
             NameIt = TrimText(input.NameIt, "nameIt"),
             NameEn = TrimText(input.NameEn, "nameEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxCategoryNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxCategoryNameLength, errors);
         Reject(errors);
         return value;
     }
@@ -42,20 +43,22 @@ public static class MenuValidation
             DescriptionZh = TrimText(input.DescriptionZh, "descriptionZh"),
             DescriptionIt = TrimText(input.DescriptionIt, "descriptionIt"),
             DescriptionEn = TrimText(input.DescriptionEn, "descriptionEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
+            DescriptionNe = TrimText(input.DescriptionNe, "descriptionNe"),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxItemNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxItemNameLength, errors);
         if (value.ItemCode?.Length > MaxItemCodeLength)
             errors["itemCode"] = [$"The item code can be at most {MaxItemCodeLength} characters."];
         if (value.PriceCents < 1 || value.PriceCents > MaxSafeCents)
             errors["priceCents"] =
             [
-                "The price must be positive whole euro cents within the safe integer range.",
+                "The price must be positive minor currency units within the safe integer range.",
             ];
         if (value.SalePriceCents is { } sale && (sale < 1 || sale >= value.PriceCents))
             errors["salePriceCents"] =
             [
-                "The sale price must be positive whole euro cents below the price; send null for none.",
+                "The sale price must be positive minor currency units below the price; send null for none.",
             ];
         foreach (
             var (name, description, field) in new[]
@@ -63,6 +66,7 @@ public static class MenuValidation
                 (value.NameZh, value.DescriptionZh, "descriptionZh"),
                 (value.NameIt, value.DescriptionIt, "descriptionIt"),
                 (value.NameEn, value.DescriptionEn, "descriptionEn"),
+                (value.NameNe, value.DescriptionNe, "descriptionNe"),
             }
         )
             if (description is not null && name is null)
@@ -99,6 +103,7 @@ public static class MenuValidation
             NameZh = TrimText(input.NameZh, "nameZh"),
             NameIt = TrimText(input.NameIt, "nameIt"),
             NameEn = TrimText(input.NameEn, "nameEn"),
+            NameNe = TrimText(input.NameNe, "nameNe"),
             Options = options
                 .Select(
                     (option, index) =>
@@ -109,12 +114,13 @@ public static class MenuValidation
                                 NameZh = TrimText(option.NameZh, $"options[{index}].nameZh"),
                                 NameIt = TrimText(option.NameIt, $"options[{index}].nameIt"),
                                 NameEn = TrimText(option.NameEn, $"options[{index}].nameEn"),
+                                NameNe = TrimText(option.NameNe, $"options[{index}].nameNe"),
                             }
                 )
                 .ToArray(),
         };
         var errors = new Dictionary<string, string[]>();
-        Names(value.NameZh, value.NameIt, value.NameEn, MaxOptionNameLength, errors);
+        Names(value.NameZh, value.NameIt, value.NameEn, value.NameNe, MaxOptionNameLength, errors);
         if (options.Length is < 1 or > MaxOptionsPerGroup || options.Any(x => x is null))
             errors["options"] = [$"A group needs 1–{MaxOptionsPerGroup} options."];
         else
@@ -123,7 +129,7 @@ public static class MenuValidation
             {
                 var field = $"options[{index}]";
                 var names = new Dictionary<string, string[]>();
-                Names(option.NameZh, option.NameIt, option.NameEn, MaxOptionNameLength, names);
+                Names(option.NameZh, option.NameIt, option.NameEn, option.NameNe, MaxOptionNameLength, names);
                 foreach (var (key, messages) in names)
                     errors[key == "names" ? $"{field}.names" : $"{field}.{key}"] = messages;
                 if (option.Id == Guid.Empty)
@@ -131,7 +137,7 @@ public static class MenuValidation
                 if (option.PriceDeltaCents < 0 || option.PriceDeltaCents > MaxSafeCents)
                     errors[$"{field}.priceDeltaCents"] =
                     [
-                        "The extra price must be zero or positive whole euro cents within the safe integer range.",
+                        "The extra price must be zero or positive minor currency units within the safe integer range.",
                     ];
                 if (!ValidAllergens(option.AllergenCodes))
                     errors[$"{field}.allergenCodes"] =
@@ -189,11 +195,20 @@ public static class MenuValidation
         string? en,
         int max,
         Dictionary<string, string[]> errors
+    ) => Names(zh, it, en, null, max, errors);
+
+    private static void Names(
+        string? zh,
+        string? it,
+        string? en,
+        string? ne,
+        int max,
+        Dictionary<string, string[]> errors
     )
     {
-        if (zh is null && it is null && en is null)
+        if (zh is null && it is null && en is null && ne is null)
             errors["names"] = ["Enter a name in at least one language."];
-        foreach (var (name, field) in new[] { (zh, "nameZh"), (it, "nameIt"), (en, "nameEn") })
+        foreach (var (name, field) in new[] { (zh, "nameZh"), (it, "nameIt"), (en, "nameEn"), (ne, "nameNe") })
             if (name?.Length > max)
                 errors[field] = [$"The name can be at most {max} characters."];
     }

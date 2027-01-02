@@ -175,7 +175,10 @@ export const staffMessages: Record<Language, typeof zh> = {
     serviceNotOfferedHint:
       "The platform turns this service on per restaurant. To use it, contact the platform administrator.",
   },
+  ne: {} as typeof zh,
 };
+
+staffMessages.ne = staffMessages.en;
 
 export function formatQueueWait(minutes: number, language: Language) {
   const m = staffMessages[language];

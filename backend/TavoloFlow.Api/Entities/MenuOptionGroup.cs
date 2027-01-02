@@ -9,6 +9,7 @@ public sealed class MenuOptionGroup
     public string? NameZh { get; set; }
     public string? NameIt { get; set; }
     public string? NameEn { get; set; }
+    public string? NameNe { get; set; }
     public int MinSelect { get; set; }
     public int MaxSelect { get; set; }
 

@@ -23,9 +23,9 @@ internal sealed class RestaurantConfiguration : IEntityTypeConfiguration<Restaur
                 );
                 table.HasCheckConstraint(
                     "ck_restaurant_default_language",
-                    "default_language IN ('zh', 'it', 'en')"
+                    "default_language IN ('zh', 'it', 'en', 'ne')"
                 );
-                table.HasCheckConstraint("ck_restaurant_currency", "currency_code = 'EUR'");
+                table.HasCheckConstraint("ck_restaurant_currency", "currency_code IN ('EUR', 'NPR')");
                 table.HasCheckConstraint(
                     "ck_restaurant_service_status",
                     "service_status IN ('ACTIVE', 'SUSPENDED')"

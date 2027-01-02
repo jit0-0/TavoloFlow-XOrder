@@ -48,3 +48,12 @@ test("the Chinese staff interface explicitly overrides the default, then follows
   assert.equal(displayName({ ...names, nameZh: null }, "en", "zh").text, "Rice");
   assert.equal(displayName({ ...names, nameZh: null, nameEn: null }, "en", "zh").text, "Riso");
 });
+
+test("Nepali menu names resolve for Nepali visitors and as a final fallback", () => {
+  const nepali = { ...names, nameNe: "भात" };
+  assert.deepEqual(displayName(nepali, "ne"), { language: "ne", text: "भात" });
+  assert.deepEqual(displayName({ nameZh: null, nameIt: null, nameEn: null, nameNe: "भात" }, "en"), {
+    language: "ne",
+    text: "भात",
+  });
+});

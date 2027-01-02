@@ -6,7 +6,7 @@ using TavoloFlow.Api.Entities;
 namespace TavoloFlow.Api.Menus;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CategoryInput(string? NameZh, string? NameIt, string? NameEn);
+public sealed record CategoryInput(string? NameZh, string? NameIt, string? NameEn, string? NameNe = null);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CategoryOrderInput(Guid[]? CategoryIds);
@@ -31,7 +31,9 @@ public sealed record MenuItemInput(
     string[]? AllergenCodes,
     bool AllergenReviewed,
     // Replaces the dish's option groups; an empty array means none.
-    Guid[]? OptionGroupIds
+    Guid[]? OptionGroupIds,
+    string? NameNe = null,
+    string? DescriptionNe = null
 );
 
 // Replaces the whole group: options with an id are edited in place (keeping their availability), options
@@ -45,7 +47,8 @@ public sealed record OptionGroupInput(
     int MaxSelect,
     OptionInput?[]? Options,
     Guid[]? MenuItemIds,
-    bool AllergenReviewed
+    bool AllergenReviewed,
+    string? NameNe = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -55,7 +58,8 @@ public sealed record OptionInput(
     string? NameIt,
     string? NameEn,
     [property: JsonRequired] long PriceDeltaCents,
-    string[]? AllergenCodes
+    string[]? AllergenCodes,
+    string? NameNe = null
 );
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -64,10 +68,10 @@ public sealed record OptionGroupOrderInput(Guid[]? GroupIds);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AvailabilityInput([Required] bool? IsAvailable);
 
-public sealed record CategoryResponse(Guid Id, string? NameZh, string? NameIt, string? NameEn)
+public sealed record CategoryResponse(Guid Id, string? NameZh, string? NameIt, string? NameEn, string? NameNe)
 {
     public static CategoryResponse From(MenuCategory category) =>
-        new(category.Id, category.NameZh, category.NameIt, category.NameEn);
+        new(category.Id, category.NameZh, category.NameIt, category.NameEn, category.NameNe);
 }
 
 public sealed record MenuItemResponse(
@@ -88,7 +92,9 @@ public sealed record MenuItemResponse(
     bool IsAvailable,
     Guid? ImageId,
     // In the restaurant-wide group order.
-    Guid[] OptionGroupIds
+    Guid[] OptionGroupIds,
+    string? NameNe,
+    string? DescriptionNe
 )
 {
     public static MenuItemResponse From(MenuItem item, Guid[] optionGroupIds) =>
@@ -108,7 +114,9 @@ public sealed record MenuItemResponse(
             item.AllergenReviewed,
             item.IsAvailable,
             item.ImageId,
-            optionGroupIds
+            optionGroupIds,
+            item.NameNe,
+            item.DescriptionNe
         );
 }
 
@@ -120,7 +128,8 @@ public sealed record OptionResponse(
     string? NameEn,
     long PriceDeltaCents,
     string[] AllergenCodes,
-    bool IsAvailable
+    bool IsAvailable,
+    string? NameNe
 )
 {
     public static OptionResponse From(MenuOption option) =>
@@ -132,7 +141,8 @@ public sealed record OptionResponse(
             option.NameEn,
             option.PriceDeltaCents,
             option.AllergenCodes,
-            option.IsAvailable
+            option.IsAvailable,
+            option.NameNe
         );
 }
 
@@ -144,7 +154,8 @@ public sealed record OptionGroupResponse(
     string? NameEn,
     int MinSelect,
     int MaxSelect,
-    OptionResponse[] Options
+    OptionResponse[] Options,
+    string? NameNe
 )
 {
     public static OptionGroupResponse From(
@@ -158,7 +169,8 @@ public sealed record OptionGroupResponse(
             group.NameEn,
             group.MinSelect,
             group.MaxSelect,
-            options.OrderBy(x => x.Position).ThenBy(x => x.Id).Select(OptionResponse.From).ToArray()
+            options.OrderBy(x => x.Position).ThenBy(x => x.Id).Select(OptionResponse.From).ToArray(),
+            group.NameNe
         );
 }
 

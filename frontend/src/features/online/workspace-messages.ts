@@ -61,7 +61,10 @@ export const workspaceMessages: Record<Language, typeof zh> = {
     resume: (time) => `Paused · Resumes ${time}`,
     opens: (time) => `Closed · Opens ${time}`,
   },
+  ne: {} as typeof zh,
 };
+
+workspaceMessages.ne = workspaceMessages.en;
 
 // Keep the list and the pinned title in agreement, even when the amount charged
 // differs from the bill after a cancellation.

@@ -1,15 +1,16 @@
 import { allergenNames } from "@/features/public-menu/messages";
 import type { Language } from "@/lib/language";
 
-// Menu content is written in all three guest languages, whatever the staff page's own language.
+// Menu content can be written in each supported guest language, whatever the staff page's own language.
 export const languages = [
   { code: "zh", suffix: "Zh" },
   { code: "it", suffix: "It" },
   { code: "en", suffix: "En" },
+  { code: "ne", suffix: "Ne" },
 ] as const;
 
 const zh = {
-  languageNames: { zh: "中文", it: "意大利语", en: "英语" } as Record<Language, string>,
+  languageNames: { zh: "中文", it: "意大利语", en: "英语", ne: "नेपाली" } as Record<Language, string>,
   nameIn: (language: string) => `${language}名称`,
   descriptionIn: (language: string) => `${language}描述（可选）`,
   otherLanguages: "其他语言",
@@ -55,7 +56,7 @@ const zh = {
   staffEmpty: "暂无菜品，请联系老板维护菜单。",
   category: "所属分类",
   itemCode: "菜品编号（可选）",
-  price: "价格（欧元）",
+  price: "价格",
   priceHint: "例如 12.50；最多两位小数，也可使用逗号作为小数点。",
   priceInvalid: "请输入大于零、最多两位小数且在安全范围内的价格。",
   salePrice: "折后价（可选）",
@@ -164,7 +165,7 @@ const zh = {
 export const menuMessages: Record<Language, typeof zh> = {
   zh,
   it: {
-    languageNames: { zh: "Cinese", it: "Italiano", en: "Inglese" },
+    languageNames: { zh: "Cinese", it: "Italiano", en: "Inglese", ne: "Nepalese" },
     nameIn: (language) => `Nome in ${language.toLowerCase()}`,
     descriptionIn: (language) => `Descrizione in ${language.toLowerCase()} (facoltativa)`,
     otherLanguages: "Altre lingue",
@@ -331,7 +332,7 @@ export const menuMessages: Record<Language, typeof zh> = {
     },
   },
   en: {
-    languageNames: { zh: "Chinese", it: "Italian", en: "English" },
+    languageNames: { zh: "Chinese", it: "Italian", en: "English", ne: "Nepali" },
     nameIn: (language) => `Name in ${language}`,
     descriptionIn: (language) => `Description in ${language} (optional)`,
     otherLanguages: "Other languages",
@@ -496,7 +497,10 @@ export const menuMessages: Record<Language, typeof zh> = {
       MOLLUSCS: "For example mussels, oysters, squid, snails and products thereof",
     },
   },
+  ne: {} as typeof zh,
 };
+
+menuMessages.ne = menuMessages.en;
 
 // Store pages reuse the guest menu's allergen names; the server's English label is only a fallback.
 export function allergenLabel(option: { code: string; label: string }, language: Language) {

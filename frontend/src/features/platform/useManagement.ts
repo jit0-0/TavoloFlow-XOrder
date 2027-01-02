@@ -205,7 +205,7 @@ export function useManagement(scope: "platform" | "store", userId: string, resta
       }
       setMessage(
         definitive && error.code === "STRIPE_UNAVAILABLE"
-          ? errorTranslations[language].STRIPE_UNAVAILABLE
+          ? (errorTranslations[language].STRIPE_UNAVAILABLE ?? m.writeUnknown)
           : errorMessage(error, m.writeUnknown, language),
       );
       return false;

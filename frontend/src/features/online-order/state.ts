@@ -444,10 +444,11 @@ export function deliveryNote(
   >,
   language: Language,
 ): { text: string; language: Language } | null {
-  const notes = {
+  const notes: Record<Language, string | null> = {
     zh: restaurant.deliveryNoteZh,
     it: restaurant.deliveryNoteIt,
     en: restaurant.deliveryNoteEn,
+    ne: null,
   };
   const order = new Set<Language>([language, restaurant.defaultLanguage, "it", "zh", "en"]);
   for (const key of order) {

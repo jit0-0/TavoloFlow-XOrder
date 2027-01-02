@@ -56,6 +56,7 @@ public sealed class MenuService(ApplicationDbContext context, CatalogDeletionSer
                 category.NameZh = value.NameZh;
                 category.NameIt = value.NameIt;
                 category.NameEn = value.NameEn;
+                category.NameNe = value.NameNe;
                 if (id is null)
                     context.MenuCategories.Add(category);
                 await context.SaveChangesAsync(ct);
@@ -162,9 +163,11 @@ public sealed class MenuService(ApplicationDbContext context, CatalogDeletionSer
                 item.NameZh = value.NameZh;
                 item.NameIt = value.NameIt;
                 item.NameEn = value.NameEn;
+                item.NameNe = value.NameNe;
                 item.DescriptionZh = value.DescriptionZh;
                 item.DescriptionIt = value.DescriptionIt;
                 item.DescriptionEn = value.DescriptionEn;
+                item.DescriptionNe = value.DescriptionNe;
                 item.PriceCents = value.PriceCents;
                 item.SalePriceCents = value.SalePriceCents;
                 item.AllergenCodes = value.AllergenCodes!;

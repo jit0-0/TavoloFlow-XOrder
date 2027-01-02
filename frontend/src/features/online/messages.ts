@@ -667,7 +667,10 @@ export const onlineMessages: Record<Language, typeof zh> = {
       "Customers can no longer use it. Orders and bills that already used it keep their discount.",
     deleteCouponConfirm: "Delete",
   },
+  ne: {} as typeof zh,
 };
+
+onlineMessages.ne = onlineMessages.en;
 
 // The online orders page and the pending banner on every staff page.
 const ordersZh = {
@@ -953,4 +956,7 @@ export const onlineOrdersMessages: Record<Language, typeof ordersZh> = {
     tapForSound: "Tap the page to turn on the ringing",
     soundUnsupported: "This browser can’t play the ringing",
   },
+  ne: {} as typeof ordersZh,
 };
+
+onlineOrdersMessages.ne = onlineOrdersMessages.en;

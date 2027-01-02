@@ -22,6 +22,12 @@ export const apiMessages: Record<
     csrfExpired: "The page check expired. Submit again.",
     invalidField: "Check this field.",
   },
+  ne: {
+    genericError: "केही समस्या भयो। पछि फेरि प्रयास गर्नुहोस्।",
+    connectionError: "सर्भरमा जडान हुन सकेन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।",
+    csrfExpired: "पृष्ठ प्रमाणीकरणको समय सकियो। फेरि पठाउनुहोस्।",
+    invalidField: "यो विवरण जाँच गर्नुहोस्।",
+  },
 };
 
 // The server writes its messages in English for developers, so every page language translates the
@@ -115,7 +121,7 @@ const zhErrors = {
   VALIDATION_FAILED: "请检查输入内容。",
 };
 
-export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, string>> = {
+export const errorTranslations: Record<Language, Partial<Record<string, string>>> = {
   zh: zhErrors,
   it: {
     ACCOUNT_CHANGED: "L’account è cambiato. Ricarica e verifica di nuovo.",
@@ -296,6 +302,10 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     RATE_LIMITED: "Too many attempts. Try again shortly.",
     RESTAURANT_EXISTS: "This creation ID already exists: check the original restaurant.",
     RESTAURANT_NOT_FOUND: "The restaurant doesn’t exist.",
+    EMAIL_NOT_VERIFIED: "Verify your email address before continuing.",
+    RESTAURANT_ALREADY_EXISTS: "This account already has a restaurant or the URL is in use. Sign in or choose another URL.",
+    RESTAURANT_SLUG_UNAVAILABLE: "That restaurant URL is already in use. Choose another URL.",
+    RESTAURANT_SETUP_CONFLICT: "The setup details conflict with an earlier request. Retry with the original details.",
     RESTAURANT_NOT_SUSPENDED: "Suspend the restaurant’s service first, then delete it.",
     SERVICE_HAS_OPEN_WORK:
       "Finish open work first. Before changing dine-in, close all accepted online orders, including scheduled pickups.",
@@ -334,5 +344,14 @@ export const errorTranslations: Record<Language, Record<keyof typeof zhErrors, s
     TABLE_NOT_FOUND: "Table not found. Refresh the list.",
     UNAUTHENTICATED: "Sign in to continue.",
     VALIDATION_FAILED: "Check the data you entered.",
+  },
+  ne: {
+    EMAIL_NOT_VERIFIED: "पहिले आफ्नो इमेल पुष्टि गर्नुहोस्।",
+    RESTAURANT_ALREADY_EXISTS:
+      "यो खातामा रेस्टुरेन्ट पहिले नै दर्ता छ वा URL प्रयोगमा छ। साइन इन गर्नुहोस् वा अर्को URL छान्नुहोस्।",
+    RESTAURANT_SLUG_UNAVAILABLE: "यो रेस्टुरेन्ट URL पहिले नै प्रयोगमा छ। अर्को URL छान्नुहोस्।",
+    RESTAURANT_SETUP_CONFLICT:
+      "रेस्टुरेन्ट सेटअपका विवरणहरू पहिलेको अनुरोधसँग मिलेनन्। पहिले प्रयोग गरेका विवरणबाट फेरि प्रयास गर्नुहोस्।",
+    VALIDATION_FAILED: "तपाईंले भर्नुभएको विवरण जाँच गर्नुहोस्।",
   },
 };

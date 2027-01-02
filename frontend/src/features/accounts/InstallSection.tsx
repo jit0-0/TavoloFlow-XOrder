@@ -29,13 +29,15 @@ export function InstallSection({
   if (standalone) return null;
   const steps = { apple: m.installIos, android: m.installAndroid, desktop: m.installDesktop };
   const device = installDevice(navigator.userAgent, navigator.maxTouchPoints);
+  const platformLanguage =
+    language === "zh" || language === "it" ? language : "en";
   return (
     <HomeSection title={m.installSection}>
       <Card>
         <CardContent className="space-y-4">
           <p className="text-sm leading-6">
             {scope === "/platform"
-              ? platformPwaMessages[language].installDescription
+              ? platformPwaMessages[platformLanguage].installDescription
               : m.installDescription}
           </p>
           {installed ? (

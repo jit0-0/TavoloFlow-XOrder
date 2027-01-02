@@ -209,6 +209,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
 
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
+
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -236,7 +241,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_categories", null, t =>
                         {
-                            t.HasCheckConstraint("ck_category_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_category_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_category_position", "position >= 0");
                         });
@@ -268,6 +273,10 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description_en");
 
+                    b.Property<string>("DescriptionNe")
+                        .HasColumnType("text")
+                        .HasColumnName("description_ne");
+
                     b.Property<string>("DescriptionIt")
                         .HasColumnType("text")
                         .HasColumnName("description_it");
@@ -294,6 +303,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name_en");
+
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name_ne");
 
                     b.Property<string>("NameIt")
                         .HasMaxLength(150)
@@ -337,7 +351,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_item_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_item_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_item_position", "position >= 0");
 
@@ -422,6 +436,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
 
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
+
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -452,7 +471,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_options", null, t =>
                         {
-                            t.HasCheckConstraint("ck_option_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_option_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_option_price_delta", "price_delta_cents >= 0");
                         });
@@ -477,6 +496,11 @@ namespace TavoloFlow.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
+
+                    b.Property<string>("NameNe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ne");
 
                     b.Property<string>("NameIt")
                         .HasMaxLength(100)
@@ -505,7 +529,7 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("menu_option_groups", null, t =>
                         {
-                            t.HasCheckConstraint("ck_option_group_has_name", "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'");
+                            t.HasCheckConstraint("ck_option_group_has_name", "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'");
 
                             t.HasCheckConstraint("ck_option_group_selection", "min_select >= 0 AND max_select >= 1 AND min_select <= max_select");
                         });
@@ -1498,9 +1522,9 @@ namespace TavoloFlow.Api.Data.Migrations
 
                     b.ToTable("restaurants", null, t =>
                         {
-                            t.HasCheckConstraint("ck_restaurant_currency", "currency_code = 'EUR'");
+                            t.HasCheckConstraint("ck_restaurant_currency", "currency_code IN ('EUR', 'NPR')");
 
-                            t.HasCheckConstraint("ck_restaurant_default_language", "default_language IN ('zh', 'it', 'en')");
+                            t.HasCheckConstraint("ck_restaurant_default_language", "default_language IN ('zh', 'it', 'en', 'ne')");
 
                             t.HasCheckConstraint("ck_restaurant_delivery_origin", "(delivery_origin_lat IS NULL AND delivery_origin_lng IS NULL) OR (delivery_origin_lat IS NOT NULL AND delivery_origin_lng IS NOT NULL AND delivery_origin_lat BETWEEN -90 AND 90 AND delivery_origin_lng BETWEEN -180 AND 180)");
 

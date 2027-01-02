@@ -236,7 +236,7 @@ export function useOnlineOrders(
             tone: failure === "capture" || error?.status === 409 ? "warning" : "error",
             text:
               failure === "capture"
-                ? errorTranslations[language].ONLINE_PAYMENT_CAPTURE_FAILED
+                ? (errorTranslations[language].ONLINE_PAYMENT_CAPTURE_FAILED ?? m.changed)
                 : errorMessage(e, undefined, language),
             requestId: id,
           });

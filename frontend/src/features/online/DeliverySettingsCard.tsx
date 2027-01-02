@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { reveal } from "@/features/menu/form-values";
-import { LANGUAGES } from "@/lib/language";
 import { staffMessages } from "@/lib/staff-messages";
 import { useStaffLanguage } from "@/lib/useStaffLanguage";
 import { cn } from "@/lib/utils";
@@ -307,7 +306,7 @@ export function DeliverySettingsCard({
               }}
             />
           ))}
-          {LANGUAGES.map((language) => (
+          {(["zh", "it", "en"] as const).map((language) => (
             <div key={language} className="space-y-2">
               <Label htmlFor={`delivery-note-${language}`}>
                 {m.deliveryNote(m.noteLanguages[language])}

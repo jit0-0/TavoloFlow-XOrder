@@ -15,7 +15,7 @@ internal sealed class MenuCategoryConfiguration : IEntityTypeConfiguration<MenuC
             {
                 table.HasCheckConstraint(
                     "ck_category_has_name",
-                    "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'"
+                    "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'"
                 );
                 table.HasCheckConstraint("ck_category_position", "position >= 0");
             }
@@ -43,6 +43,11 @@ internal sealed class MenuCategoryConfiguration : IEntityTypeConfiguration<MenuC
         builder
             .Property(category => category.NameEn)
             .HasColumnName("name_en")
+            .HasMaxLength(MenuValidation.MaxCategoryNameLength);
+
+        builder
+            .Property(category => category.NameNe)
+            .HasColumnName("name_ne")
             .HasMaxLength(MenuValidation.MaxCategoryNameLength);
 
         builder

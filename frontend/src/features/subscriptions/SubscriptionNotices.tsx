@@ -56,7 +56,7 @@ function SubscriptionNotices({
   acknowledge: (ids: string[], signal: AbortSignal) => Promise<void>;
 }) {
   const language = useStaffLanguage();
-  const m = noticeMessages[language];
+  const m = noticeMessages[language as keyof typeof noticeMessages] ?? noticeMessages.en;
   const client = useQueryClient();
   const { data, isError, stale } = useSubscriptionQuery(queryKey, read);
   const ops = useOperations();

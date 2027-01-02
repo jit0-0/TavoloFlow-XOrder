@@ -42,6 +42,7 @@ type Row = {
   nameZh: string;
   nameIt: string;
   nameEn: string;
+  nameNe: string;
   price: string;
   allergenCodes: string[];
   open: boolean;
@@ -57,6 +58,7 @@ const newRow = (): Row => ({
   nameZh: "",
   nameIt: "",
   nameEn: "",
+  nameNe: "",
   price: "0",
   allergenCodes: [],
   open: false,
@@ -69,7 +71,7 @@ function isBlankStart(rows: Row[]) {
   return (
     rows.length === 1 &&
     only.id === null &&
-    ![only.nameZh, only.nameIt, only.nameEn].some((name) => name.trim()) &&
+    ![only.nameZh, only.nameIt, only.nameEn, only.nameNe].some((name) => name.trim()) &&
     only.price === "0" &&
     only.allergenCodes.length === 0
   );
@@ -84,6 +86,7 @@ const rowsOf = (group: OptionGroup, keepIds: boolean, first: Language): Row[] =>
     nameZh: option.nameZh ?? "",
     nameIt: option.nameIt ?? "",
     nameEn: option.nameEn ?? "",
+    nameNe: option.nameNe ?? "",
     price: formatCents(option.priceDeltaCents),
     allergenCodes: option.allergenCodes,
     open: false,
@@ -104,6 +107,7 @@ function initialRows(
       nameZh: names.nameZh ?? "",
       nameIt: names.nameIt ?? "",
       nameEn: names.nameEn ?? "",
+      nameNe: names.nameNe ?? "",
       languagesOpen: othersStartOpen(names, first),
     }));
   return [newRow()];
@@ -153,7 +157,7 @@ export function OptionGroupForm({
   const limit = Math.min(max, rows.length);
   const label = (row: Row, index: number) =>
     displayName(
-      { nameZh: row.nameZh, nameIt: row.nameIt, nameEn: row.nameEn },
+      { nameZh: row.nameZh, nameIt: row.nameIt, nameEn: row.nameEn, nameNe: row.nameNe },
       defaultLanguage,
       language,
     ).text || m.optionNumber(index + 1);
@@ -195,6 +199,7 @@ export function OptionGroupForm({
         nameZh: (item.nameZh ?? "").slice(0, MAX_OPTION_NAME),
         nameIt: (item.nameIt ?? "").slice(0, MAX_OPTION_NAME),
         nameEn: (item.nameEn ?? "").slice(0, MAX_OPTION_NAME),
+        nameNe: (item.nameNe ?? "").slice(0, MAX_OPTION_NAME),
         allergenCodes: item.allergenCodes,
         languagesOpen: othersStartOpen(item, defaultLanguage),
       }));
@@ -224,7 +229,8 @@ export function OptionGroupForm({
       return;
     }
     const unnamed = rows.find(
-      (row) => ![row.nameZh, row.nameIt, row.nameEn].some((name) => name.trim()),
+      (row) =>
+        ![row.nameZh, row.nameIt, row.nameEn, row.nameNe].some((name) => name.trim()),
     );
     if (rows.length < 1 || rows.length > MAX_OPTIONS || unnamed) {
       fail(
@@ -253,6 +259,7 @@ export function OptionGroupForm({
         nameZh: row.nameZh.trim() || null,
         nameIt: row.nameIt.trim() || null,
         nameEn: row.nameEn.trim() || null,
+        nameNe: row.nameNe.trim() || null,
         priceDeltaCents: prices[index],
         allergenCodes: row.allergenCodes,
       })),
@@ -334,6 +341,7 @@ export function OptionGroupForm({
                         zh: !!row.nameZh.trim(),
                         it: !!row.nameIt.trim(),
                         en: !!row.nameEn.trim(),
+                        ne: !!row.nameNe.trim(),
                       }}
                       open={row.languagesOpen}
                       controls={`${row.key}-languages`}

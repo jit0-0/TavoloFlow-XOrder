@@ -28,13 +28,6 @@ internal static class MenuReader
             .ThenBy(x => x.Position)
             .ThenBy(x => x.Id)
             .ToArrayAsync(ct);
-        // Each name array follows InputRules.Languages order: zh, it, en. This is a content statistic only;
-        // it never restricts the default language or the guest's language choice.
-        string?[][] names =
-        [
-            .. categories.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn }),
-            .. items.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn }),
-        ];
         var groups = await context
             .MenuOptionGroups.AsNoTracking()
             .Where(x => x.RestaurantId == restaurantId)
@@ -47,6 +40,15 @@ internal static class MenuReader
                 .Where(x => x.RestaurantId == restaurantId)
                 .ToArrayAsync(ct)
         ).ToLookup(x => x.GroupId);
+        // Names follow InputRules.Languages order: zh, it, en, ne. Available languages reflect all
+        // names shown in the guest menu, including categories, dishes and options.
+        string?[][] names =
+        [
+            .. categories.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn, x.NameNe }),
+            .. items.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn, x.NameNe }),
+            .. groups.Select(x => new[] { x.NameZh, x.NameIt, x.NameEn, x.NameNe }),
+            .. options.SelectMany(group => group).Select(x => new[] { x.NameZh, x.NameIt, x.NameEn, x.NameNe }),
+        ];
         var rank = groups.Select((group, index) => (group.Id, index)).ToDictionary();
         var links = (
             await context
@@ -54,7 +56,6 @@ internal static class MenuReader
                 .Where(x => x.RestaurantId == restaurantId)
                 .ToArrayAsync(ct)
         ).ToLookup(x => x.MenuItemId, x => x.GroupId);
-        // Option names don't count: they never decide which languages a guest can choose either.
         var languages = InputRules
             .Languages.Where((_, i) => names.Any(name => !string.IsNullOrWhiteSpace(name[i])))
             .ToArray();

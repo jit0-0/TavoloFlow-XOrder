@@ -91,4 +91,7 @@ export const staffOrderMessages: Record<Language, typeof zh> = {
     damaged: "Can’t read the saved draft. Check the orders already sent for this table.",
     changed: "The menu changed. Review the dishes, options and prices before sending.",
   },
+  ne: {} as typeof zh,
 };
+
+staffOrderMessages.ne = staffOrderMessages.en;

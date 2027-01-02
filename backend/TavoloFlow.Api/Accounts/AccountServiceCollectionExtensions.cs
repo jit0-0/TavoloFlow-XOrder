@@ -35,6 +35,7 @@ public static class AccountServiceCollectionExtensions
             });
 
         services.AddScoped<AccountService>();
+        services.AddScoped<RestaurantProvisioningService>();
         services.AddScoped<DevelopmentAccountSeeder>();
         services.AddScoped<CurrentAccount>();
         services.AddScoped<StoreCookieEvents>();

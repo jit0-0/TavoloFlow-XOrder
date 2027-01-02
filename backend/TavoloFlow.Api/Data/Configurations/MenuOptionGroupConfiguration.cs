@@ -15,7 +15,7 @@ internal sealed class MenuOptionGroupConfiguration : IEntityTypeConfiguration<Me
             {
                 table.HasCheckConstraint(
                     "ck_option_group_has_name",
-                    "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'"
+                    "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'"
                 );
                 table.HasCheckConstraint(
                     "ck_option_group_selection",
@@ -45,6 +45,10 @@ internal sealed class MenuOptionGroupConfiguration : IEntityTypeConfiguration<Me
         builder
             .Property(group => group.NameEn)
             .HasColumnName("name_en")
+            .HasMaxLength(MenuValidation.MaxOptionNameLength);
+        builder
+            .Property(group => group.NameNe)
+            .HasColumnName("name_ne")
             .HasMaxLength(MenuValidation.MaxOptionNameLength);
 
         builder.Property(group => group.MinSelect).HasColumnName("min_select");

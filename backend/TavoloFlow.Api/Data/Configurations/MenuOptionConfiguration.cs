@@ -15,7 +15,7 @@ internal sealed class MenuOptionConfiguration : IEntityTypeConfiguration<MenuOpt
             {
                 table.HasCheckConstraint(
                     "ck_option_has_name",
-                    "concat(name_zh, name_it, name_en) ~ '[^[:space:]]'"
+                    "concat(name_zh, name_it, name_en, name_ne) ~ '[^[:space:]]'"
                 );
                 table.HasCheckConstraint("ck_option_price_delta", "price_delta_cents >= 0");
             }
@@ -40,6 +40,10 @@ internal sealed class MenuOptionConfiguration : IEntityTypeConfiguration<MenuOpt
         builder
             .Property(option => option.NameEn)
             .HasColumnName("name_en")
+            .HasMaxLength(MenuValidation.MaxOptionNameLength);
+        builder
+            .Property(option => option.NameNe)
+            .HasColumnName("name_ne")
             .HasMaxLength(MenuValidation.MaxOptionNameLength);
 
         builder.Property(option => option.PriceDeltaCents).HasColumnName("price_delta_cents");

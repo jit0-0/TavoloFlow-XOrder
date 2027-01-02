@@ -1,6 +1,6 @@
 import type { Language } from "@/lib/language";
 
-export const guestMessages = {
+const guestMessagesBase = {
   zh: {
     title: "加入本轮用餐",
     hint: "请输入工作人员或同桌顾客告知的四位入桌码，不区分大小写。",
@@ -99,8 +99,13 @@ export const guestMessages = {
   },
 };
 
+export const guestMessages = {
+  ...guestMessagesBase,
+  ne: guestMessagesBase.en,
+};
+
 // Restaurants that let guests join without a code replace the copy that mentions one.
-const directMessages = {
+const directMessagesBase = {
   zh: {
     hint: "本桌已开桌，无需入桌码。加入后即可下单并查看本桌订单。",
     join: "加入本轮用餐",
@@ -127,6 +132,11 @@ const directMessages = {
     unavailable: "You can’t join this visit right now. Please contact staff.",
     csrf: "Page verification has changed. Press Join this visit again.",
   },
+};
+
+const directMessages = {
+  ...directMessagesBase,
+  ne: directMessagesBase.en,
 };
 
 export const guestCopy = (language: Language, codeRequired: boolean) =>

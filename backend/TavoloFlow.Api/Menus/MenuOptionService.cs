@@ -50,6 +50,7 @@ public sealed class MenuOptionService(ApplicationDbContext context)
                 group.NameZh = value.NameZh;
                 group.NameIt = value.NameIt;
                 group.NameEn = value.NameEn;
+                group.NameNe = value.NameNe;
                 group.MinSelect = value.MinSelect;
                 group.MaxSelect = value.MaxSelect;
 
@@ -70,6 +71,7 @@ public sealed class MenuOptionService(ApplicationDbContext context)
                     entity.NameZh = option.NameZh;
                     entity.NameIt = option.NameIt;
                     entity.NameEn = option.NameEn;
+                    entity.NameNe = option.NameNe;
                     entity.PriceDeltaCents = option.PriceDeltaCents;
                     entity.AllergenCodes = option.AllergenCodes!;
                     entity.Position = index;

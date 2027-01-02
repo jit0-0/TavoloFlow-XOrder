@@ -655,4 +655,7 @@ export const platformMessages: Record<Language, typeof zh> = {
     map: "Google Maps",
     mapOpen: "Open the link",
   },
+  ne: {} as typeof zh,
 };
+
+platformMessages.ne = platformMessages.en;
